@@ -1,22 +1,40 @@
 # PixelBake
 
-[打开工作台](http://127.0.0.1:5173/) · [角色动作库](http://127.0.0.1:5173/#library) · [初始化与离线复现](docs/init.md) · [迭代计划](PLAN.md)
+[AI 创作流程](docs/ai-workflow.md) · [代码结构](docs/architecture.md) · [资产库初始化](docs/init.md) · [迭代计划](PLAN.md)
 
-用 Three.js 在本地把三维动作烘焙成像素动画。**左侧看原始渲染，右侧看稳定成品。** 两侧使用同一帧几何和相机。改动烘焙设置时，后台线程重新计算。预览、定位与复核直接使用缓存。
+用 Three.js 在本地把三维动作烘焙成像素动画。**默认用 JSON 任务和命令行完成选材、烘焙、复核和交付。** AI 可以直接读取结构化结果、查看少量关键图页、提交选择并重放。工作台用于人工预览和复核。
 
-## 快速开始
+## 首次运行
 
-使用 Node.js 22.12+，在含有本文件的目录执行。
+使用 Node.js 22.12+，在本目录执行。内置示例不依赖外部角色库。
 
 ```sh
 npm ci
-npm test
-npm run dev
+npm run -s pb -- help
+npm run -s pb -- bake jobs/demo.json assets/runs/first
 ```
+
+先看命令返回的 `errors`、`warnings` 和 `queue`。在 `assets/runs/first/` 下查看 `report.json`。每个成功动作都有透明图集、序列 ZIP、设置和原始画面对照。需要复核的图页路径已列在队列。输出目录必须是新目录，留存原始决定供回放。
+
+例如，查看 `expression/event-02-01.png` 后，可以只为小芽的第二段表情选择候选。
+
+```sh
+npm run -s pb -- decide assets/runs/first assets/runs/selected expression:2=candidate
+```
+
+| 创作任务 | 命令或入口 |
+| --- | --- |
+| 查样例、角色或动作 | `npm run -s pb -- list 行走` |
+| 查自有模型的动作名和时长 | `npm run -s pb -- inspect path/to/character.glb` |
+| 试跑三档头身比的行走 | 初始化后执行 `npm run -s pb -- bake jobs/walk.json assets/runs/walk` |
+| 选择、撤销、从标准输入批量运行 | [任务协议与复核示例](docs/ai-workflow.md) |
+| 读代码或扩展算法 | [数据流与修改入口](docs/architecture.md) |
 
 内置样例和本地 GLB 导入可以直接使用。角色库可选。将单独保存的离线源包放在 `assets/pixelbake-sources.zip`，运行 `npm run init -- --offline`。也可以用 `npm run init` 尝试在线补齐素材。源文件、生成物和个人样例留在 `assets/`，不提交 Git。详见[初始化与校验](docs/init.md)。
 
-## 从动作到成品
+## 可选的工作台
+
+运行 `npm run dev` 后打开[工作台](http://127.0.0.1:5173/)或[角色动作库](http://127.0.0.1:5173/#library)。左侧看原始渲染，右侧看稳定成品。选择和 CLI 互通。
 
 | 工具 | 操作 | 影响范围 |
 | --- | --- | --- |
@@ -34,7 +52,7 @@ npm run dev
 - **边缘稳定**默认 0%。按运动轨迹减少边界像素反复显隐。调高后检查细线、表情和快速动作，过强会损失局部变化。当前按循环处理首尾。
 - **外描边**默认关闭。最终前景外侧加一格深色描边，两侧同步，便于同风格比较。
 
-### 让创作者或 AI 参与复核
+### 人工复核与文件互通
 
 点「导出复核包」，查看图页和说明。上排保留原样，下排采用候选。每页包括相邻帧，橙色标出检出的形变。包中图片展示角色外观，包内不含源模型。工作台不会自动上传文件或调用在线模型。
 
@@ -52,7 +70,7 @@ npm run dev
 ## 开发与验证
 
 - [bake](src/bake.js) 是统一入口。传入 `{model, action, frames, size, protect, edgeStrength, outline}`。GLB 另传 `file`（ArrayBuffer）、`clipIndex` 和可选的 `framing`。用 `raw.frames` 读取对照，`stable.frames` 读取成品。工作台、批量烘焙和微移试验共用同一套求解。参数默认值见 [settings.js](src/settings.js)。
-- [运动分组](src/rigid.js)与[形变保护](src/recovery.js)读取顶点缓存。[复核](src/review.js)在边缘处理前应用决定。[像素输出](src/output.js)重新计算完整的差异图与指标。可传入 `options.review` 重放，或在已烘焙的结果上调用 `applyReview(result, recipe)`。检测帧号从 0 开始，复核和导出帧号从 1 开始。
+- [运动分组](src/pipeline/motion/rigid.js)与[形变保护](src/pipeline/motion/recovery.js)读取顶点缓存。[复核](src/pipeline/review.js)在边缘处理前应用决定。[像素输出](src/pipeline/render/output.js)重新计算完整的差异图与指标。可传入 `options.review` 重放，或在已烘焙的结果上调用 `applyReview(result, recipe)`。检测帧号从 0 开始，复核和导出帧号从 1 开始。
 - 普通输入显示补偿整像素位移后的相邻剪影变化，含首尾，排除描边。小芽的形变样例用已知躯干位移对齐面罩，统计 RGBA 变化。正常帧均值只统计两端都无注入形变的切换。两种指标都可能包含真实动作。详见[稳定性实测](docs/measurements/stability.md)。
 - `npm run benchmark` 查看画面指标、耗时和几何缓存。可选 `-- --frames 60` 或 `-- --edge 60`。用 `npm run benchmark -- --full` 验证默认参数的尺寸、帧数和不同循环起点。真实模型验证见[角色库制作记录](docs/library.md)。
 - `npm run build` 只构建工作台。`npm run build:library` 附带已初始化的角色库。开发续接先读[当前进度与执行规则](PLAN.md)，再看[实施手册](docs/production-roadmap.md)。

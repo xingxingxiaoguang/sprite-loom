@@ -1,0 +1,74 @@
+# AI 本地创作流程
+
+[项目入口](../README.md) · [任务样例](../jobs/demo.json) · [三档头身比](../jobs/walk.json) · [模块边界](architecture.md)
+
+在含有 `package.json` 的目录使用 Node.js 22.12+。新副本先运行 `npm ci`。无需启动浏览器，任务、模型、选择和成品留在本机。命令行负责执行任务，接手项目的 AI 或创作者负责看图和判断。程序不会调用在线模型。
+
+## 用最少的上下文工作
+
+1. **只查需要的输入。** `npm run -s pb -- help` 返回约定和默认值。用 `list sprout`、`list 行走`、`list 远行者` 过滤角色或动作。外部素材用 `inspect path/to/model.glb` 读取动作名和时长。无需把整个资产清单放进对话。
+2. **先做一小批。** 按项目目标选择角色、动作和不能损失的细节。先烘焙一个短动作，确认构图和表达，再扩到整组。试验只变一个因素。
+3. **先读命令返回的 JSON。** 检查 `ok`、`errors`、`warnings` 和 `queue`。先看目标尺寸的 `sheet.png`，再按需打开 `compare.png` 和队列指定的图页。不要把 ZIP、二进制缓存或全部逐顶点证据贴进对话。
+4. **只改有依据的事件。** 查看眼睛、薄结构、动作幅度、遮挡与接缝。接受候选或主动保留原样时，给出动作 ID、事件号、可见依据。证据不足时保持自动。候选无法修好的问题单独记录。
+5. **验证后交付。** 重看变更动作的图页、时间和透明背景。将定稿目录与未变更动作的原目录一起引用。要重新生成完整批次，可复制原 `replay.json` 到同目录，替换对应任务的 `review` 路径后运行 `bake`。输出目录不会自动覆盖或合并。
+
+## 直接执行
+
+```sh
+npm run -s pb -- list sprout
+npm run -s pb -- bake jobs/demo.json assets/runs/first
+npm run -s pb -- decide assets/runs/first assets/runs/pick expression:2=candidate
+npm run -s pb -- bake assets/runs/pick/replay.json assets/runs/repeat
+npm run -s pb -- decide assets/runs/pick assets/runs/undo expression:2=auto
+```
+
+每次指定一个**新的输出目录**。示例首轮包含行走、表情和挤压弹跳。第二条复核命令只重烘 `expression`，把第 2 个事件的第 15–17 帧作为一个决定。蘑菇的整段候选仍在首轮目录，未因此改变。命令可同时接收多个 `id:事件号=选择`。单独输出目录中的队列只覆盖该次生成的动作。
+
+临时试验可以从标准输入读取，不用给仓库增加任务文件。
+
+```sh
+npm run -s pb -- bake - assets/runs/edge-study <<'JSON'
+{
+  "defaults": { "source": "sample:sprout", "action": "pulse" },
+  "clips": [
+    { "id": "default" },
+    { "id": "strong", "edgeStrength": 60 }
+  ]
+}
+JSON
+```
+
+## 任务协议
+
+顶层为可选 `defaults` 和非空 `clips` 数组。覆盖顺序为项目默认值、批次默认值、单条动作。每条动作独立完成或报错。未知字段会报错，避免拼写错误被忽略。
+
+| 字段 | 含义 |
+| --- | --- |
+| `id` | 单条必填。批内唯一，1–80 个字母、数字、汉字、横线或下划线。对应子目录。避免仅大小写不同 |
+| `source` | 必填，可共用。内置样例如 `sample:sprout`，库内角色如 `library:womgl-adventurer-4`，也可填自包含 GLB 路径 |
+| `action` | 样例动作，默认 `motion`。可用值见 `list` |
+| `clip` | GLB 动作名或从 **0** 开始的整数，默认 0。重名用序号。动作名按原文精确匹配 |
+| `sharedView` | 仅库内角色可用，默认 true。false 时按单个动作取景 |
+| `size`、`frames` | 默认 64、24。可选范围由 `help` 和 [settings.js](../src/settings.js) 给出 |
+| `protect`、`edgeStrength`、`outline` | 形变保护默认 true，边缘稳定 0–100 默认 0，外描边默认 false |
+| `review` | 单条可选，指向匹配的 review.json。可用工作台导出的复核决定。切换素材、动作、相机或烘焙参数后重新烘焙并判断 |
+
+输入的相对路径以任务文件所在目录为准，使用标准输入时以当前工作目录为准。输出路径以当前工作目录为准。外部 GLB 的回放记录会写入本机绝对路径。跨机器使用时调整路径并保留相同源文件。库内动作需要先按[初始化说明](init.md)重建角色库。
+
+## 读取结果
+
+标准输出是一条 JSON。成功退出码为 0，有任何失败时为 1。结构错误或输出目录已存在时查看 `error`。部分失败时查看 `errors`，成功的动作仍有产物，`replay.json` 只列出成功项。没有成功项时不会生成回放文件。
+
+| 位置 | 用法 |
+| --- | --- |
+| `report.json` | 批次摘要与每个动作的尺寸、帧率、取景、差异指标、检出帧、图页帧号、有效选择。图像路径以动作子目录为准。摘要的 queue 路径以批次根目录为准 |
+| `replay.json` | 可直接交给 bake。保留已解析的烘焙参数和复核路径，复核文件按当前目录引用 |
+| `<id>/sheet.png` | 透明成品图集。按 report 的 layout.columns 从左到右逐行读取，末行空格跳过 |
+| `<id>/sequence.zip` | 全部透明 PNG、settings.json 和适用的 review.json。未写入对照背景、数字或诊断色 |
+| `<id>/compare.png` | 每组上排原始渲染、下排当前成品，按帧号顺序排列。橙色数字标记检出帧 |
+| `<id>/event-*.png` | 上排保留原样，下排采用候选。包含相邻帧。橙色标出当前事件。整段选择要查看全部页 |
+| `<id>/review.json` | 有候选时生成。若手动处理，只改 events 中的 choice。事件和图页帧号从 **1** 开始，JSON 数组下标从 0 开始 |
+
+`segment` 的选择作用于该连续片段，其他决定保持不变。开启边缘稳定后，掩码变化可能延伸到相邻帧。`loop` 只有一个决定，作用于全部姿态。`auto` 使用自动判断，`base` 保留原样，`candidate` 使用候选。状态为 `unavailable` 时不能强制使用。
+
+队列只列需要判断且仍为自动的事件。警告 `clipped` 表示前景触及边缘，`unsupported`、`insufficient` 和 `unfitted` 表示无法可靠提出补偿。空队列不能证明动作质量。剪影指标包含转动和遮挡。局部 RGBA 指标只在样例提供观察区域时出现。当前评测仍将首尾视为相邻帧，检查单次动作时需单独看起手和收势。

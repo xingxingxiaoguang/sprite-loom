@@ -1,0 +1,8 @@
+{
+  "defaults": { "clip": "Walk" },
+  "clips": [
+    { "id": "short", "source": "library:womgl-adventurer-2_75" },
+    { "id": "medium", "source": "library:womgl-adventurer-4" },
+    { "id": "tall", "source": "library:womgl-adventurer" }
+  ]
+}

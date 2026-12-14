@@ -1,10 +1,11 @@
+import { format } from '../../src/settings.js'
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { decode } from 'fast-png'
 import { strToU8, zipSync } from 'fflate'
-import { atlasSpec } from '../../src/atlas.js'
-import { readGLB } from '../../src/scene.js'
+import { atlasSpec } from '../../src/delivery/atlas.js'
+import { readGLB } from '../../src/inputs/glb.js'
 import { bake } from '../../src/bake.js'
 import { catalog, library, reports as reportDir } from './paths.js'
 const entries = JSON.parse(readFileSync(library + 'index.json'))
@@ -20,8 +21,7 @@ const files = {},
   tracks = new Set()
 const counts = {}
 const checkFrames = process.argv.includes('--render')
-const n = 64,
-  T = 24
+const { size: n, frames: T } = format
 let poses = 0
 for (const [i, e] of entries.entries()) {
   const base = library + e.id
@@ -120,7 +120,7 @@ console.log({
 if (process.argv.includes('--zip')) {
   files['index.json'] = strToU8(JSON.stringify(entries.map(atlasSpec)))
   files['README.txt'] = strToU8(
-    'PixelBake · 64 × 64 px\n每个目录为一套角色动作。atlas.png 每行对应一个动作，24 列从左向右播放。clips.json 记录动作、行号、原始时长、建议循环方式、取景和素材来源。坐标和行号从 0 开始。每帧原点相同，无需逐帧裁切。\n原始模型由 Kay Lousberg 和 Quaternius 以 CC0 提供。远行者有两个额外的比例变体。飞船运动由 PixelBake 编排。',
+    `PixelBake · ${n} × ${n} px\n每个目录为一套角色动作。atlas.png 每行对应一个动作，${T} 列从左向右播放。clips.json 记录动作、行号、原始时长、建议循环方式、取景和素材来源。坐标和行号从 0 开始。每帧原点相同，无需逐帧裁切。\n原始模型由 Kay Lousberg 和 Quaternius 以 CC0 提供。远行者有两个额外的比例变体。飞船运动由 PixelBake 编排。`,
   )
-  writeFileSync(reportDir + '/pixelbake-64.zip', zipSync(files, { level: 1, mtime: new Date(2000, 0, 1) }))
+  writeFileSync(reportDir + `/pixelbake-${n}.zip`, zipSync(files, { level: 1, mtime: new Date(2000, 0, 1) }))
 }

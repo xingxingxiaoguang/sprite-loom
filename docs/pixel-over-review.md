@@ -10,9 +10,9 @@
 
 | 核查项 | 本地证据 | 对 PixelBake 的判断 |
 | --- | --- | --- |
-| 正交相机 | [镜头原点](../../../pixel-over/decompiled/scene/custom_nodes/pixel_over_camera3d_manager.gd#L66) 沿相机右轴、上轴按像素步长吸附。[落图](../../../pixel-over/decompiled/scene/custom_nodes/pixel_over_shader_3d_layer.gd#L353) 还会对画框中心取整。[测试](../../../pixel-over/decompiled/test/camera_render_3d_test.gd#L314) 覆盖 0.3 / 0.6 格、奇数框、深度与朝向 | 适合移动镜头、裁切和多方向导出的回归。当前库[固定相机](../src/scene.js#L90)和角色取景，走路时头部仍相对画框运动。相机取整无法单独稳定局部 |
+| 正交相机 | [镜头原点](../../../pixel-over/decompiled/scene/custom_nodes/pixel_over_camera3d_manager.gd#L66) 沿相机右轴、上轴按像素步长吸附。[落图](../../../pixel-over/decompiled/scene/custom_nodes/pixel_over_shader_3d_layer.gd#L353) 还会对画框中心取整。[测试](../../../pixel-over/decompiled/test/camera_render_3d_test.gd#L314) 覆盖 0.3 / 0.6 格、奇数框、深度与朝向 | 适合移动镜头、裁切和多方向导出的回归。当前库[固定相机](../src/inputs/world.js)和角色取景，走路时头部仍相对画框运动。相机取整无法单独稳定局部 |
 | 动画时序 | [时间采样](../../../pixel-over/decompiled/scene/custom_nodes/pixel_over_animation.gd#L368) 区分循环与非循环。[轨道步进](../../../pixel-over/decompiled/scene/custom_nodes/pixel_over_animation.gd#L1359) 可关闭。[图集清单](../../../pixel-over/decompiled/scene/custom_nodes/pixel_over_export_manager.gd#L190) 记录矩形、时长、方向和动作范围 | 借鉴循环边界、动作节奏和导出读回测试。没有看到必须把全身骨骼或所有顶点取整的依据 |
-| 局部归因 | [视图对照](../../../pixel-over/extracted/shader/view_compare3d.gdshader#L39) 可查颜色、法线与深度。[取线](../../../pixel-over/extracted/shader/lines.gdshader#L700) 可按不同边界处理 | 我们已有[覆盖率、归属与深度测试](../src/raster.js#L137)。先离线输出异常局部的覆盖、归属、遮挡和色阶。当前深度用于子采样，法线用于光照，未提供完整的成片法线与深度通道 |
+| 局部归因 | [视图对照](../../../pixel-over/extracted/shader/view_compare3d.gdshader#L39) 可查颜色、法线与深度。[取线](../../../pixel-over/extracted/shader/lines.gdshader#L700) 可按不同边界处理 | 我们已有[覆盖率、归属与深度测试](../src/pipeline/render/raster.js)。先离线输出异常局部的覆盖、归属、遮挡和色阶。当前深度用于子采样，法线用于光照，未提供完整的成片法线与深度通道 |
 | 可复用的创作选择 | [跟随关系](../../../pixel-over/decompiled/script/pixel_over_copy_transform.gd#L73) 可由 3D 投影得到 2D 位置、角度与比例。[索引和换表](../../../pixel-over/extracted/shader/include/indexation.gdshaderinc#L42) 分开处理 | 可让 AI 在一帧选稳定区域或提出材质色组，创作者只确认例外。局部位置、真实旋转、表情和色表分开控制。这是给 PixelBake 的建议，未在拆解中发现自动稳定面部的现成求解器 |
 | 空间清理 | [邻域去噪](../../../pixel-over/extracted/shader/adjust_denoise.gdshader#L145)、[短边清理](../../../pixel-over/extracted/shader/polish_edges.gdshader#L32) 读取当前画面。所查路径未见跨帧对应与重投影 | 适合作为可选修饰。1 像素眼睛、发梢、翼尖和负空间可能被抹掉。屏幕固定抖色还可能让移动色块内部产生变化，不默认启用 |
 
@@ -40,13 +40,13 @@
 ### 复核方法
 
 1. 工作区指纹 `dc16e9e5`。运行 `npm run library:check`，再运行 `npm run library:probe -- --summary` 核对旧结果。本次只重放 36 段飞船与 12 段人物，重放逐帧与原图集匹配，两条路径的原计数与旧 JSON 逐段一致。
-2. 沿用 [probe.js](../scripts/library/probe.js) 的 `drift` 与 [bakeCache](../src/bake.js) 取得两次的原始和稳定画面。在 `measure` 之外对每对图做上述九位置比较。边界外按透明处理，先确认所有样本均有至少一格空边。
-3. 人物按完整几何分组和投影。用源场景父节点以 `_Head` 结尾的三份网格作为评测范围。单独观察时仅过滤传给 [cacheRaster](../src/raster.js#L234) 的 `layouts`，复用全身拟合。可见范围用 `referenceFaces` 标记这些三角形，保留全身合成后获胜子样本属于头部且覆盖率达到 0.5 的格。两种统计共用同批帧，不相加。已核对这 12 段的两次自动结果均无需换用重拟合帧。评测标签没有进入求解。
+2. 沿用 [probe.js](../scripts/library/probe.js) 的 `drift` 与 [bakeCache](../src/pipeline/bake-cache.js) 取得两次的原始和稳定画面。在 `measure` 之外对每对图做上述九位置比较。边界外按透明处理，先确认所有样本均有至少一格空边。
+3. 人物按完整几何分组和投影。用源场景父节点以 `_Head` 结尾的三份网格作为评测范围。单独观察时仅过滤传给 [cacheRaster](../src/pipeline/render/raster.js) 的 `layouts`，复用全身拟合。可见范围用 `referenceFaces` 标记这些三角形，保留全身合成后获胜子样本属于头部且覆盖率达到 0.5 的格。两种统计共用同批帧，不相加。已核对这 12 段的两次自动结果均无需换用重拟合帧。评测标签没有进入求解。
 
 ## 对下一轮的建议
 
 1. **先把形状、位置和内部颜色分别展示。** 用飞船做刚体对照，保留原画布和真实帧速，另查连续三帧是否出现多余的往返。对人物再看头部、肩颈和手臂遮挡，四足看足底，机甲看接缝。AI 只挑有可见损伤的几段复核。
 2. **有局部损伤再试一次区域提示。** AI 在参考姿态提议稳定区域，保留自动版作为对照。先只影响共同平移，继续使用当帧转动、表情、深度和遮挡。用同一提示跨走跑攻击复用，看是否减少返修，单独检查连接处拉扯。提示不得复用上面的评测标签。若主要问题是色块，转测材质分色和共享色表。
-3. **另列时间采样与交付。** 当前[采样](../src/cache.js#L39)统一使用 `t / 24`，[图集](../src/atlas.js#L12)按原时长换算帧率。563 段中有 316 段标为非循环，100 段超过 30 FPS。雄鹿进食约 1.98 FPS，部分受击达 80 FPS。建议抽样比较固定目标帧率、按动作保留关键姿态与现行版本。检查一次性动作结束姿态、循环接缝与读回时长。以后有多方向交付时再加入首向、步距、原画框与接地点。
+3. **另列时间采样与交付。** 当前[采样](../src/inputs/cache.js)统一使用 `t / 24`，[图集](../src/delivery/atlas.js)按原时长换算帧率。563 段中有 316 段标为非循环，100 段超过 30 FPS。雄鹿进食约 1.98 FPS，部分受击达 80 FPS。建议抽样比较固定目标帧率、按动作保留关键姿态与现行版本。检查一次性动作结束姿态、循环接缝与读回时长。以后有多方向交付时再加入首向、步距、原画框与接地点。
 
 本轮只做技术评估和只读测量。以上候选须按[计划](../PLAN.md)重判，未启动新算法或改动默认导出。

@@ -1,0 +1,8 @@
+{
+  "defaults": { "source": "sample:sprout" },
+  "clips": [
+    { "id": "walk" },
+    { "id": "expression", "action": "duet" },
+    { "id": "jump", "source": "sample:morph", "action": "squash" }
+  ]
+}

@@ -1,0 +1,97 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { decode } from 'fast-png'
+import { strFromU8, unzipSync } from 'fflate'
+import { skinFixture } from '../fixtures/skin-fixture.js'
+import { bake } from '../../src/bake.js'
+import { reviewBundle } from '../../src/delivery/review.js'
+
+const cli = fileURLToPath(new URL('../../scripts/cli/pixelbake.js', import.meta.url))
+function scratch(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'pb-jobs-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const run = (args, code = 0, job) => {
+    const r = spawnSync(process.execPath, [cli, ...args], {
+      cwd: dir,
+      encoding: 'utf8',
+      input: job && JSON.stringify(job),
+    })
+    assert.equal(r.status, code, r.stdout + r.stderr)
+    return JSON.parse(r.stdout)
+  }
+  const read = (file) => readFileSync(join(dir, file))
+  return { dir, run, read }
+}
+
+test('headless queue, targeted decisions, replay and browser review share the same pixels', async (t) => {
+  const { dir, run, read } = scratch(t)
+  assert.equal(run(['list', 'sprout']).sources[0].source, 'sample:sprout')
+  const job = {
+    defaults: { source: 'sample:sprout' },
+    clips: [{ id: 'face', action: 'duet' }, { id: 'walk' }],
+  }
+  const result = run(['bake', '-', 'out'], 0, job)
+  assert.equal(result.completed, 2)
+  assert.deepEqual(
+    result.queue.map((r) => [r.id, r.event, r.frames]),
+    [['face', 2, [15, 16, 17]]],
+  )
+  const original = read('out/face/review.json')
+  const decision = run(['decide', 'out', 'chosen', 'face:2=candidate'])
+  assert.equal(decision.completed, 1)
+  assert.deepEqual(decision.queue, [])
+  assert.deepEqual(read('out/face/review.json'), original)
+  assert.equal(existsSync(join(dir, 'chosen/walk')), false)
+  const recipe = JSON.parse(read('chosen/face/review.json'))
+  const clip = await bake({ model: 'sprout', action: 'duet', size: 64, frames: 24, review: recipe })
+  const files = unzipSync(read('chosen/face/sequence.zip'))
+  assert.deepEqual(JSON.parse(strFromU8(files['review.json'])), recipe)
+  assert.deepEqual(
+    JSON.parse(strFromU8(files['settings.json'])),
+    JSON.parse(read('chosen/face/settings.json')),
+  )
+  const atlas = decode(read('chosen/face/sheet.png'))
+  for (const [i, f] of clip.stable.frames.entries()) {
+    const { data } = decode(files['frame-' + String(i + 1).padStart(2, '0') + '.png'])
+    assert.deepEqual(data, new Uint8Array(f.pixels.buffer))
+    for (let y = 0; y < 64; y++) {
+      const k = ((Math.floor(i / 5) * 64 + y) * atlas.width + (i % 5) * 64) * 4
+      assert.deepEqual(atlas.data.subarray(k, k + 256), data.subarray(y * 256, (y + 1) * 256))
+    }
+  }
+  const browser = unzipSync(new Uint8Array(await reviewBundle(clip).arrayBuffer()))
+  assert.deepEqual(Buffer.from(browser['event-02-01.png']), read('chosen/face/event-02-01.png'))
+  run(['bake', decision.replay, 'again'])
+  assert.deepEqual(read('again/face/sequence.zip'), read('chosen/face/sequence.zip'))
+  run(['decide', 'chosen', 'revert', 'face:2=auto'])
+  assert.deepEqual(read('revert/face/sequence.zip'), read('out/face/sequence.zip'))
+})
+
+test('job-relative GLB and named clip work, failures do not discard completed work or overwrite decisions', async (t) => {
+  const { dir, run, read } = scratch(t)
+  writeFileSync(join(dir, 'asset.glb'), new Uint8Array(await skinFixture({ pulse: true })))
+  assert.equal(run(['inspect', 'asset.glb']).clips[0].name, 'test')
+  const job = {
+    clips: [
+      { id: 'ok', source: 'asset.glb', clip: 'test' },
+      { id: 'bad', source: 'asset.glb', clip: 'missing' },
+    ],
+  }
+  const result = run(['bake', '-', 'out'], 1, job)
+  assert.equal(result.completed, 1)
+  assert.equal(result.errors[0].id, 'bad')
+  assert.equal(JSON.parse(read('out/ok/settings.json')).clipIndex, 0)
+  assert.ok(run(['bake', '-', 'out'], 1, job).error.includes('已存在'))
+  const replay = JSON.parse(read('out/replay.json'))
+  replay.clips[0].outline = true
+  writeFileSync(join(dir, 'out/changed.json'), JSON.stringify(replay))
+  assert.match(run(['bake', 'out/changed.json', 'other'], 1).errors[0].error, /不匹配/)
+  for (const clips of [[{ id: '../bad' }], [{ id: 'same' }, { id: 'SAME' }]])
+    run(['bake', '-', 'invalid'], 1, { clips })
+  assert.equal(existsSync(join(dir, 'invalid')), false)
+})

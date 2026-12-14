@@ -1,0 +1,38 @@
+import { bakeJobs, decide } from './jobs.js'
+import { list, inspect } from './sources.js'
+import { defaults, format, sizes, frameCounts } from '../../src/settings.js'
+
+const [command = 'help', ...args] = process.argv.slice(2)
+const help = {
+  commands: [
+    'list [filter]',
+    'inspect <file.glb>',
+    'bake <jobs.json|-> <new-directory>',
+    'decide <run-directory> <new-directory> <id:event=choice> ...',
+  ],
+  example: 'npm run -s pb -- bake jobs/demo.json assets/runs/demo',
+  defaults: { ...format, ...defaults },
+  sizes,
+  frameCounts,
+  sources: ['sample:<model>', 'library:<id>', 'relative/path.glb'],
+  job: { defaults: { source: 'sample:sprout' }, clips: [{ id: 'face', action: 'duet' }] },
+  decisions: ['candidate', 'base', 'auto'],
+  guide: 'docs/ai-workflow.md',
+}
+async function run() {
+  if (['help', '--help', '-h'].includes(command)) return help
+  if (command === 'list' && args.length <= 1) return list(...args)
+  if (command === 'inspect' && args.length === 1) return inspect(args[0])
+  if (command === 'bake' && args.length === 2) return bakeJobs(...args)
+  if (command === 'decide' && args.length >= 3) return decide(args[0], args[1], args.slice(2))
+  throw Error('用法错误。可用命令 ' + help.commands.join(' | '))
+}
+
+try {
+  const result = await run()
+  console.log(JSON.stringify(result))
+  if (result.ok === false) process.exitCode = 1
+} catch (err) {
+  console.log(JSON.stringify({ ok: false, error: err.message }))
+  process.exitCode = 1
+}

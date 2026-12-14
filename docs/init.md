@@ -2,16 +2,16 @@
 
 命令从 PixelBake 仓库根目录运行，也就是含有 `package.json` 的文件夹。使用 Node.js 22.12+ 和 npm，本次复现使用 Node.js 24.13.0。只有直接下载源模型时需要系统 `curl`。请预留约 1 GB 工作空间。
 
-## 只开发管线
+## 直接运行管线
 
 ```sh
 npm ci
 npm test
 npm run build
-npm run dev
+npm run -s pb -- bake jobs/demo.json assets/runs/first
 ```
 
-打开[工作台](http://127.0.0.1:5173/)。程序生成的测试场景、GLB 导入、对照、复核和透明导出不依赖角色库。默认构建只含工作台，即使本机已有资产也不会复制整库。浏览器不自动下载源素材。
+命令直接生成带复核队列的批次，详见[AI 工作流](ai-workflow.md)。需要人工预览时再运行 `npm run dev` 打开[工作台](http://127.0.0.1:5173/)。程序生成的测试场景、GLB 导入、对照、复核和透明导出不依赖角色库。默认构建只含工作台，即使本机已有资产也不会复制整库。浏览器不自动下载源素材。
 
 ## 复现完整资产库
 
@@ -43,13 +43,15 @@ npm run dev
 
 | 目录或文件 | 内容 | Git |
 | --- | --- | --- |
-| `src/`、`src/fixtures/` | 管线、界面与无需外部文件的程序化样例 | 跟踪 |
+| `src/`、`src/samples/` | 管线、界面与无需外部文件的程序化样例 | 跟踪 |
+| `scripts/cli/`、`jobs/` | 命令行入口与可共享的文本任务模板 | 跟踪 |
 | `scripts/library/` | 下载、准备、烘焙、校验、复测和纯文本配方。配方只含来源、哈希、角色和动作元数据 | 跟踪 |
 | `tests/`、`tests/integration/` | 无素材的单元测试与需要整库的集成测试 | 跟踪 |
 | `docs/`、`PLAN.md`、依赖锁及构建配置 | 文档、实验方法、文本记录和运行环境 | 跟踪 |
 | `assets/sources/`、`assets/pixelbake-sources.zip` | 原始模型缓存和可移交的离线备份 | 忽略 |
 | `assets/generated/public/library/` | 工作台从 `/library/` 读取的 GLB、PNG、index.json | 忽略 |
 | `assets/generated/reports/` | production.json、sensitivity.json、pixelbake-64.zip | 忽略 |
+| `assets/runs/` | CLI 产物、任务报告、回放参数、复核决定，独立于全库重建 | 忽略 |
 | `assets/examples/` | 个人导出、历史试验截图、动图及复核包，init 不重建这些历史文件 | 忽略 |
 | `dist/`、`node_modules/` | 构建输出和依赖 | 忽略 |
 

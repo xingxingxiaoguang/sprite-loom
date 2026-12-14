@@ -1,4 +1,8 @@
-import { atlasSpec } from '../../src/atlas.js'
+import { decode } from 'fast-png'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { bakeJobs } from '../../scripts/cli/jobs.js'
+import { atlasSpec } from '../../src/delivery/atlas.js'
 import { unzipSync, strFromU8 } from 'fflate'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -63,5 +67,26 @@ test('delivered ZIP uses the same render settings and atlas rows as the workbenc
     assert.equal(spec.protect, true)
     assert.equal(spec.edgeStrength, 0)
     assert.deepEqual(Buffer.from(files[entry.id + '/atlas.png']), fs.readFileSync(dir + entry.id + '.png'))
+  }
+})
+
+test('headless library jobs reuse the catalog camera and produce the actual atlas row', async (t) => {
+  const dirOut = fs.mkdtempSync(join(tmpdir(), 'pixelbake-library-job-'))
+  t.after(() => fs.rmSync(dirOut, { recursive: true, force: true }))
+  const result = await bakeJobs('jobs/walk.json', join(dirOut, 'run'))
+  assert.ok(result.ok)
+  const { clips } = JSON.parse(fs.readFileSync(result.report))
+  assert.equal(clips.length, 3)
+  for (const { id, settings } of clips) {
+    const atlas = decode(fs.readFileSync(dir + settings.asset + '.png'))
+    const sheet = decode(fs.readFileSync(join(dirOut, 'run', id, 'sheet.png')))
+    assert.equal(settings.clip, 'Walk')
+    assert.ok(settings.framing)
+    for (let frame = 0; frame < 24; frame++)
+      for (let y = 0; y < 64; y++) {
+        const a = ((64 * settings.clipIndex + y) * atlas.width + frame * 64) * 4
+        const b = ((64 * Math.floor(frame / 5) + y) * sheet.width + (frame % 5) * 64) * 4
+        assert.deepEqual(atlas.data.subarray(a, a + 256), sheet.data.subarray(b, b + 256))
+      }
   }
 })

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>PixelBake · 像素动画烘焙台</title>
     <link rel="icon" />
-    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/workbench/style.css" />
   </head>
   <body>
     <header>
@@ -152,11 +152,7 @@
               >模型
               <span class="model-select"
                 ><canvas id="thumb" width="48" height="48"></canvas>
-                <select id="model">
-                  <option value="sprout">小芽机器人</option>
-                  <option value="morph">蘑菇合奏 · 无骨骼</option>
-                  <option value="airship">云帆飞艇</option>
-                </select>
+                <select id="model"></select>
               </span>
             </label>
             <label id="clipField" hidden>动作片段<select id="take"></select></label>
@@ -164,36 +160,12 @@
               >统一角色取景<input id="sharedView" type="checkbox" role="switch" checked
             /></label>
             <div class="two">
-              <label
-                >动画<select id="action">
-                  <option value="motion">行走循环</option>
-                  <option value="bursts" data-stress>多段形变</option>
-                  <option value="hold" data-stress>持续形变</option>
-                  <option value="squash" data-stress="morph" hidden disabled>挤压弹跳</option>
-                  <option value="pulse" data-stress>单帧形变</option>
-                  <option value="cheek" data-stress>脸颊形变</option>
-                  <option value="seam" data-stress>跨首尾形变</option>
-                  <option value="duet" data-stress>双段复核</option>
-                  <option value="drift">纯平移</option>
-                  <option value="turn">原地旋转</option>
-                </select></label
-              >
-              <label
-                >总帧数<select id="frames">
-                  <option value="12">12 帧</option>
-                  <option value="24" selected>24 帧</option>
-                  <option value="36">36 帧</option>
-                  <option value="48">48 帧</option>
-                  <option value="60">60 帧</option>
-                </select></label
-              >
+              <label>动画<select id="action"></select></label>
+              <label>总帧数<select id="frames"></select></label>
             </div>
             <div>
               <div class="label">输出尺寸 <small>px</small></div>
-              <div class="segments" role="group" aria-label="每帧的画布边长，单位像素">
-                <button data-size="32">32</button><button data-size="48">48</button
-                ><button data-size="64" aria-pressed="true">64</button><button data-size="96">96</button>
-              </div>
+              <div id="sizes" class="segments" role="group" aria-label="每帧的画布边长，单位像素"></div>
             </div>
           </div>
           <div class="block">
@@ -309,7 +281,7 @@
       </div>
     </dialog>
     <div id="toast" role="status" hidden></div>
-    <script type="module" src="/src/main.js"></script>
+    <script type="module" src="/src/workbench/main.js"></script>
     <dialog id="library" aria-labelledby="libraryTitle">
       <div class="libHead">
         <div class="libTitle">

@@ -1,5 +1,6 @@
-import { burstActions, burstFrames } from './fixtures/pulse.js'
-import { applyReview, selected } from './review.js'
+import { sequenceSpec } from './atlas.js'
+import { defaults } from './settings.js'
+import { applyReview, selected, outputStats, previewChoice } from './review.js'
 import { reviewBundle } from './sheets.js'
 import {
   createIcons,
@@ -76,22 +77,14 @@ let size = 64,
   frame = 0,
   playing = !matchMedia('(prefers-reduced-motion: reduce)').matches,
   loop = true
-const names = {
-  a: '顶点回放',
-  b1: '全帧拟合',
-  b2: '短时形变保护',
-  b24: '形变帧补偿',
-  b25: '多次形变补偿',
-  c: '层级与时序',
-}
-
-const method = (key) => (key === 'b25' ? 'B2.5' : key === 'b24' ? 'B2.4' : key.toUpperCase())
 const decisions = new Map()
 let activeEvent = 0
 const tones = [
   0xff9adb55, 0xff3394ff, 0xffee9a96, 0xff7166fd, 0xffabedc0, 0xffdbabfc, 0xff74dfff, 0xffefa44c, 0xfff970e6,
 ]
-let pair = $('pair').value.split(',')
+let reference,
+  alternate = false,
+  regions = false
 let lock = true,
   diff = false,
   clip,
@@ -156,8 +149,8 @@ function show() {
   const { T, n } = clip
   const offsets = clip.diagnostic?.offsets ?? clip.offsets
   const { x, y } = lock ? offsets[frame] : { x: 0, y: 0 }
-  blit($('before'), clip[pair[0]].frames[frame], n, diff, x, y, $('regions').checked)
-  blit($('after'), clip[pair[1]].frames[frame], n, diff, x, y, $('regions').checked)
+  blit($('before'), reference.frames[frame], n, diff, x, y, regions)
+  blit($('after'), clip.stable.frames[frame], n, diff, x, y, regions)
   $('counter').textContent = pad(frame + 1) + ' / ' + T
   const strip = $('strip')
   strip.setAttribute('aria-valuenow', frame + 1)
@@ -169,10 +162,10 @@ function show() {
 }
 function drawFilm() {
   const { T, n } = clip,
-    b = clip[pair[1]]
+    output = clip.stable
   const strip = $('strip')
   const count = Math.min(24, T)
-  const protectedIndices = protectedFrames()
+  const protectedIndices = clip.recovery.detected
   strip.replaceChildren()
   strip.setAttribute('aria-valuemax', T)
   for (let i = 0; i < count; i++) {
@@ -185,13 +178,13 @@ function drawFilm() {
       div.title = '形变片段 · 第 ' + markers.map((t) => t + 1).join('、') + ' 帧'
     }
     div.append(c)
-    blit(c, b.frames[markers[0] ?? Math.ceil((i * T) / count)], n)
+    blit(c, output.frames[markers[0] ?? Math.ceil((i * T) / count)], n)
     strip.append(div)
   }
   const head = document.createElement('div')
   head.id = 'head'
   strip.append(head)
-  blit($('thumb'), b.frames[0], n)
+  blit($('thumb'), output.frames[0], n)
   resize()
   show()
 }
@@ -211,7 +204,6 @@ function animate(time) {
 }
 function settings() {
   return {
-    compare: true,
     ...($('model').value === 'glb' && $('action').value === 'motion'
       ? {
           clipIndex: requestedTake,
@@ -222,23 +214,14 @@ function settings() {
     action: $('action').value,
     frames: +$('frames').value,
     size,
-    compensate: $('compensate').checked,
-    optimize: $('optimize').checked,
-    strength: +$('strength').value,
+    protect: $('protect').checked,
+    edgeStrength: +$('strength').value,
     outline: $('outline').checked,
   }
 }
 function updateControls() {
   for (const option of document.querySelectorAll('[data-stress]')) {
     const stress = (option.dataset.stress || 'sprout') === $('model').value
-    if (burstActions.includes(option.value)) {
-      const frames = +$('frames').value
-      const count = burstFrames(option.value, frames).length
-      const first = Math.ceil(Math.floor(frames / 4) / 2)
-      option.textContent =
-        (option.value.startsWith('hold') ? '连续 · ' + count : '两段 · ' + first + '+' + (count - first)) +
-        ' 帧'
-    }
     if (!stress && option.selected) $('action').value = 'motion'
     option.disabled = option.hidden = !stress
   }
@@ -246,10 +229,8 @@ function updateControls() {
   $('clipField').hidden = !inMotion || $('take').options.length < 2
   $('viewField').hidden = !inMotion || !libraryEntry
   const k = $('strength').value + '%'
-  $('power').textContent = k
+  $('power').textContent = k === '0%' ? '关闭' : k
   $('strength').style.setProperty('--val', k)
-  $('strength').disabled = !$('optimize').checked
-  $('weight').classList.toggle('disabled', !$('optimize').checked)
   $('action').options[0].textContent = {
     sprout: '行走循环',
     morph: '形态键弹跳',
@@ -344,8 +325,8 @@ function start() {
           r.review.events.findIndex((e) => e.status === 'review'),
         )
     }
-    const hits = protectedFrames()
-    $('locateB2').textContent =
+    const hits = clip.recovery.detected
+    $('locateHit').textContent =
       '定位形变帧  ·  ' +
       (hits.length <= 3 ? hits.map((t) => pad(t + 1)).join(' / ') : '共 ' + hits.length + ' 帧')
     $('memory').textContent = (r.bytes / 1048576).toFixed(1) + ' MiB'
@@ -358,10 +339,11 @@ function start() {
     $('summary').dataset.base = $('summary').textContent
     if (next.model === 'glb' && !r.clip) $('action').options[0].textContent = '静态平移'
     $('save').disabled = false
-    let view = $('pair').value
-    if (changedInput && ['b24,b25', 'b2,b25'].includes(view))
-      view = loopReview() || ['hold6', 'split6'].includes(next.action) ? 'b24,b25' : 'b2,b25'
-    choose(view)
+    if (!same) {
+      alternate = false
+      document.querySelector('.options').scrollTop = 0
+    }
+    refresh()
   }
   task.postMessage({ ...next, file: next.model === 'glb' ? file : undefined })
 }
@@ -374,12 +356,8 @@ function navigation() {
 function decisionIndex() {
   return loopReview() ? 0 : activeEvent
 }
-function protectedFrames() {
-  if (loopReview()) return clip.recovery.detected
-  return clip?.recovery.reason === 'isolated' ? clip.recovery.detected : []
-}
-$('locateB2').onclick = () => {
-  const hits = protectedFrames()
+$('locateHit').onclick = () => {
+  const hits = clip.recovery.detected
   if (!hits.length) return
   playback(false)
   frame = hits.find((i) => i > frame) ?? hits[0]
@@ -387,30 +365,25 @@ $('locateB2').onclick = () => {
 }
 function reviewPanel() {
   const whole = loopReview()
-  const latest = pair.includes('b25')
-  const showReview = !!clip.review && (latest || (!whole && pair.includes('b24')))
-  const applied = whole && latest && selected(clip.review.events[0])
-  const stats = applied ? clip.bursts : clip.recovery
-  const label = applied ? 'B2.5' : 'B2'
-  const percent = (v) => (100 * v).toFixed(1) + '%'
-  $('groupLabel').textContent = '刚性分组 B1 → ' + label
-  $('coverageLabel').textContent = '补偿占比 B1 → ' + label
-  $('groups').textContent = clip.groups + ' → ' + stats.groups
-  $('coverage').textContent = percent(clip.coverage) + ' → ' + percent(stats.coverage)
-  $('review').hidden = !showReview
-  $('locateB2').hidden = showReview || !protectedFrames().length
-  $('fallback').hidden = showReview || clip.recovery.reason === 'isolated'
-  const why = { insufficient: '正常帧未过半', unfitted: '未找到可靠运动组', identical: '候选与原图一致' }
-  $('fallback').textContent = latest
-    ? (why[clip.bursts.reason] ?? '未检出短时形变') + ' · B2.5 沿用 B2.4'
-    : (clip.recovery.reason === 'sustained' ? '形变占比过高' : '未检出短时形变') + ' · B2 沿用 B1'
-  if (!showReview) return
+  const { groups, coverage } = outputStats(clip)
+  $('groups').textContent = groups
+  $('coverage').textContent = (coverage * 100).toFixed(1) + '%'
+  $('review').hidden = !clip.review
+  $('locateHit').hidden = !!clip.review || !clip.recovery.detected.length
+  const why = {
+    disabled: '形变保护已关闭',
+    insufficient: '正常帧未过半，沿用全帧拟合',
+    unfitted: '未找到可靠运动组',
+    identical: '候选与成品一致',
+    unsupported: '形变帧依据不足，仅重算正常帧',
+  }
+  const reason = why[clip.recovery.reason]
+  $('fallback').hidden = !reason
+  $('fallback').textContent = reason ?? ''
+  if (!clip.review) return
   const events = navigation()
   const current = clip.review.events[decisionIndex()]
-  const previous = whole ? 'B2.4' : 'B2'
   $('reviewTitle').textContent = whole ? '整段复核' : '片段复核'
-  $('revert').dataset.choice = whole ? 'b24' : 'b2'
-  $('revert').textContent = '保留 ' + previous
   $('reviewNote').hidden = !whole
   if (whole) {
     const total = current.frames.length
@@ -435,10 +408,10 @@ function reviewPanel() {
   const state = $('reviewState')
   state.textContent =
     current.status === 'unavailable'
-      ? '依据不足 · 沿用 B2'
+      ? '依据不足 · 保留原样'
       : pending
-        ? '待复核 · 沿用 ' + previous
-        : (current.choice === 'auto' ? '自动' : '已选') + ' · ' + (selected(current) ? '候选' : previous)
+        ? '待复核 · 保留原样'
+        : (current.choice === 'auto' ? '自动' : '已选') + ' · ' + (selected(current) ? '用候选' : '保留原样')
   state.classList.toggle('pending', pending)
   state.title = current.evidence
     .map(
@@ -467,14 +440,14 @@ function locateEvent(advance = false) {
 }
 $('event').onchange = () => {
   activeEvent = Number($('event').value)
-  reviewPanel()
+  refresh()
   locateEvent()
 }
 $('locate').onclick = () => locateEvent(true)
 function useRecipe(recipe) {
   applyReview(clip, recipe)
   decisions.set(clip.review.signature, clip.review)
-  choose(loopReview() ? 'b24,b25' : pair.includes('b25') ? 'b2,b25' : 'b2,b24')
+  refresh()
   locateEvent()
 }
 for (const button of document.querySelectorAll('[data-choice]')) {
@@ -502,33 +475,34 @@ $('reviewFile').onchange = async () => {
   try {
     const recipe = JSON.parse(await f.text())
     useRecipe(recipe)
-    toast('已按复核决定更新 ' + method(pair[1]))
+    toast('已按复核决定更新成品')
   } catch (error) {
     toast(error instanceof SyntaxError ? '无法读取复核 JSON' : error.message)
   }
 }
-function choose(value) {
-  $('pair').value = value
-  const mode = value.split(',')
-  pair = mode
-  $('control').hidden = !mode.includes('c')
-  $('analysis').hidden = mode.includes('c')
-  $('destination').textContent = method(mode[1])
-  document.querySelectorAll('.name').forEach((node, i) => {
-    const key = mode[i],
-      label = node.querySelector('b')
-    label.textContent = method(key)
-    label.dataset.role = key
-    node.querySelector('span').textContent = names[key]
-    node.nextElementSibling.setAttribute('aria-label', names[key])
-  })
-  if (!clip) return
-  $('summary').textContent =
-    $('summary').dataset.base + (mode.some((key) => clip[key].clipped) ? ' · 触及画布边缘' : '')
+$('alternate').onclick = () => {
+  alternate = !alternate
+  refresh()
+  if (alternate) locateEvent()
+}
+function refresh() {
   reviewPanel()
+  const index = decisionIndex()
+  const event = clip.review?.events[index]
+  const canCompare = event && event.status !== 'unavailable'
+  if (!canCompare) alternate = false
+  const useBase = event && selected(event)
+  const label = useBase ? '保留原样' : '补偿候选'
+  $('alternate').hidden = !canCompare
+  $('alternate').textContent = alternate ? '左侧恢复原始渲染' : '左侧预览 · ' + label
+  $('alternate').setAttribute('aria-pressed', String(alternate))
+  reference = alternate ? previewChoice(clip, index, useBase ? 'base' : 'candidate') : clip.raw
+  $('beforeLabel').textContent = alternate ? label : '原始渲染'
+  $('before').setAttribute('aria-label', $('beforeLabel').textContent)
+  $('summary').textContent = $('summary').dataset.base + (clip.stable.clipped ? ' · 触及画布边缘' : '')
   const visor = !!clip.diagnostic
-  const [left, right] = mode.map((k, i) => {
-    const metric = clip[k].visor ?? clip[k]
+  const [left, right] = [reference, clip.stable].map((stream, i) => {
+    const metric = stream.visor ?? stream
     const out = $(i ? 'mb' : 'ma')
     out.textContent = metric.mean.toFixed(visor ? 2 : 1)
     const row = out.parentElement
@@ -557,8 +531,11 @@ function choose(value) {
   $('gain').title = '右侧相对左侧的平均变化，包含真实形变'
   drawFilm()
 }
-$('pair').onchange = () => choose($('pair').value)
-$('regions').onchange = show
+$('regions').onclick = () => {
+  regions = !regions
+  $('regions').setAttribute('aria-pressed', String(regions))
+  show()
+}
 function step(v) {
   if (!clip) return
   playback(false)
@@ -644,25 +621,28 @@ $('take').onchange = () => {
   requestedTake = Number($('take').value)
   schedule()
 }
-for (const id of ['model', 'action', 'frames', 'compensate', 'optimize', 'outline', 'sharedView']) {
+for (const id of ['model', 'action', 'frames', 'protect', 'outline', 'sharedView']) {
   $(id).onchange = () => schedule()
 }
 $('strength').oninput = () => schedule(170)
 $('reset').onclick = () => {
   setSize(64)
   $('model').value = 'sprout'
-  $('action').value = 'bursts'
+  $('action').value = 'motion'
   $('frames').value = '24'
-  $('regions').checked = false
+  if (regions) $('regions').click()
   decisions.clear()
-  choose('b24,b25')
   if (diff) $('diff').click()
   if (!lock) $('lock').click()
-  $('outline').checked = false
-  for (const key of ['compensate', 'optimize']) $(key).checked = true
-  $('strength').value = '60'
+  resetRendering()
   schedule()
 }
+function resetRendering() {
+  $('outline').checked = defaults.outline
+  $('protect').checked = defaults.protect
+  $('strength').value = defaults.edgeStrength
+}
+resetRendering()
 function install(buffer, name, entry = null, index = 0) {
   file = buffer
   libraryEntry = entry
@@ -677,11 +657,10 @@ function install(buffer, name, entry = null, index = 0) {
   if (entry) {
     setSize(64)
     $('frames').value = '24'
-    $('outline').checked = false
-    $('regions').checked = false
+    resetRendering()
+    if (regions) $('regions').click()
     if (lock) $('lock').click()
     if (diff) $('diff').click()
-    choose('a,b25')
   }
   frame = 0
   schedule()
@@ -722,50 +701,14 @@ const png = (c) =>
 async function download(mode) {
   menu(false)
   const { n, T } = clip,
-    b = clip[pair[1]],
-    meta = {
-      model: config.model,
-      action: config.action,
-      frames: T,
-      size: n,
-      outline: config.outline,
-      method: method(pair[1]),
-      fps: +$('fps').value,
-    }
-  if (config.model === 'glb') {
-    meta.asset = libraryEntry?.id ?? $('model').selectedOptions[0].textContent
-    if (libraryEntry) meta.assetHash = libraryEntry.assetHash
-    if (config.action === 'motion' && clip.clip) {
-      meta.clip = clip.clip
-      meta.clipIndex = config.clipIndex
-      meta.duration = clip.duration
-      meta.framing = config.framing ?? clip.auto
-      meta.sharedView = !!config.framing
-      if (libraryEntry) meta.loop = libraryEntry.clips[config.clipIndex].loop
-    }
-  }
-  if (meta.method.startsWith('B')) {
-    const latest = meta.method === 'B2.5'
-    const review = latest || (meta.method === 'B2.4' && !loopReview()) ? clip.review : null
-    const extension = latest && loopReview() && selected(review.events[0])
-    const stats = extension ? clip.bursts : meta.method === 'B1' ? clip : clip.recovery
-    Object.assign(meta, { compensate: true, optimize: false, groups: stats.groups, coverage: stats.coverage })
-    if (meta.method !== 'B1') meta.recovery = extension ? 'refit' : clip.recovery.reason
-    if (meta.method === 'B2')
-      meta.protectedFramesOneBased =
-        clip.recovery.reason === 'isolated' ? protectedFrames().map((t) => t + 1) : []
-    if (latest || meta.method === 'B2.4') {
-      meta.correctedFramesOneBased =
-        review?.events.filter(selected).flatMap((event) => event.correctedFrames ?? event.frames) ?? []
-      if (review) meta.review = 'review.json'
-      if (latest) Object.assign(meta, { bursts: clip.bursts.reason, refitLoop: !!extension })
-    }
-  } else
-    Object.assign(meta, {
-      compensate: config.compensate,
-      optimize: config.optimize,
-      strength: config.strength,
-    })
+    output = clip.stable,
+    meta = sequenceSpec(
+      clip,
+      config,
+      +$('fps').value,
+      $('model').selectedOptions[0].textContent,
+      libraryEntry,
+    )
   const sourceName = meta.asset?.replace(/[^a-zA-Z0-9_一-龥-]+/gu, '-').slice(0, 72) || meta.model
   const actionName =
     meta.clipIndex === undefined
@@ -783,7 +726,7 @@ async function download(mode) {
     const files = { 'settings.json': strToU8(JSON.stringify(meta, null, 2)) }
     if (meta.review) files[meta.review] = strToU8(JSON.stringify(clip.review, null, 2))
     for (let i = 0; i < T; i++) {
-      blit(c, b.frames[i], n)
+      blit(c, output.frames[i], n)
       files['frame-' + pad(i + 1) + '.png'] = new Uint8Array(await (await png(c)).arrayBuffer())
     }
     blob = new Blob([zipSync(files, { level: 0 })], { type: 'application/zip' })
@@ -794,7 +737,7 @@ async function download(mode) {
     c.width = cols * n
     c.height = rows * n
     const g = c.getContext('2d')
-    b.frames.forEach((f, i) =>
+    output.frames.forEach((f, i) =>
       g.putImageData(
         new ImageData(new Uint8ClampedArray(f.pixels.buffer), n, n),
         (i % cols) * n,
@@ -804,7 +747,7 @@ async function download(mode) {
     blob = await png(c)
     filename = name + '-' + cols + 'x' + rows + '.png'
   } else {
-    blit(c, b.frames[k], n)
+    blit(c, output.frames[k], n)
     blob = await png(c)
     filename = name + '-' + pad(k + 1) + '.png'
   }

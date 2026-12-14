@@ -1,84 +1,49 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { compare, bake } from '../src/bake.js'
+import { bake } from '../src/bake.js'
+import { previewChoice } from '../src/review.js'
 import { recover } from '../src/recovery.js'
-import { baseline, stressInput, score, renderB2 } from '../scripts/stress-case.js'
+import { baseline, stressInput, score, imagesFrom } from './geometry-fixture.js'
 
-const options = {
-  model: 'sprout',
-  action: 'pulse',
-  size: 64,
-  frames: 24,
-  outline: false,
-  compensate: true,
-  optimize: true,
-  strength: 60,
-}
+const options = { model: 'sprout', action: 'pulse', size: 64, frames: 24 }
 
-test('fixed comparison: independent scoring, read-only cache and exact protected pose', async () => {
+test('protection can be skipped without changing the raw animation or retaining a review', async () => {
   const input = await stressInput()
-  const { cache, camera, n } = input
-  const geometry = [cache.positions, cache.normals, cache.topology]
-  const snapshot = structuredClone(geometry)
-  const { fit, samples, b1, hybrid } = baseline(input)
-  const prototype = recover(cache, camera, n, fit, samples, { prototype: true })
-  const actual = recover(cache, camera, n, fit, samples)
-  assert.deepEqual(geometry, snapshot)
-  assert.equal(actual.info.reason, 'isolated')
-  assert.deepEqual(actual.info.detected, [8])
-  assert.equal(actual.samples[8], samples[8])
-  const b2 = renderB2(actual.samples, n)
-  assert.deepEqual(b2, renderB2(prototype.samples, n))
-  assert.deepEqual(b2[8], b1[8])
-  const summary = (images) => {
-    const m = score(images, input)
-    return [m.all.toFixed(2), m.normal.toFixed(2), m.pairs, m.switches[8], m.switches[9], m.seam]
-  }
-  assert.deepEqual(summary(b1), ['39.42', '38.27', 22, 56, 48, 14])
-  assert.deepEqual(summary(hybrid), ['38.50', '37.27', 22, 56, 48, 14])
-  assert.deepEqual(summary(b2), ['3.33', '0.00', 22, 40, 40, 0])
-})
-
-test('workbench pulse matches direct cache injection, C is independent and optional', async () => {
-  const r = await compare(options)
-  const { b1 } = baseline(await stressInput())
-  const original = await bake(options)
-  const onlyB = await compare({ ...options, control: false, compensate: false, optimize: false })
-  assert.equal(r.b, r.b1)
-  assert.deepEqual(r.b24, onlyB.b24)
-  assert.deepEqual(r.b2, onlyB.b2)
-  assert.deepEqual(r.b1, onlyB.b1)
-  assert.deepEqual(r.a, onlyB.a)
-  for (let i = 0; i < r.T; i++) {
-    assert.deepEqual(r.b1.frames[i].pixels, b1[i].pixels)
-    assert.deepEqual(r.c.frames[i].pixels, original.b.frames[i].pixels)
-    for (const key of ['a', 'b1', 'b2', 'b24', 'c']) {
-      const mask = r[key].frames[i].visorDiff
+  const { samples } = baseline(input)
+  const off = await bake({ ...options, protect: false })
+  const on = await bake(options)
+  assert.equal(off.recovery.reason, 'disabled')
+  assert.equal(off.review, undefined)
+  assert.equal(off.alternatives, undefined)
+  assert.deepEqual(off.raw, on.raw)
+  assert.equal(off.stable.visor.mean.toFixed(2), '39.42')
+  assert.equal(on.stable.visor.mean.toFixed(2), '0.58')
+  assert.equal(on.stable.visor.normal, 0)
+  for (const [t, f] of imagesFrom(samples, 64).entries()) {
+    assert.deepEqual(off.stable.frames[t].pixels, f.pixels)
+    for (const stream of [on.raw, on.stable, off.stable])
       assert.equal(
-        mask.reduce((s, v) => s + v, 0),
-        r[key].visor.changes[i],
+        stream.frames[t].visorDiff.reduce((s, v) => s + v, 0),
+        stream.visor.changes[t],
       )
-    }
   }
-  assert.equal(r.b2.visor.normal, 0)
-  assert.equal(r.b2.visor.pairs, 22)
-  assert.ok(r.b2.visor.changes[8] > 0 && r.b2.visor.changes[9] > 0)
+  await assert.rejects(bake({ ...options, protect: false, review: on.review }), /复核/)
 })
 
 for (const size of [32, 48, 64, 96]) {
-  test('loop boundary at ' + size + ' px: normal poses match the entire unaffected character', async () => {
-    const clean = await compare({ ...options, size, action: 'motion', control: false })
-    const r = await compare({ ...options, size, action: 'seam', control: false })
+  test('loop boundary at ' + size + ' px: unaffected poses match the clean animation', async () => {
+    const clean = await bake({ ...options, size, action: 'motion' })
+    const r = await bake({ ...options, size, action: 'seam' })
     assert.deepEqual(r.recovery.detected, [0, 1, 23])
-    assert.equal(r.b2.visor.normal, 0)
-    assert.equal(r.b2.visor.changes[0], r.b1.visor.changes[0])
-    for (let i = 0; i < r.T; i++) {
-      const expected = r.diagnostic.hits.includes(i) ? r.b1 : clean.b1
-      assert.deepEqual(r.b2.frames[i].pixels, expected.frames[i].pixels)
+    assert.equal(r.stable.visor.normal, 0)
+    const base = previewChoice(r, 0, 'base')
+    for (let t = 0; t < r.T; t++) {
+      if (r.diagnostic.hits.includes(t)) continue
+      assert.deepEqual(r.stable.frames[t].pixels, clean.stable.frames[t].pixels)
+      assert.deepEqual(base.frames[t].pixels, clean.stable.frames[t].pixels)
     }
   })
 }
-
 test('first, local, long and cyclically shifted pulses survive without a fixed frame limit', async () => {
   for (const params of [
     { hits: [0] },
@@ -89,30 +54,15 @@ test('first, local, long and cyclically shifted pulses survive without a fixed f
   ]) {
     const input = await stressInput(params)
     const { cache, camera, n, hits } = input
-    const { fit, samples, b1 } = baseline(input)
+    const { fit, samples } = baseline(input)
     const result = recover(cache, camera, n, fit, samples)
     assert.deepEqual(
       result.info.detected,
       hits.slice().sort((a, b) => a - b),
     )
-    assert.equal(result.info.reason, 'isolated')
-    if (hits.includes(0))
-      assert.equal(recover(cache, camera, n, fit, samples, { prototype: true }).samples, samples)
-    const images = renderB2(result.samples, n)
-    for (const t of hits) assert.deepEqual(images[t], b1[t])
-    const m = score(images, input)
+    for (const t of hits) assert.equal(result.base[t], samples[t])
+    const m = score(imagesFrom(result.base, n), input)
     assert.equal(m.normal, 0)
-    assert.ok(m.all < score(b1, input).all)
+    assert.ok(m.all < score(imagesFrom(samples, n), input).all)
   }
-})
-
-test('long deformations fall back without changing geometry or sampling', async () => {
-  const input = await stressInput({ hits: [1, 2, 3, 4, 5, 6, 7] })
-  const { cache, camera, n, hits } = input
-  const { fit, samples } = baseline(input)
-  const result = recover(cache, camera, n, fit, samples)
-  assert.deepEqual(result.info.detected, hits)
-  assert.equal(result.info.reason, 'sustained')
-  assert.equal(result.samples, samples)
-  assert.equal(result.fit, fit)
 })

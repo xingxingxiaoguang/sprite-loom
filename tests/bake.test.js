@@ -1,15 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { bake, solveLoop, paint } from '../src/bake.js'
+import { bake } from '../src/bake.js'
+import { solveLoop, paint } from '../src/output.js'
 import { skinFixture } from './skin-fixture.js'
 const base = {
   model: 'sprout',
   action: 'motion',
   size: 64,
   frames: 24,
-  compensate: true,
-  optimize: true,
-  strength: 60,
   outline: true,
 }
 
@@ -36,30 +34,26 @@ test('closed loop energy agrees with brute force including the wraparound transi
 })
 for (const model of ['sprout', 'airship'])
   test(model + ' rigid translations preserve all pixels in motion coordinates', async () => {
-    const { a, b, n, T, groups, offsets } = await bake({ ...base, model, action: 'drift' })
+    const { raw, stable, n, T, groups, offsets } = await bake({ ...base, model, action: 'drift' })
     assert.equal(groups, 1)
-    assert.equal(b.mean, 0)
-    assert.ok(a.mean > 0)
+    assert.equal(stable.mean, 0)
+    assert.ok(raw.mean > 0)
     for (let i = 0; i < T; i++) {
       const { x, y } = offsets[i]
-      const initial = b.frames[0].pixels
+      const initial = stable.frames[0].pixels
       for (let k = 0; k < n * n; k++) {
         const p = (k % n) - x,
           q = Math.floor(k / n) - y
         const expected = p >= 0 && p < n && q >= 0 && q < n ? initial[q * n + p] : 0
-        assert.equal(b.frames[i].pixels[k], expected)
+        assert.equal(stable.frames[i].pixels[k], expected)
       }
     }
   })
-test('disabled pipeline is bit identical, including frame zero', async () => {
-  const r = await bake({ ...base, compensate: false, optimize: false, size: 32 })
-  assert.deepEqual(r.a, r.b)
-})
 test('articulation remains visible and motion-compensated difference covers last to first', async () => {
   const r = await bake(base)
-  assert.ok(r.groups > 1 && r.b.mean > 0 && r.b.mean < r.a.mean)
-  assert.ok(r.b.frames[0].diff.some(Boolean))
-  assert.equal(r.b.clipped, false)
+  assert.ok(r.groups > 1 && r.stable.mean > 0 && r.stable.mean < r.raw.mean)
+  assert.ok(r.stable.frames[0].diff.some(Boolean))
+  assert.equal(r.stable.clipped, false)
 })
 test('outline never wraps across image rows', () => {
   const mask = new Uint8Array(9)
@@ -70,17 +64,16 @@ test('outline never wraps across image rows', () => {
 })
 test('one imported skinned GLB mesh resolves two independent groups', async () => {
   const file = await skinFixture()
-  const r = await bake({ ...base, model: 'glb', file, frames: 12, outline: false, optimize: false })
+  const r = await bake({ ...base, model: 'glb', file, frames: 12, outline: false })
   assert.equal(r.groups, 2)
-  assert.ok(r.deformed)
-  assert.equal(r.b.mean, 0)
+  assert.equal(r.stable.mean, 0)
   const area = ({ pixels }) => pixels.reduce((s, p) => s + Number(p !== 0), 0)
-  assert.ok(new Set(r.a.frames.map(area)).size > 1)
-  assert.equal(new Set(r.b.frames.map(area)).size, 1)
-  assert.notDeepEqual(r.b.frames[0].pixels, r.b.frames[3].pixels)
+  assert.ok(new Set(r.raw.frames.map(area)).size > 1)
+  assert.equal(new Set(r.stable.frames.map(area)).size, 1)
+  assert.notDeepEqual(r.stable.frames[0].pixels, r.stable.frames[3].pixels)
 })
 test('walking clip keeps the visor and eyes identical while limbs animate', async () => {
-  const { a, b, n, offsets } = await bake(base)
+  const { raw, stable, n, offsets } = await bake(base)
   function different({ frames }) {
     let count = 0
     // Test-only image crop, in the main group's reference coordinates.
@@ -93,6 +86,6 @@ test('walking clip keeps the visor and eyes identical while limbs animate', asyn
     }
     return count
   }
-  assert.ok(different(a) > 0)
-  assert.equal(different(b), 0)
+  assert.ok(different(raw) > 0)
+  assert.equal(different(stable), 0)
 })

@@ -48,9 +48,9 @@ function estimate(members, anchor, current, pixel, axes, origin) {
   }
 }
 
-// Keep B1 offsets for independent rotations and unsupported groups. Mark
+// Keep original offsets for independent rotations and unsupported groups. Mark
 // the proposed motion as one owner for color votes and diagnostics, while
-// leaving the independent B1 measurement labels intact.
+// leaving the independent motion measurement labels intact.
 function render(cache, camera, n, reference, fit, t, proposals) {
   const ids = reference.ids.slice(),
     weights = reference.weights.slice(),
@@ -83,7 +83,7 @@ function render(cache, camera, n, reference, fit, t, proposals) {
   tracks[t] = track
   const raster = cacheRaster(cache, { ids, weights, faces, tracks }, camera, n, 4, reference.faces)
   raster.project(t)
-  return { ...raster.raster(true), groupCount: track.length }
+  return { ...raster.raster(true), groupCount: track.length, unassigned: reference.groups + 1 }
 }
 
 // One event can straddle the last and first frames of a looping clip.
@@ -100,13 +100,12 @@ export function runs(indices, T) {
 }
 
 export function proposeContinuity(cache, camera, n, reference, recovery) {
-  if (recovery.info.reason !== 'isolated') return { samples: recovery.samples, events: [] }
   const { fit, firstClean } = recovery
   const members = fit.translationOnly.map((pure) => (pure ? [] : null))
   for (let k = 0; k < fit.ids.length; k++) members[fit.ids[k]]?.push(k)
   const pixel = (camera.right - camera.left) / (n * camera.zoom)
   const samples = recovery.samples.slice()
-  const events = runs(recovery.info.detected, cache.positions.length).map((indices) => {
+  const events = runs(recovery.detected, cache.positions.length).map((indices) => {
     const evidence = []
     let available = true,
       automatic = true

@@ -1,9 +1,11 @@
+import { outputStats } from './review.js'
+import { defaults } from './settings.js'
 // Same convention for a workbench download and a full-library batch.
 export function atlasSpec(entry) {
   return {
     ...entry,
-    method: 'B2.5',
-    outline: false,
+    method: 'stable',
+    ...defaults,
     frameWidth: 64,
     frameHeight: 64,
     framesPerClip: 24,
@@ -11,4 +13,35 @@ export function atlasSpec(entry) {
     sourceLicense: 'CC0-1.0',
     clips: entry.clips.map((c, row) => ({ ...c, row, fps: 24 / c.duration })),
   }
+}
+
+// Keep automatic framing implicit. Supplying a view explicitly changes
+// the review identity, even when the two cameras happen to coincide.
+export function sequenceSpec(clip, config, fps, asset, entry) {
+  const { model, action, size, frames, outline, protect, edgeStrength, clipIndex, framing } = config
+  const meta = {
+    model,
+    action,
+    size,
+    frames,
+    outline,
+    protect,
+    edgeStrength,
+    fps,
+    method: 'stable',
+    ...outputStats(clip),
+    ...(clip.review ? { review: 'review.json' } : {}),
+  }
+  if (model === 'glb') {
+    meta.asset = entry?.id ?? asset
+    if (entry) meta.assetHash = entry.assetHash
+    if (action === 'motion' && clip.clip) {
+      meta.clip = clip.clip
+      meta.clipIndex = clipIndex ?? 0
+      meta.duration = clip.duration
+      if (framing) meta.framing = framing
+      if (entry) meta.loop = entry.clips[meta.clipIndex].loop
+    }
+  }
+  return meta
 }

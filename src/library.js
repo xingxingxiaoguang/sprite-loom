@@ -87,7 +87,7 @@ export function libraryPanel({ install, save }) {
           ],
           { type: 'application/zip' },
         ),
-        entry.id + '-64-B2.5.zip',
+        entry.id + '-64-stable.zip',
       )
     } catch {
       $('libCount').textContent = '图集下载失败，请重试'

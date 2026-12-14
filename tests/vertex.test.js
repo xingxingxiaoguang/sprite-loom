@@ -1,13 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import { compare, bake } from '../src/bake.js'
+import { bake } from '../src/bake.js'
 import { makeScene } from '../src/scene.js'
 import { captureGeometry } from '../src/cache.js'
 import { cacheRaster } from '../src/raster.js'
 import { fitRegions } from '../src/rigid.js'
 import { detectPulses } from '../src/recovery.js'
-import { skinFixture } from './skin-fixture.js'
 
 const options = {
   model: 'sprout',
@@ -15,12 +14,9 @@ const options = {
   frames: 24,
   size: 64,
   outline: true,
-  compensate: true,
-  optimize: true,
-  strength: 60,
 }
 
-test('A/B can run after discarding the rig and source scene, with random access', async () => {
+test('Cached projections run after discarding the rig and source scene, with random access', async () => {
   const world = await makeScene(options)
   const cache = captureGeometry(world, 24)
   assert.equal(cache.bytes, cache.count * 6 * 4 * 24)
@@ -41,82 +37,36 @@ test('A/B can run after discarding the rig and source scene, with random access'
   assert.deepEqual(renderer.raster(true), b)
   assert.deepEqual(cache.positions[7], snapshot)
 })
-test('no temporal filter is applied to B, and C retains its original output', async () => {
-  const r = await compare(options)
-  assert.equal(r.b24, r.b2)
-  assert.equal(r.b2, r.b1)
-  assert.deepEqual(r.recovery.detected, [])
-  const onlyB = await compare({ ...options, control: false, compensate: false, optimize: false })
-  assert.deepEqual(r.b, onlyB.b)
-  assert.deepEqual(r.a, onlyB.a)
-  const original = await bake(options)
-  for (let t = 0; t < r.T; t++) assert.deepEqual(r.c.frames[t].pixels, original.b.frames[t].pixels)
-  assert.ok(r.b.mean < r.a.mean)
-  assert.ok(r.b.mean > 0)
-  assert.notDeepEqual(r.b.frames[0].pixels, r.b.frames[6].pixels)
-  // Test-only window around the visor in its reference coordinates.
-  function differences(stream) {
-    let changes = 0
-    for (let t = 1; t < r.T; t++) {
-      const { x: dx, y: dy } = r.offsets[t]
-      for (let y = 20; y <= 30; y++)
-        for (let x = 13; x <= 35; x++) {
-          changes += Number(
-            stream.frames[0].pixels[y * r.n + x] !== stream.frames[t].pixels[(y + dy) * r.n + x + dx],
-          )
-        }
-    }
-    return changes
-  }
-  assert.ok(differences(r.a) > 0)
-  assert.equal(differences(r.b), 0)
-})
 test('60-frame translation preserves all RGBA values including the outline', async () => {
-  const r = await compare({ ...options, frames: 60, action: 'drift', control: false })
-  assert.equal(r.b24, r.b2)
-  assert.equal(r.b2, r.b1)
+  const r = await bake({ ...options, frames: 60, action: 'drift' })
   assert.deepEqual(r.recovery.detected, [])
   assert.equal(r.groups, 1)
-  assert.ok(r.a.mean > 0)
-  assert.equal(r.b.mean, 0)
+  assert.ok(r.raw.mean > 0)
+  assert.equal(r.stable.mean, 0)
   for (let i = 0; i < r.T; i++) {
     const { x, y } = r.offsets[i]
     for (let k = 0; k < r.n * r.n; k++) {
       const p = (k % r.n) - x,
         q = Math.floor(k / r.n) - y
-      const expected = p >= 0 && p < r.n && q >= 0 && q < r.n ? r.b.frames[0].pixels[q * r.n + p] : 0
-      assert.equal(r.b.frames[i].pixels[k], expected)
+      const expected = p >= 0 && p < r.n && q >= 0 && q < r.n ? r.stable.frames[0].pixels[q * r.n + p] : 0
+      assert.equal(r.stable.frames[i].pixels[k], expected)
     }
   }
 })
 test('a single morph mesh without bones yields distinct rigid motions and retains jumps', async () => {
-  const r = await compare({ ...options, model: 'morph' })
-  assert.equal(r.b24, r.b2)
-  assert.equal(r.b2, r.b1)
+  const r = await bake({ ...options, model: 'morph' })
   assert.deepEqual(r.recovery.detected, [])
-  assert.equal(r.controlGroups, 1)
   assert.equal(r.groups, 4)
   assert.equal(r.coverage, 1)
-  assert.ok(r.b.mean < r.a.mean / 3)
-  assert.notDeepEqual(r.b.frames[0].pixels, r.b.frames[6].pixels)
-  assert.equal(r.b.clipped, false)
-})
-test('vertex-only inference finds both rigid motions inside a skinned GLB', async () => {
-  const r = await compare({ ...options, file: await skinFixture(), model: 'glb', control: false })
-  assert.equal(r.b24, r.b2)
-  assert.equal(r.b2, r.b1)
-  assert.deepEqual(r.recovery.detected, [])
-  assert.equal(r.groups, 2)
-  assert.ok(r.a.mean > 0)
-  assert.equal(r.b.mean, 0)
+  assert.ok(r.stable.mean < r.raw.mean / 3)
+  assert.notDeepEqual(r.stable.frames[0].pixels, r.stable.frames[6].pixels)
+  assert.equal(r.stable.clipped, false)
 })
 test('a pure rotation retains its pivot, with no artificial translation', async () => {
-  const r = await compare({ ...options, model: 'airship', action: 'turn', frames: 12, control: false })
-  assert.equal(r.b24, r.b2)
-  assert.equal(r.b2, r.b1)
+  const r = await bake({ ...options, model: 'airship', action: 'turn', frames: 12 })
   assert.deepEqual(r.recovery.detected, [])
-  assert.deepEqual(r.b, r.a)
-  assert.ok(r.a.mean > 0)
+  assert.deepEqual(r.stable, r.raw)
+  assert.ok(r.raw.mean > 0)
 })
 test('mixed triangles taper corrections at a joint, non-rigid vertices are left alone', () => {
   const cam = new T.OrthographicCamera(-32, 32, 32, -32, 0.1, 500)

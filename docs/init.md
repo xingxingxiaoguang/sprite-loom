@@ -56,8 +56,8 @@ npm run dev
 ## 校验和交付
 
 - `npm test` 独立验证管线、源文件校验和离线复现机制。无需第三方模型。
-- `npm run test:library` 检查真实材质、多段动画与图集。只在完成 init 后运行。
-- `npm run library:check -- --render` 每个条目抽一段开启独立 C 对照重烘，逐像素比较。
+- `npm run test:library` 检查真实材质、多段动画、图集、交付 ZIP 与当前参数。只在完成 init 后运行。
+- `npm run library:check -- --render` 每个条目抽一段用工作台的默认设置重烘，逐像素核对图集。
 - `npm run build` 生成纯工作台。需要随站点提供角色库时用 `npm run build:library`，再运行 `npm run preview`。两个构建目标都写入 `dist/`，后一次替换前一次。带库构建只附带运行时资产，不附带源包、原始缓存或报告。
 - `npm run library -- animals-fox adventurers-mage` 适合已初始化后的局部调试，直接更新指定条目的图集和制作记录。正式交付前重新运行 init，确保导出包与扰动报告同步。
 - 用 `git ls-files -- assets dist node_modules` 核对，正常结果为空。备份 Git 仓库不会备份原始模型。
@@ -76,4 +76,4 @@ Node.js 24.13.0，使用本仓库的依赖锁。分别从离线包和原始文�
 | --- | --- |
 | `assets/pixelbake-sources.zip` | `c4e5ee9868582242691e9550f88b298a62e97f0434114e5778d051741ab75de7` |
 | `assets/generated/public/library/index.json` | `c61b8e6e18dc58b64cd9adae6cd226c91dac62a9e1061358d167802dea0335a7` |
-| `assets/generated/reports/pixelbake-64.zip` | `28f6b1e2ea5d0aadb4f849ad9a1f0f21273a36aef214da0e3b39085768631be1` |
+| `assets/generated/reports/pixelbake-64.zip` | `4ead0bf8e5856460345fd15dbcdf3bb94076ead713946436d599090f5b8bcde2` |

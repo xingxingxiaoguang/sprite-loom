@@ -1,11 +1,12 @@
+import { skinFixture } from './skin-fixture.js'
 import { makeScene } from '../src/scene.js'
 import { captureGeometry } from '../src/cache.js'
 import { cacheRaster } from '../src/raster.js'
 import { fitRegions } from '../src/rigid.js'
-import { paint, temporal } from '../src/bake.js'
+import { paint } from '../src/output.js'
 import { squeezeX, torsoReference, visorChanges, projectOrigins } from '../src/fixtures/pulse.js'
 
-export const avg = (arr) => arr.reduce((s, v) => s + v, 0) / arr.length
+const avg = (arr) => arr.reduce((s, v) => s + v, 0) / arr.length
 
 export async function stressInput({
   frames = 24,
@@ -13,7 +14,6 @@ export async function stressInput({
   hits = [8],
   scope = 'head',
   amount = 0.01,
-  amplitudes,
   start = 0,
 } = {}) {
   const world = await makeScene({ model: 'sprout', action: 'motion' })
@@ -22,8 +22,7 @@ export async function stressInput({
   const positions = original.positions.map((p, t) => {
     if (!hits.includes(t)) return p
     const q = p.slice()
-    for (let i = 0; i < q.length; i += 3)
-      q[i] = squeezeX(p[i], p[i + 1], origins[t], { scope, amount: amplitudes?.[t] ?? amount })
+    for (let i = 0; i < q.length; i += 3) q[i] = squeezeX(p[i], p[i + 1], origins[t], { scope, amount })
     return q
   })
   const rotate = (list) => [...list.slice(start), ...list.slice(0, start)]
@@ -56,16 +55,10 @@ export function baseline({ cache, camera, n }) {
     raster.project(i)
     return raster.raster(true)
   })
-  function render(penalty) {
-    const masks = temporal(samples, fit.tracks, n, penalty)
-    return samples.map(({ color }, i) => ({ pixels: paint(color, masks[i], n, false) }))
-  }
-  const b1 = render(0)
-  const hybrid = render(0.24)
-  return { fit, samples, b1, hybrid }
+  return { fit, samples }
 }
 
-export function renderB2(samples, n) {
+export function imagesFrom(samples, n) {
   return samples.map(({ color, cover }) => ({
     pixels: paint(
       color,
@@ -92,7 +85,7 @@ export function visorReference({ camera, cache, n, origins, offsets }) {
     faces: new Uint16Array(cache.triangles),
   }
   const raster = cacheRaster(cache, known, camera, n, 4)
-  return renderB2(
+  return imagesFrom(
     origins.map((_, t) => {
       raster.project(t)
       return raster.raster(true)
@@ -101,16 +94,59 @@ export function visorReference({ camera, cache, n, origins, offsets }) {
   )
 }
 
-// The only measured pixels are in known torso-motion windows. These
-// coordinates and offsets are never sent to the projection estimator.
-export function compareWindow(a, b, input, alpha = false) {
-  let count = 0
-  const { offsets, n } = input
-  const scale = (v) => Math.round((v * n) / 64)
-  const get = ([image, t], x, y) =>
-    image[t].pixels[(y + offsets[t].y) * n + x + offsets[t].x] >>> (alpha ? 24 : 0)
-  for (let y = alpha ? 0 : scale(20); y < (alpha ? scale(28) : scale(31)); y++)
-    for (let x = alpha ? 1 : scale(13); x < (alpha ? n - 1 : scale(36)); x++)
-      count += Number(get(a, x, y) !== get(b, x, y))
-  return count
+export function referenceImages({ cache, camera, n }, clean) {
+  const fit = fitRegions(clean, camera, n)
+  const raster = cacheRaster(cache, fit, camera, n, 4)
+  return imagesFrom(
+    cache.positions.map((_, t) => {
+      raster.project(t)
+      return raster.raster(true)
+    }),
+    n,
+  )
+}
+
+export function mismatch(images, reference, indices = images.keys()) {
+  let differences = 0
+  for (const t of indices) {
+    const actual = images[t].pixels
+    const expected = reference[t].pixels
+    for (let i = 0; i < actual.length; i++) differences += Number(actual[i] !== expected[i])
+  }
+  return differences
+}
+
+// Exercise one deforming cap while the rest of the morph mesh keeps jumping.
+// Deform vertices in the local moving frame, using the actual morph target
+// to identify the test region. Nothing about this mask is passed to the solver.
+export async function squashInput() {
+  const world = await makeScene({ model: 'morph', action: 'motion' })
+  const clean = captureGeometry(world, 24)
+  const geo = world.root.children[0].geometry
+  const offsets = geo.morphAttributes.position[0].array
+  const rest = geo.attributes.position.array
+  const hits = [3, 4, 5, 6, 7, 8, 9]
+  const positions = clean.positions.map((p, t) => {
+    if (!hits.includes(t)) return p
+    const amount = [0.06, 0.12, 0.18, 0.22, 0.18, 0.12, 0.06][t - hits[0]]
+    const q = p.slice()
+    for (let i = 0; i < p.length; i += 3) {
+      if (offsets[i + 1] === 0) continue
+      const height = Math.max(0, rest[i + 1] + 4)
+      q[i + 1] -= height * amount
+      q[i] += rest[i] * Math.min(1, height / 8) * amount * 0.6
+    }
+    return q
+  })
+  return { cache: { ...clean, positions }, camera: world.camera, n: 64, hits, clean }
+}
+
+export async function heldOut() {
+  const options = { model: 'glb', action: 'motion', frames: 36, size: 64, outline: false }
+  const file = await skinFixture({ bursts: true })
+  const world = await makeScene({ ...options, file })
+  const plain = await makeScene({ ...options, file: await skinFixture() })
+  const clean = captureGeometry(plain, 36)
+  const hits = [4, 5, 6, 7, 8, 22, 23, 24, 25, 26]
+  return { cache: captureGeometry(world, 36), camera: world.camera, n: 64, hits, clean, file }
 }

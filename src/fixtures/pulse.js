@@ -52,11 +52,9 @@ export function annotateVisor(stream, { hits, offsets }, n) {
   stream.visor = { mean: mean(changes), normal: mean(clean), pairs: clean.length, changes }
 }
 
-// Workbench stress scenes. Evaluate the same world-space perturbation on
-// the live Three meshes as on the cached test input, so C sees it too.
-export const burstActions = ['bursts', 'split6', 'hold', 'hold6']
+const burstActions = ['bursts', 'split6', 'hold', 'hold6']
 export const demoActions = ['pulse', 'cheek', 'seam', 'duet', ...burstActions]
-export function burstFrames(action, frames) {
+function burstFrames(action, frames) {
   const quarter = Math.floor(frames / 4)
   const count = quarter + (action === 'bursts' || action === 'hold' ? 1 : 0)
   const first = Math.ceil(quarter / 2)

@@ -5,7 +5,7 @@ import { decode } from 'fast-png'
 import { strToU8, zipSync } from 'fflate'
 import { atlasSpec } from '../../src/atlas.js'
 import { readGLB } from '../../src/scene.js'
-import { compare } from '../../src/bake.js'
+import { bake } from '../../src/bake.js'
 import { catalog, library, reports as reportDir } from './paths.js'
 const entries = JSON.parse(readFileSync(library + 'index.json'))
 const reports = JSON.parse(readFileSync(reportDir + '/production.json'))
@@ -72,9 +72,9 @@ for (const [i, e] of entries.entries()) {
     poses += T
   }
   if (checkFrames) {
-    // Re-evaluate a different clip on each rig with the independent C path on.
+    // Re-evaluate a different clip on each rig and compare with the exported atlas.
     const clipIndex = i % e.clips.length
-    const result = await compare({
+    const result = await bake({
       model: 'glb',
       action: 'motion',
       file,
@@ -84,7 +84,7 @@ for (const [i, e] of entries.entries()) {
       frames: T,
       outline: false,
     })
-    for (const [t, f] of result.b25.frames.entries()) {
+    for (const [t, f] of result.stable.frames.entries()) {
       const px = new Uint8Array(f.pixels.buffer)
       for (let y = 0; y < n; y++) {
         const k = ((clipIndex * n + y) * img.width + t * n) * 4
@@ -109,7 +109,7 @@ console.log({
   names: new Set(all.map((m) => m.name)).size,
   exactTrackHashes: tracks.size,
   frames: poses,
-  checkedWithC: checkFrames ? entries.length : 0,
+  checkedClips: checkFrames ? entries.length : 0,
   minimumMargin: Math.min(...all.map((m) => m.margin)),
   minUnique: Math.min(...all.map((m) => m.unique)),
   oldExtentOver20Percent: spread.filter((v) => v >= 1.2).length,

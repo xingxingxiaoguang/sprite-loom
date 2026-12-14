@@ -10,10 +10,17 @@
   <body>
     <header>
       <div class="brand">
-        <svg xmlns="http://www.w3.org/2000/svg" width="34" height="34" aria-hidden="true" viewBox="0 0 36 36" shape-rendering="crispEdges">
-          <path fill="#b4ffe5" d="M14 2h8v3h6v3h5v5h-6v3h-6v3h-7v-3H8v-3H3V8h5V5h6z"/>
-          <path fill="#4cdeae" d="M3 11h5v3h6v3h8v-3h6v-3h5v8h-5v3h-6v3h-8v-3H8v-3H3z"/>
-          <path fill="#219678" d="M3 21h5v3h6v3h8v-3h6v-3h5v6h-5v3h-6v3h-8v-3H8v-3H3z"/>
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="34"
+          height="34"
+          aria-hidden="true"
+          viewBox="0 0 36 36"
+          shape-rendering="crispEdges"
+        >
+          <path fill="#b4ffe5" d="M14 2h8v3h6v3h5v5h-6v3h-6v3h-7v-3H8v-3H3V8h5V5h6z" />
+          <path fill="#4cdeae" d="M3 11h5v3h6v3h8v-3h6v-3h5v8h-5v3h-6v3h-8v-3H8v-3H3z" />
+          <path fill="#219678" d="M3 21h5v3h6v3h8v-3h6v-3h5v6h-5v3h-6v3h-8v-3H8v-3H3z" />
         </svg>
         PixelBake
       </div>
@@ -29,8 +36,7 @@
       <input type="file" id="file" accept=".glb" hidden />
       <div class="export">
         <button class="primary" id="save" aria-expanded="false" aria-controls="menu" disabled>
-          <i data-lucide="download"></i>导出<span>序列帧</span><b id="destination">B2.5</b
-          ><i data-lucide="chevron-down"></i>
+          <i data-lucide="download"></i>导出<span>成品</span><i data-lucide="chevron-down"></i>
         </button>
         <div id="menu" hidden>
           <button data-out="zip"><i data-lucide="folder-archive"></i>PNG 序列帧 <small>ZIP</small></button>
@@ -43,23 +49,7 @@
       <article>
         <section class="preview">
           <div class="toolbar">
-            <select id="pair" class="pairs" aria-label="选择对比方案，导出右侧画面">
-              <option value="b24,b25">B2.4 / B2.5</option>
-              <option value="b2,b25">B2 / B2.5</option>
-              <option value="b1,b25">B1 / B2.5</option>
-              <option value="a,b25">A / B2.5</option>
-              <option value="b25,c">B2.5 / C</option>
-              <option value="b2,b24">B2 / B2.4</option>
-              <option value="a,b24">A / B2.4</option>
-              <option value="b1,b24">B1 / B2.4</option>
-              <option value="b24,c">B2.4 / C</option>
-              <option value="b1,b2">B1 / B2</option>
-              <option value="a,b2">A / B2</option>
-              <option value="a,b1">A / B1</option>
-              <option value="b2,c">B2 / C</option>
-              <option value="b1,c">B1 / C</option>
-              <option value="a,c">A / C</option>
-            </select>
+            <h2 class="preview-title"><i data-lucide="layers"></i>画面对照</h2>
             <div class="grow"></div>
             <button id="lock" class="tool" aria-pressed="true" title="抵消主体的整像素位移，仅影响预览">
               <i data-lucide="scan"></i>固定位置
@@ -72,6 +62,14 @@
             >
               <i data-lucide="scan-line"></i>差异高亮
             </button>
+            <button
+              id="regions"
+              class="tool"
+              aria-pressed="false"
+              title="按共同运动的区域着色，灰色表示未归组"
+            >
+              <i data-lucide="boxes"></i>运动分区
+            </button>
             <div class="sep"></div>
             <button class="icon" id="back" aria-label="切换预览底色" title="切换底色">
               <i data-lucide="blend"></i>
@@ -82,12 +80,12 @@
           </div>
           <div id="stage" class="grid-bg">
             <div class="pane">
-              <div class="name"><b data-role="b24">B2.4</b><span>形变帧补偿</span></div>
-              <canvas id="before" aria-label="逐帧采样动画" width="64" height="64"></canvas>
+              <div class="name"><b>对照</b><span id="beforeLabel">原始渲染</span></div>
+              <canvas id="before" aria-label="原始渲染" width="64" height="64"></canvas>
             </div>
             <div class="pane">
-              <div class="name"><b data-role="b25">B2.5</b><span>多次形变补偿</span></div>
-              <canvas id="after" aria-label="运动补偿及跨帧优化动画" width="64" height="64"></canvas>
+              <div class="name"><b>成品</b><span>稳定渲染</span></div>
+              <canvas id="after" aria-label="稳定渲染" width="64" height="64"></canvas>
             </div>
             <div id="busy">正在烘焙…</div>
           </div>
@@ -169,10 +167,8 @@
               <label
                 >动画<select id="action">
                   <option value="motion">行走循环</option>
-                  <option value="bursts" data-stress selected>两段 · 3+4 帧</option>
-                  <option value="split6" data-stress>两段 · 3+3 帧</option>
-                  <option value="hold" data-stress>连续 · 7 帧</option>
-                  <option value="hold6" data-stress>连续 · 6 帧</option>
+                  <option value="bursts" data-stress>多段形变</option>
+                  <option value="hold" data-stress>持续形变</option>
                   <option value="squash" data-stress="morph" hidden disabled>挤压弹跳</option>
                   <option value="pulse" data-stress>单帧形变</option>
                   <option value="cheek" data-stress>脸颊形变</option>
@@ -201,9 +197,27 @@
             </div>
           </div>
           <div class="block">
-            <label class="switch"
-              ><i data-lucide="boxes"></i>显示运动分区<input type="checkbox" id="regions" role="switch"
-            /></label>
+            <label class="switch" title="从正常帧估计共同位移，保留形变时的真实姿态">
+              <i data-lucide="move"></i>形变保护<input type="checkbox" id="protect" role="switch" checked />
+            </label>
+            <label id="weight" title="减少边缘像素在相邻帧的闪动。强度过高可能抹掉细小动作。">
+              <span class="row">边缘稳定<output id="power">关闭</output></span>
+              <input
+                id="strength"
+                aria-label="边缘稳定强度"
+                type="range"
+                min="0"
+                max="100"
+                step="5"
+                value="0"
+              />
+            </label>
+            <label class="switch">
+              <i data-lucide="square-dashed"></i>外描边 <small>1 px</small>
+              <input type="checkbox" id="outline" role="switch" />
+            </label>
+          </div>
+          <div class="block">
             <div id="analysis">
               <div id="review" hidden>
                 <div class="row">
@@ -213,11 +227,12 @@
                   <select id="event" aria-label="选择形变片段"></select>
                   <button id="locate" title="暂停并逐帧定位所选片段">定位</button>
                 </div>
+                <button class="tool" id="alternate" aria-pressed="false" title="只改变左侧参考画面"></button>
                 <small id="reviewNote" hidden></small>
                 <div class="segments" aria-label="复核处理方式" role="group">
                   <button data-choice="auto">自动</button>
                   <button data-choice="candidate">用候选</button>
-                  <button id="revert" data-choice="b2">保留 B2</button>
+                  <button data-choice="base">保留原样</button>
                 </div>
                 <div class="row review-files">
                   <button id="pack" title="下载逐段对照图和可编辑的 review.json">导出复核包</button>
@@ -225,36 +240,14 @@
                   <input type="file" id="reviewFile" accept=".json" hidden />
                 </div>
               </div>
-              <button id="locateB2" hidden></button>
+              <button id="locateHit" hidden></button>
               <span id="fallback" hidden></span>
-              <div class="row"><span id="groupLabel">刚性分组</span><output id="groups">—</output></div>
-              <div class="row"><span id="coverageLabel">补偿占比</span><output id="coverage">—</output></div>
-              <div class="row">顶点缓存<output id="memory">—</output></div>
+              <div class="metrics">
+                <div>运动组<output id="groups">—</output></div>
+                <div title="当前拟合中有补偿权重的顶点比例">补偿占比<output id="coverage">—</output></div>
+                <div>顶点缓存<output id="memory">—</output></div>
+              </div>
             </div>
-            <div id="control" hidden>
-              <label class="switch"
-                ><i data-lucide="move"></i>C · 层级补偿<input
-                  type="checkbox"
-                  id="compensate"
-                  checked
-                  role="switch"
-              /></label>
-              <label class="switch"
-                ><i data-lucide="layers"></i>C · 时序优化<input
-                  type="checkbox"
-                  id="optimize"
-                  checked
-                  role="switch"
-              /></label>
-              <label id="weight">
-                <span class="row">稳定强度<output id="power">60%</output></span>
-                <input id="strength" type="range" min="0" max="100" step="5" value="60" />
-              </label>
-            </div>
-            <label class="switch"
-              ><i data-lucide="square-dashed"></i>外描边 <small>1 px</small
-              ><input type="checkbox" id="outline" role="switch"
-            /></label>
           </div>
           <div class="stats">
             <div class="row">
@@ -273,46 +266,26 @@
         <button id="close" class="icon" aria-label="关闭"><i data-lucide="x"></i></button>
       </div>
       <div class="description">
+        <h3>左侧看原始渲染，右侧看成品</h3>
         <p>
-          六个方案共用正交镜头、每轴 4 倍超采样与分档着色。点左上角切换对比组合，时间轴和导出使用右侧画面。
+          两侧从同一份顶点与法线缓存投影，使用正交镜头、每轴 4
+          倍超采样与分档着色。右侧按顶点轨迹分组，抵消亚像素位移。时间轴和导出始终使用右侧成品。
         </p>
-        <h3>A　顶点回放</h3>
-        <p>逐帧缓存变形后的顶点位置与法线，直接从缓存投影到像素网格。</p>
-        <h3>B1　全帧拟合</h3>
+        <h3>稳定渲染</h3>
         <p>
-          从同一份缓存按顶点轨迹识别刚性区域，逐区抵消亚像素位移。分组无需骨骼信息，不做时序滤波。分区视图用同色标记共同运动的顶点所覆盖的区域，灰色代表未归组。
+          形变保护默认开启。工具从正常帧重新估计运动，在形变帧只补偿有依据的共同位移。关闭后只按全帧估计。边缘稳定默认关闭，可逐步提高强度以减少闪动。过高可能抹掉细线和小动作。外描边在最后添加。
         </p>
-        <h3>B2　短时形变保护</h3>
+        <h3>按需复核</h3>
         <p>
-          分析三角形边长变化。短时形变帧保留 B1 的对应画面，其余帧重新分组。未检出或命中超过四分之一时沿用
-          B1。时间轴上的橙色标记可用右侧按钮逐一定位。
-        </p>
-        <h3>B2.4　形变帧补偿</h3>
-        <p>
-          正常帧沿用 B2。对发生形变的平移组估算共同位移，保留局部动作。证据不足时默认保留
-          B2。选「双段复核」尝试一次决定连续三帧。
+          试试小芽的「双段复核」。橙色标记表示检出形变。定位后可在左侧预览另一种选择，右侧选择「用候选」或「保留原样」定稿，点「自动」撤销。「多段形变」会重新拟合正常帧，复核决定影响整段动画。
         </p>
         <p>
-          选择片段后点「定位」逐帧查看。点「用候选」或「保留 B2」立即生效，点「自动」撤销。导出复核包后，可由
-          AI 或创作者对照图片调整 review.json，再用「载入决定」应用。全程在本地处理。
-        </p>
-        <h3>B2.5　多次形变补偿</h3>
-        <p>
-          试试「两段 · 3+4 帧」和「两段 · 3+3 帧」。当形变超过四分之一且正常帧仍占多数时，B2.5
-          重新拟合正常帧。每段均有充分依据才自动采用。其余输入沿用 B2.4。
-        </p>
-        <p>
-          整段复核时，选择框只负责定位。决定会同时改变整段动画，包括正常帧。用「保留
-          B2.4」完整还原。试试蘑菇的「挤压弹跳」，查看仅重算正常帧的待选方案。
-        </p>
-        <h3>C　层级与时序</h3>
-        <p>
-          按动画节点与蒙皮权重计算位移补偿，再优化整个循环的边界像素。C 的两个开关只影响
-          C。强度过高可能抹掉细小动作。
+          导出复核包后，创作者或 AI 可对照图页修改 review.json 的
+          choice，再用「载入决定」应用。输入或烘焙设置变化后需要重新判断。
         </p>
         <h3>观察局部跳变</h3>
         <p>
-          试试「蘑菇合奏」，它用单个网格的形态键独立驱动三朵蘑菇。打开「固定位置」抵消主要区域的整像素位移。「差异高亮」用粉色标出对应指标的变化。空格暂停，方向键逐帧查看。
+          试试「蘑菇合奏」，它用单个网格的形态键独立驱动三朵蘑菇。打开「固定位置」抵消主要区域的整像素位移。「运动分区」用同色标记同组区域，灰色代表未归组。「差异高亮」用粉色标出对应指标的变化。空格暂停，方向键逐帧查看。
         </p>
         <h3>面罩变化</h3>
         <p>
@@ -320,8 +293,7 @@
         </p>
         <h3>剪影变化</h3>
         <p>
-          其余样例与导入模型按 B1
-          识别出的运动组及其整像素位移双向对齐，统计相邻帧前景掩码变化的平均像素数，含首尾衔接，不计外描边。转动、遮挡和形变也会计入。数值下降不一定代表画质提升。
+          其余样例与导入模型按全帧拟合识别出的运动组及其整像素位移双向对齐，统计相邻帧前景掩码变化的平均像素数，含首尾衔接，不计外描边。转动、遮挡和形变也会计入。数值下降不一定代表画质提升。
         </p>
         <h3>角色动作库</h3>
         <p>

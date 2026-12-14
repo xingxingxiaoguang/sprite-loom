@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto'
 import * as T from 'three'
 import { encode, decode } from 'fast-png'
 import { readGLB } from '../../src/scene.js'
-import { compare } from '../../src/bake.js'
+import { bake } from '../../src/bake.js'
 
 import { catalog, library as dir, reports } from './paths.js'
 const size = 64,
@@ -139,11 +139,10 @@ async function render(entry, stage) {
       frames,
       size,
       outline: false,
-      control: false,
       clipIndex,
     }
-    const r = await compare({ ...settings, framing })
-    const b = r.b25
+    const r = await bake({ ...settings, framing })
+    const b = r.stable
     if (r.clip !== name || !labels[name] || !(r.duration > 0)) throw Error(entry.id + ' invalid clip ' + name)
     const clip = {
       name,
@@ -186,12 +185,12 @@ async function render(entry, stage) {
       oldExtent: r.auto.extent,
       oldOffset: r.auto.offset,
       coverage: +r.coverage.toFixed(4),
-      raw: +r.a.mean.toFixed(2),
+      raw: +r.raw.mean.toFixed(2),
       stable: +b.mean.toFixed(2),
-      changedFrames: b.frames.filter((f, i) => !f.pixels.every((v, k) => v === r.a.frames[i].pixels[k]))
+      changedFrames: b.frames.filter((f, i) => !f.pixels.every((v, k) => v === r.raw.frames[i].pixels[k]))
         .length,
       detection: r.recovery.reason,
-      burst: r.bursts.reason,
+      review: r.review?.events.map((e) => e.status) ?? [],
     }
     metrics.push(m)
   }

@@ -1,139 +1,120 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { compare } from '../src/bake.js'
-import { applyReview } from '../src/review.js'
-import { proposeBursts } from '../src/bursts.js'
-import { stressInput, renderB2, score, visorReference } from '../scripts/stress-case.js'
+import { bake, bakeCache } from '../src/bake.js'
+import { applyReview, previewChoice, outputStats } from '../src/review.js'
+import { decisionScope } from '../src/recovery.js'
 import {
-  pairedInput,
-  pairs,
-  variants,
-  measure,
-  prepare,
+  stressInput,
+  score,
+  visorReference,
   referenceImages,
   squashInput,
   heldOut,
   mismatch,
-} from '../scripts/burst-case.js'
+} from './geometry-fixture.js'
 
-const options = { model: 'sprout', action: 'bursts', frames: 24, size: 64, outline: false, control: false }
-const measureReference = (i) => score(visorReference(i), i).switches
-const original = {
-  continuous: [
-    ['0.58', '0.00', 16],
-    ['42.00', '36.19', 16],
-  ],
-  split: [
-    ['1.17', '0.00', 15],
-    ['38.88', '40.13', 15],
-  ],
-}
-for (const pair of pairs) {
+const options = { model: 'sprout', action: 'bursts', frames: 24, size: 64 }
+const pairs = [
+  { actions: ['hold6', 'hold'], hits: [1, 2, 3, 4, 5, 6, 7] },
+  { actions: ['split6', 'bursts'], hits: [1, 2, 3, 12, 13, 14, 15] },
+]
+for (const { actions, hits } of pairs) {
   for (const count of [6, 7]) {
-    test('B2.4 paired baseline: ' + pair.name + ' ' + count + '/24', async () => {
-      const input = await pairedInput(pair, count)
-      const { recovery, hits } = input
-      const { auto, events } = variants(input, recovery)
-      const score = measure(auto, input)
-      assert.deepEqual(recovery.info.detected, hits)
-      assert.equal(recovery.info.reason, count === 6 ? 'isolated' : 'sustained')
-      assert.equal(events.length, count === 7 ? 0 : pair.name === 'continuous' ? 1 : 2)
-      assert.deepEqual([score.all, score.normal, score.pairs], original[pair.name][count - 6])
-      const action =
-        pair.name === 'continuous' ? (count === 6 ? 'hold6' : 'hold') : count === 6 ? 'split6' : 'bursts'
-      const r = await compare({ ...options, action })
-      assert.equal(mismatch(r.b24.frames, auto), 0)
-      assert.deepEqual(r.b25.visor.changes, measureReference(input))
-      const m = measure(r.b25.frames, input)
-      assert.equal(m.normal, '0.00')
-      assert.equal(m.seam, 0)
-      assert.equal(m.pairs, score.pairs)
-      assert.deepEqual(m.edges, pair.name === 'continuous' ? [7, 7] : [7, 7, 7, 7])
-      if (count === 6) assert.equal(r.b25, r.b24)
-      else {
-        assert.equal(r.review.scope, 'loop')
-        assert.equal(r.review.events[0].status, 'auto')
-        assert.equal(r.review.events[0].runs.length, pair.name === 'continuous' ? 1 : 2)
-        assert.equal(r.b25, r.candidate)
-        const clean = (await stressInput({ hits: [] })).cache
-        assert.equal(mismatch(r.b25.frames, referenceImages(input, clean)), 0)
-      }
+    const action = actions[count - 6]
+    test('real poses and expression retained across the decision boundary for ' + action, async () => {
+      const input = await stressInput({ hits: hits.slice(0, count) })
+      const r = await bake({ ...options, action })
+      assert.deepEqual(r.recovery.detected, input.hits)
+      assert.equal(r.review.scope, count === 6 ? 'segment' : 'loop')
+      assert.ok(r.review.events.every((e) => e.status === 'auto'))
+      assert.deepEqual(r.stable.visor.changes, score(visorReference(input), input).switches)
+      assert.deepEqual(r.stable.visor.changes.filter(Boolean), Array(actions[1] === 'hold' ? 2 : 4).fill(7))
+      assert.equal(r.stable.visor.normal, 0)
+      assert.equal(r.stable.visor.changes[0], 0)
+      const clean = (await stressInput({ hits: [] })).cache
+      assert.equal(mismatch(r.stable.frames, referenceImages(input, clean)), 0)
     })
   }
 }
 
-test('rotating the loop does not split a burst, alter geometry or change the clean phase', async () => {
-  const i = prepare(await stressInput({ hits: pairs[1].union, start: 13 }))
-  const snapshot = structuredClone([i.cache.positions, i.cache.normals, i.cache.topology])
-  const result = proposeBursts(i.cache, i.camera, i.n, i.fit, i.recovery)
+test('rotating the loop preserves a contiguous burst across the seam and leaves the cache intact', async () => {
+  const i = await stressInput({ hits: pairs[1].hits, start: 13 })
+  const geometry = [i.cache.positions, i.cache.normals, i.cache.topology]
+  const snapshot = structuredClone(geometry)
+  const result = await bakeCache(i.cache, i.camera, options)
   assert.deepEqual(
-    result.event.runs.map((r) => r.frames),
+    result.review.events[0].runs.map((r) => r.frames),
     [
       [13, 14, 15],
       [24, 1, 2, 3],
     ],
   )
-  assert.deepEqual(score(renderB2(result.samples, i.n), i).switches, measureReference(i))
-  assert.deepEqual([i.cache.positions, i.cache.normals, i.cache.topology], snapshot)
+  assert.deepEqual(score(result.stable.frames, i).switches, score(visorReference(i), i).switches)
+  assert.deepEqual(geometry, snapshot)
 })
-test('a strict clean majority is required before fitting', () => {
-  const cache = { positions: Array(24) }
-  for (const count of [12, 13, 24]) {
-    const input = { info: { reason: 'sustained', detected: Array.from({ length: count }, (_, i) => i) } }
-    assert.equal(proposeBursts(cache, null, 64, null, input).reason, 'insufficient')
-  }
+test('a strict clean majority is required before refitting', () => {
+  for (const count of [12, 13, 24]) assert.equal(decisionScope(count, 24), null)
+  assert.equal(decisionScope(11, 24), 'loop')
+  assert.equal(decisionScope(6, 24), 'segment')
 })
-test('a loop decision reverts all normal and isolated frames and rejects unrelated recipes', async () => {
-  const r = await compare(options)
+test('one choice covers all poses and rejects unrelated recipes', async () => {
+  const r = await bake(options)
   const decision = structuredClone(r.review)
-  decision.events[0].choice = 'b24'
-  const old = r.b24
+  const original = r.stable
+  const base = previewChoice(r, 0, 'base')
+  assert.notDeepEqual(original.frames[0].pixels, base.frames[0].pixels)
+  decision.events[0].choice = 'base'
   applyReview(r, decision)
-  assert.equal(r.b25, old)
-  const replay = await compare({ ...options, review: decision })
-  assert.deepEqual(replay.b25, old)
+  assert.deepEqual(r.stable, base)
+  assert.equal(outputStats(r).refit, false)
+  assert.deepEqual(outputStats(r).correctedFramesOneBased, [])
+  const replay = await bake({ ...options, review: decision })
+  assert.deepEqual(replay.stable, base)
   decision.events[0].choice = 'candidate'
   applyReview(r, decision)
-  assert.equal(r.b25, r.candidate)
-  assert.equal(r.b24, old)
+  assert.deepEqual(r.stable, original)
+  assert.equal(outputStats(r).refit, true)
+  assert.equal(outputStats(r).correctedFramesOneBased.length, 7)
   for (const changes of [
-    { schema: 'pixelbake.review/1' },
-    { scope: 'event' },
+    { schema: 'foreign' },
+    { scope: 'segment' },
     { signature: 'wrong' },
-    { events: [{ ...decision.events[0], choice: 'b2' }] },
+    { events: [{ ...decision.events[0], choice: 'unknown' }] },
+    { events: [{ ...decision.events[0], runs: [] }] },
     { events: [{ ...decision.events[0], frames: [2] }] },
   ]) {
     assert.throws(() => applyReview(r, { ...decision, ...changes }), /复核/)
-    assert.equal(r.b25, r.candidate)
+    assert.deepEqual(r.stable, original)
   }
-  await assert.rejects(compare({ ...options, action: 'duet', review: decision }), /复核/)
+  await assert.rejects(bake({ ...options, action: 'duet', review: decision }), /复核/)
 })
 test('a large squash needs review and never substitutes a pose for the deformed cap', async () => {
   const input = await squashInput()
-  const r = await compare({ ...options, model: 'morph', action: 'squash' })
+  const r = await bake({ ...options, model: 'morph', action: 'squash' })
   const [event] = r.review.events
   assert.equal(event.status, 'review')
   assert.deepEqual(event.correctedFrames, [])
-  assert.equal(r.b25, r.b24)
+  const original = r.stable
+  const candidate = previewChoice(r, 0, 'candidate')
   const reference = referenceImages(input, input.clean)
-  assert.ok(mismatch(r.candidate.frames, reference) < mismatch(r.b24.frames, reference))
-  assert.equal(mismatch(r.candidate.frames, r.b24.frames, input.hits), 0)
+  assert.ok(mismatch(candidate.frames, reference) < mismatch(original.frames, reference))
+  assert.equal(mismatch(candidate.frames, original.frames, input.hits), 0)
   const decision = structuredClone(r.review)
   decision.events[0].choice = 'candidate'
   applyReview(r, decision)
-  assert.equal(r.b25, r.candidate)
+  assert.deepEqual(r.stable, candidate)
   decision.events[0].choice = 'auto'
   applyReview(r, decision)
-  assert.equal(r.b25, r.b24)
+  assert.deepEqual(r.stable, original)
 })
-test('held-out GLB retains the two contractions and original base while the sphere moves', async () => {
+test('held-out GLB retains both contractions while the sphere moves', async () => {
   const i = await heldOut()
-  const r = await compare({ ...options, model: 'glb', action: 'motion', file: i.file, frames: 36 })
+  const r = await bake({ ...options, model: 'glb', action: 'motion', file: i.file, frames: 36 })
   assert.deepEqual(r.recovery.detected, i.hits)
   const target = referenceImages(i, i.clean)
-  assert.ok(mismatch(r.b24.frames, target) > 0)
-  assert.equal(mismatch(r.b25.frames, target), 0)
-  assert.ok(mismatch(r.b25.frames, referenceImages({ ...i, cache: i.clean }, i.clean), i.hits) > 0)
+  assert.ok(mismatch(previewChoice(r, 0, 'base').frames, target) > 0)
+  assert.equal(mismatch(r.stable.frames, target), 0)
+  assert.ok(mismatch(r.stable.frames, referenceImages({ ...i, cache: i.clean }, i.clean), i.hits) > 0)
   assert.deepEqual(
     r.review.events[0].runs.map((run) => run.frames),
     [

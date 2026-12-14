@@ -7,39 +7,11 @@ import { tmpdir } from 'node:os'
 import { decode } from 'fast-png'
 import { makeScene } from '../../src/scene.js'
 import { captureGeometry } from '../../src/cache.js'
-import { fitRegions } from '../../src/rigid.js'
-import { cacheRaster } from '../../src/raster.js'
-import { recover } from '../../src/recovery.js'
-import { proposeBursts } from '../../src/bursts.js'
-import { proposeContinuity } from '../../src/continuity.js'
-import { renderB2 } from '../stress-case.js'
+import { bakeCache } from '../../src/bake.js'
 import { library, reports as reportDir } from './paths.js'
 const entries = JSON.parse(readFileSync(library + 'index.json'))
 const n = 64,
   T = 24
-function render(cache, camera) {
-  const fit = fitRegions(cache, camera, n),
-    pass = cacheRaster(cache, fit, camera, n, 4),
-    raw = [],
-    aligned = []
-  for (let i = 0; i < T; i++) {
-    pass.project(i)
-    raw.push(pass.raster(false))
-    aligned.push(pass.raster(true))
-  }
-  const normal = recover(cache, camera, n, fit, aligned)
-  const more = proposeBursts(cache, camera, n, fit, normal)
-  let samples = normal.samples
-  if (more.event?.status === 'auto') samples = more.samples
-  else if (normal.info.reason === 'isolated') {
-    const p = proposeContinuity(cache, camera, n, fit, normal)
-    samples = samples.slice()
-    for (const e of p.events)
-      if (e.status === 'auto') for (const f of e.frames) samples[f - 1] = p.samples[f - 1]
-  }
-  return { a: renderB2(raw, n), b: renderB2(samples, n), groups: fit.groups }
-}
-
 function drift(cache, camera) {
   const m = camera.matrixWorld.elements,
     pixel = (camera.right - camera.left) / n
@@ -78,7 +50,7 @@ async function probe(entry) {
   const pixels = new Uint32Array(atlas.data.buffer, atlas.data.byteOffset, atlas.width * atlas.height)
   const results = []
   for (const [clipIndex, c] of entry.clips.entries()) {
-    const world = await makeScene({
+    const options = {
       file,
       model: 'glb',
       action: 'motion',
@@ -86,11 +58,12 @@ async function probe(entry) {
       framing: entry.framing,
       frames: T,
       size: n,
-    })
+    }
+    const world = await makeScene(options)
     const cache = captureGeometry(world, T)
-    const original = render(cache, world.camera),
-      shifted = render(drift(cache, world.camera), world.camera)
-    for (const [t, f] of original.b.entries())
+    const original = await bakeCache(cache, world.camera, options),
+      shifted = await bakeCache(drift(cache, world.camera), world.camera, options)
+    for (const [t, f] of original.stable.frames.entries())
       for (let k = 0; k < n * n; k++) {
         if (f.pixels[k] !== pixels[(clipIndex * n + Math.floor(k / n)) * atlas.width + t * n + (k % n)])
           throw Error('Atlas mismatch ' + entry.id + ' ' + c.name)
@@ -99,8 +72,8 @@ async function probe(entry) {
       name: c.name,
       tag: c.tag,
       groups: original.groups,
-      a: measure(original.a, shifted.a),
-      b: measure(original.b, shifted.b),
+      raw: measure(original.raw.frames, shifted.raw.frames),
+      stable: measure(original.stable.frames, shifted.stable.frames),
     })
   }
   return { id: entry.id, kind: entry.kind, results }
@@ -147,10 +120,10 @@ function summarize(rows) {
     summary.push({
       kind,
       total: clips.length,
-      A_alpha: ratio('a', 'alpha').toFixed(2),
-      B_alpha: ratio('b', 'alpha').toFixed(2),
-      A_rgba: ratio('a', 'rgba').toFixed(2),
-      B_rgba: ratio('b', 'rgba').toFixed(2),
+      raw_alpha: ratio('raw', 'alpha').toFixed(2),
+      stable_alpha: ratio('stable', 'alpha').toFixed(2),
+      raw_rgba: ratio('raw', 'rgba').toFixed(2),
+      stable_rgba: ratio('stable', 'rgba').toFixed(2),
       cap: clips.filter((c) => c.groups === 64).length,
     })
   }

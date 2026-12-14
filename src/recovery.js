@@ -1,3 +1,4 @@
+import { proposeContinuity } from './continuity.js'
 import { fitRegions } from './rigid.js'
 import { cacheRaster } from './raster.js'
 
@@ -35,21 +36,20 @@ export function detectPulses({ positions, topology }, camera, n) {
   return { scores, threshold, detected }
 }
 
-export function recover(cache, camera, n, reference, projected, { prototype = false } = {}) {
-  const stats = detectPulses(cache, camera, n)
-  const { detected } = stats
-  function fallback(reason) {
-    return { samples: projected, fit: reference, info: { ...stats, reason } }
-  }
-  if (!detected.length) return fallback('clean')
-  if (prototype && (detected.length > 4 || detected.includes(0))) return fallback('prototype-limit')
-  if (!prototype && detected.length * 4 > cache.positions.length) return fallback('sustained')
-  return refitNormal(cache, camera, n, reference, projected, stats)
+// A sparse event only changes its own poses. With more than a quarter
+// affected, the new fit on ordinary poses must be accepted as a unit.
+export function decisionScope(count, total) {
+  if (count * 2 >= total) return null
+  return count * 4 > total ? 'loop' : 'segment'
 }
 
-// Preserve the original time axis and phase regardless of the admission policy.
-export function refitNormal(cache, camera, n, reference, projected, stats) {
-  const { detected } = stats
+export function recover(cache, camera, n, reference, projected) {
+  const { detected } = detectPulses(cache, camera, n)
+  const fallback = (reason) => ({ base: projected, info: { detected, reason } })
+  if (!detected.length) return fallback('clean')
+  const scope = decisionScope(detected.length, projected.length)
+  if (!scope) return fallback('insufficient')
+
   const good = Array.from(cache.positions.keys()).filter((i) => !detected.includes(i))
   const normal = {
     ...cache,
@@ -57,11 +57,33 @@ export function refitNormal(cache, camera, n, reference, projected, stats) {
     normals: good.map((i) => cache.normals[i]),
   }
   const fit = fitRegions(normal, camera, n, cache.positions[0])
+  if (!fit.groups && scope === 'loop') return fallback('unfitted')
   const raster = cacheRaster(normal, fit, camera, n, 4, reference.faces)
   const samples = projected.slice()
   good.forEach((original, i) => {
     raster.project(i)
-    samples[original] = raster.raster(true)
+    samples[original] = { ...raster.raster(true), groupCount: fit.groups }
   })
-  return { samples, fit, firstClean: good[0], info: { ...stats, reason: 'isolated' } }
+  const proposal = proposeContinuity(cache, camera, n, reference, {
+    samples,
+    fit,
+    firstClean: good[0],
+    detected,
+  })
+  const info = { detected, reason: scope, groups: fit.groups, coverage: fit.coverage }
+  const runs = proposal.events
+  if (scope === 'segment') {
+    if (runs.every((e) => e.status === 'unavailable'))
+      return { base: samples, info: { ...info, reason: 'unsupported' } }
+    return { base: samples, candidate: proposal.samples, events: runs, scope, info }
+  }
+  const event = {
+    frames: detected.map((t) => t + 1),
+    runs: runs.map(({ frames, status }) => ({ frames, status })),
+    correctedFrames: runs.filter((e) => e.status !== 'unavailable').flatMap((e) => e.frames),
+    evidence: runs.flatMap((e) => e.evidence),
+    status: runs.every((e) => e.status === 'auto') ? 'auto' : 'review',
+    choice: 'auto',
+  }
+  return { base: projected, candidate: proposal.samples, events: [event], scope, info }
 }

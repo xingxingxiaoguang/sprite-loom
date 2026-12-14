@@ -1,20 +1,22 @@
+import { atlasSpec } from '../../src/atlas.js'
+import { unzipSync, strFromU8 } from 'fflate'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { compare } from '../../src/bake.js'
+import { bake } from '../../src/bake.js'
 import { library as dir, reports as reportDir } from '../../scripts/library/paths.js'
-const options = { model: 'glb', action: 'motion', frames: 24, size: 64, outline: false, control: false }
+const options = { model: 'glb', action: 'motion', frames: 24, size: 64, outline: false }
 const load = (id) => new Uint8Array(fs.readFileSync(dir + id + '.glb')).buffer
 test('a textured multi-clip character retains chroma, clip identity and source duration', async () => {
   const file = load('adventurers-mage')
-  const r = await compare({ ...options, file, clipIndex: 2, frames: 12, control: true })
+  const r = await bake({ ...options, file, clipIndex: 2, frames: 12 })
   assert.equal(r.clip, 'Running_A')
   assert.ok(Math.abs(r.duration - 0.8) < 0.001)
   assert.equal(r.clips[0], 'Idle')
-  for (const stream of [r.a, r.b25, r.c]) {
+  for (const stream of [r.raw, r.stable]) {
     assert.ok(stream.frames[0].pixels.some((v) => (v & 255) !== ((v >>> 16) & 255)))
   }
-  await assert.rejects(compare({ ...options, file, clipIndex: 300 }), /动画序号/)
+  await assert.rejects(bake({ ...options, file, clipIndex: 300 }), /动画序号/)
 })
 
 test('shipped catalogs cover movement families with real GLBs and matching atlas rows', () => {
@@ -47,5 +49,19 @@ test('shipped catalogs cover movement families with real GLBs and matching atlas
     if (['人形', '四足', '机甲'].includes(role.kind)) {
       for (const tag of ['待机', '行走', '跑步', '攻击']) assert.ok(role.clips.some((c) => c.tag === tag))
     }
+  }
+})
+
+test('delivered ZIP uses the same render settings and atlas rows as the workbench', () => {
+  const index = JSON.parse(fs.readFileSync(dir + 'index.json'))
+  const files = unzipSync(fs.readFileSync(reportDir + '/pixelbake-64.zip'))
+  assert.deepEqual(JSON.parse(strFromU8(files['index.json'])), index.map(atlasSpec))
+  for (const entry of index) {
+    const spec = JSON.parse(strFromU8(files[entry.id + '/clips.json']))
+    assert.deepEqual(spec, atlasSpec(entry))
+    assert.equal(spec.method, 'stable')
+    assert.equal(spec.protect, true)
+    assert.equal(spec.edgeStrength, 0)
+    assert.deepEqual(Buffer.from(files[entry.id + '/atlas.png']), fs.readFileSync(dir + entry.id + '.png'))
   }
 })

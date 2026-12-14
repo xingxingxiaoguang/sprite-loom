@@ -1,45 +1,91 @@
-import { compare } from '../src/bake.js'
+import assert from 'node:assert/strict'
+import { parseArgs } from 'node:util'
+import { bake, bakeCache } from '../src/bake.js'
+import { outputStats } from '../src/review.js'
+import { stressInput, score, visorReference } from '../tests/geometry-fixture.js'
 
-const frames = Number(process.argv[2] || 24)
-if (!Number.isSafeInteger(frames) || frames < 2 || frames > 60) throw new Error('帧数范围为 2 到 60')
-const options = { size: 64, frames, outline: true, compensate: true, optimize: true, strength: 60 }
+const { values } = parseArgs({
+  options: {
+    full: { type: 'boolean' },
+    frames: { type: 'string', default: '24' },
+    edge: { type: 'string', default: '0' },
+  },
+})
+const frames = Number(values.frames)
+const edgeStrength = Number(values.edge)
+if (![12, 24, 36, 48, 60].includes(frames)) throw Error('请选择工作台支持的帧数')
 const rows = []
 for (const [model, action] of [
   ['sprout', 'motion'],
-  ['morph', 'motion'],
-  ['airship', 'motion'],
   ['sprout', 'drift'],
-  ['sprout', 'turn'],
+  ['airship', 'turn'],
+  ['airship', 'motion'],
+  ['morph', 'motion'],
+  ['sprout', 'pulse'],
+  ['sprout', 'seam'],
+  ['sprout', 'duet'],
+  ['sprout', 'bursts'],
+  ['morph', 'squash'],
 ]) {
-  const r = await compare({ ...options, model, action })
-  const row = {
+  const start = performance.now()
+  const clip = await bake({ model, action, size: 64, frames, edgeStrength })
+  const elapsedMs = Math.round(performance.now() - start)
+  const { groups, coverage } = outputStats(clip)
+  rows.push({
     model,
     action,
     frames,
-    B1_groups: r.groups,
-    B2_groups: r.recovery.groups,
-    detected: r.recovery.detected.length,
-    C_groups: r.controlGroups,
-  }
-  for (const k of ['a', 'b1', 'b2', 'b24', 'b25', 'c'])
-    row[k === 'b25' ? 'B2.5' : k === 'b24' ? 'B2.4' : k.toUpperCase()] = r[k].mean.toFixed(2)
-  rows.push(row)
-  if (model === 'sprout' && action === 'motion') {
-    // Separate color diagnostic on the visor. No crop or per-model label
-    // participates in detection, rendering, or the silhouette score.
-    const visor = { model, action: 'visor RGBA', frames }
-    for (const k of ['a', 'b1', 'b2', 'b24', 'b25', 'c']) {
-      const image = r[k].frames
-      const get = (i, x, y) => image[i].pixels[(y + r.offsets[i].y) * r.n + x + r.offsets[i].x]
-      let changes = 0
-      for (let i = 0; i < frames; i++) {
-        const j = (i + frames - 1) % frames
-        for (let y = 20; y <= 30; y++)
-          for (let x = 13; x <= 35; x++) changes += Number(get(i, x, y) !== get(j, x, y))
-      }
-      visor[k === 'b25' ? 'B2.5' : k === 'b24' ? 'B2.4' : k.toUpperCase()] = (changes / frames).toFixed(2)
-    }
-    rows.push(visor)
-  }
+    edgeStrength,
+    groups,
+    coverage: coverage.toFixed(2),
+    decision: clip.recovery.reason,
+    raw: clip.raw.mean.toFixed(2),
+    stable: clip.stable.mean.toFixed(2),
+    visor: clip.stable.visor?.mean.toFixed(2) ?? '-',
+    elapsedMs,
+    geometryMiB: (clip.bytes / 1048576).toFixed(2),
+  })
 }
 console.table(rows)
+
+// Fixed production defaults. Known hits and motion are used for scoring only.
+if (values.full) {
+  let checked = 0
+  for (const frames of [12, 24, 36, 48, 60])
+    for (const size of [32, 48, 64, 96]) {
+      for (const action of ['pulse', 'cheek', 'seam', 'split6', 'bursts', 'hold6', 'hold']) {
+        const label = [action, frames, size].join('/')
+        const r = await bake({ model: 'sprout', action, frames, size })
+        const hits = [...r.diagnostic.hits].sort((a, b) => a - b)
+        assert.deepEqual(r.recovery.detected, hits, label)
+        assert.equal(r.review.scope, hits.length * 4 > frames ? 'loop' : 'segment', label)
+        assert.equal(r.stable.visor.normal, 0, label)
+        assert.equal(r.stable.clipped, false, label)
+        assert.ok(
+          r.review.events.every((e) => e.status === 'auto'),
+          label,
+        )
+        assert.deepEqual(
+          outputStats(r).correctedFramesOneBased.sort((a, b) => a - b),
+          hits.map((t) => t + 1),
+          label,
+        )
+        checked++
+      }
+    }
+  console.log(checked, '组尺寸、帧数和形变组合通过')
+  for (const hits of [[8], [1, 2, 3, 12, 13, 14, 15]]) {
+    for (let start = 0; start < 24; start++) {
+      const input = await stressInput({ hits, start })
+      const r = await bakeCache(input.cache, input.camera, {
+        model: 'sprout',
+        action: 'shift',
+        size: input.n,
+      })
+      const actual = score(r.stable.frames, input)
+      assert.equal(actual.normal, 0)
+      assert.deepEqual(actual.switches, score(visorReference(input), input).switches)
+    }
+  }
+  console.log('单次与多次形变各 24 种起点通过')
+}

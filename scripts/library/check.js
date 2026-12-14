@@ -120,7 +120,7 @@ console.log({
 if (process.argv.includes('--zip')) {
   files['index.json'] = strToU8(JSON.stringify(entries.map(atlasSpec)))
   files['README.txt'] = strToU8(
-    `PixelBake · ${n} × ${n} px\n每个目录为一套角色动作。atlas.png 每行对应一个动作，${T} 列从左向右播放。clips.json 记录动作、行号、原始时长、建议循环方式、取景和素材来源。坐标和行号从 0 开始。每帧原点相同，无需逐帧裁切。\n原始模型由 Kay Lousberg 和 Quaternius 以 CC0 提供。远行者有两个额外的比例变体。飞船运动由 PixelBake 编排。`,
+    `SpriteLoom · ${n} × ${n} px\n每个目录为一套角色动作。atlas.png 每行对应一个动作，${T} 列从左向右播放。clips.json 记录动作、行号、原始时长、建议循环方式、取景和素材来源。坐标和行号从 0 开始。每帧原点相同，无需逐帧裁切。\n原始模型由 Kay Lousberg 和 Quaternius 以 CC0 提供。远行者有两个额外的比例变体。飞船运动由 SpriteLoom 编排。`,
   )
-  writeFileSync(reportDir + `/pixelbake-${n}.zip`, zipSync(files, { level: 1, mtime: new Date(2000, 0, 1) }))
+  writeFileSync(reportDir + `/spriteloom-${n}.zip`, zipSync(files, { level: 1, mtime: new Date(2000, 0, 1) }))
 }

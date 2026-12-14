@@ -15,7 +15,7 @@ export async function runBatch(url, entries, processRole, publish) {
   }
 
   const count = Math.min(4, entries.length)
-  const stage = mkdtempSync(join(tmpdir(), 'pixelbake-'))
+  const stage = mkdtempSync(join(tmpdir(), 'spriteloom-'))
   const workers = []
   const results = new Map()
   try {

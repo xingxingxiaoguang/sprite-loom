@@ -11,9 +11,9 @@ import { skinFixture } from '../fixtures/skin-fixture.js'
 import { bake } from '../../src/bake.js'
 import { reviewBundle } from '../../src/delivery/review.js'
 
-const cli = fileURLToPath(new URL('../../scripts/cli/pixelbake.js', import.meta.url))
+const cli = fileURLToPath(new URL('../../scripts/cli/spriteloom.js', import.meta.url))
 function scratch(t) {
-  const dir = mkdtempSync(join(tmpdir(), 'pb-jobs-'))
+  const dir = mkdtempSync(join(tmpdir(), 'spriteloom-jobs-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const run = (args, code = 0, job) => {
     const r = spawnSync(process.execPath, [cli, ...args], {

@@ -22,7 +22,7 @@ const temp = mkdtempSync(join(root, '.init-'))
 function run(script, ...args) {
   execFileSync(process.execPath, [join(import.meta.dirname, script), ...args], {
     stdio: 'inherit',
-    env: { ...process.env, PIXELBAKE_OUTPUT: temp },
+    env: { ...process.env, SPRITELOOM_OUTPUT: temp },
   })
 }
 

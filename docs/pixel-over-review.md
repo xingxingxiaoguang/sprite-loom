@@ -1,4 +1,4 @@
-# PixelOver 拆解对 PixelBake 的参考价值
+# PixelOver 拆解对 SpriteLoom 的参考价值
 
 2026-12-14 · [续接计划](../PLAN.md) · [首批角色库](library.md) · [原微移试验](library-brief.md)
 
@@ -6,7 +6,7 @@
 
 以下是从拆解得到的**产品设计判断**。下节五行则分别核对外部证据。两份清单用途不同。目标长期保留，实施顺序与进度见 [主计划](../PLAN.md)，验证方法见[实施手册](production-roadmap.md)。
 
-| 设计 | 对 PixelBake 的要求 | 当前缺口 |
+| 设计 | 对 SpriteLoom 的要求 | 当前缺口 |
 | --- | --- | --- |
 | **1　将不同原因造成的画面变化分开观察** | 同时保留目标尺寸下的原位原速成品和局部证据。分开观察整像素位移、局部形状、轮廓覆盖、部件归属、深度遮挡和光照色阶。AI 能追到具体动作、方向、时刻和表面 | 有原始画面、差异与部分内部信号。九位置对齐仍是一次性研究。原始颜色还受运动分组影响 |
 | **2　允许不同部件采用不同的运动继承方式** | AI 或创作者在角色准备时决定哪些部件共享平移、怎样跟随旋转或尺度、哪里保留自由形变。头盔、脸、头发和披风可有不同关系。小细节可尝试挂在三维锚点上的二维像素 | 已有基于几何支点的自动平移跟随。缺少跨动作、可撤销的部件关系 |
@@ -18,15 +18,15 @@
 
 ## 这份拆解能证明什么
 
-查阅了本机 [拆解报告](../../../pixel-over/ANALYSIS.md) 及对应脚本、测试和着色器，版本为 macOS demo 0.19.4.1，仓库提交 `9f4a8fa`。下列外部链接要求两个仓库仍同处 `demo/`。反编译有缺字，仓库没有演示程序和报告提到的独立复刻。本次未运行 PixelOver，以下数值全部来自 PixelBake。只借鉴可核查的机制，没有移植对方代码。
+查阅了本机 [拆解报告](../../pixel-over/ANALYSIS.md) 及对应脚本、测试和着色器，版本为 macOS demo 0.19.4.1，仓库提交 `9f4a8fa`。下列外部链接要求两个仓库仍同处 `demo/`。反编译有缺字，仓库没有演示程序和报告提到的独立复刻。本次未运行 PixelOver，以下数值全部来自 SpriteLoom。只借鉴可核查的机制，没有移植对方代码。
 
-| 核查项 | 本地证据 | 对 PixelBake 的判断 |
+| 核查项 | 本地证据 | 对 SpriteLoom 的判断 |
 | --- | --- | --- |
-| 正交相机 | [镜头原点](../../../pixel-over/decompiled/scene/custom_nodes/pixel_over_camera3d_manager.gd#L66) 沿相机右轴、上轴按像素步长吸附。[落图](../../../pixel-over/decompiled/scene/custom_nodes/pixel_over_shader_3d_layer.gd#L353) 还会对画框中心取整。[测试](../../../pixel-over/decompiled/test/camera_render_3d_test.gd#L314) 覆盖 0.3 / 0.6 格、奇数框、深度与朝向 | 适合移动镜头、裁切和多方向导出的回归。当前库[固定相机](../src/inputs/world.js)和角色取景，走路时头部仍相对画框运动。相机取整无法单独稳定局部 |
-| 动画时序 | [时间采样](../../../pixel-over/decompiled/scene/custom_nodes/pixel_over_animation.gd#L368) 区分循环与非循环。[轨道步进](../../../pixel-over/decompiled/scene/custom_nodes/pixel_over_animation.gd#L1359) 可关闭。[图集清单](../../../pixel-over/decompiled/scene/custom_nodes/pixel_over_export_manager.gd#L190) 记录矩形、时长、方向和动作范围 | 借鉴循环边界、动作节奏和导出读回测试。没有看到必须把全身骨骼或所有顶点取整的依据 |
-| 局部归因 | [视图对照](../../../pixel-over/extracted/shader/view_compare3d.gdshader#L39) 可查颜色、法线与深度。[取线](../../../pixel-over/extracted/shader/lines.gdshader#L700) 可按不同边界处理 | 我们已有[覆盖率、归属与深度测试](../src/pipeline/render/raster.js)。先离线输出异常局部的覆盖、归属、遮挡和色阶。当前深度用于子采样，法线用于光照，未提供完整的成片法线与深度通道 |
-| 可复用的创作选择 | [跟随关系](../../../pixel-over/decompiled/script/pixel_over_copy_transform.gd#L73) 可由 3D 投影得到 2D 位置、角度与比例。[索引和换表](../../../pixel-over/extracted/shader/include/indexation.gdshaderinc#L42) 分开处理 | 可让 AI 在一帧选稳定区域或提出材质色组，创作者只确认例外。局部位置、真实旋转、表情和色表分开控制。这是给 PixelBake 的建议，未在拆解中发现自动稳定面部的现成求解器 |
-| 空间清理 | [邻域去噪](../../../pixel-over/extracted/shader/adjust_denoise.gdshader#L145)、[短边清理](../../../pixel-over/extracted/shader/polish_edges.gdshader#L32) 读取当前画面。所查路径未见跨帧对应与重投影 | 适合作为可选修饰。1 像素眼睛、发梢、翼尖和负空间可能被抹掉。屏幕固定抖色还可能让移动色块内部产生变化，不默认启用 |
+| 正交相机 | [镜头原点](../../pixel-over/decompiled/scene/custom_nodes/pixel_over_camera3d_manager.gd#L66) 沿相机右轴、上轴按像素步长吸附。[落图](../../pixel-over/decompiled/scene/custom_nodes/pixel_over_shader_3d_layer.gd#L353) 还会对画框中心取整。[测试](../../pixel-over/decompiled/test/camera_render_3d_test.gd#L314) 覆盖 0.3 / 0.6 格、奇数框、深度与朝向 | 适合移动镜头、裁切和多方向导出的回归。当前库[固定相机](../src/inputs/world.js)和角色取景，走路时头部仍相对画框运动。相机取整无法单独稳定局部 |
+| 动画时序 | [时间采样](../../pixel-over/decompiled/scene/custom_nodes/pixel_over_animation.gd#L368) 区分循环与非循环。[轨道步进](../../pixel-over/decompiled/scene/custom_nodes/pixel_over_animation.gd#L1359) 可关闭。[图集清单](../../pixel-over/decompiled/scene/custom_nodes/pixel_over_export_manager.gd#L190) 记录矩形、时长、方向和动作范围 | 借鉴循环边界、动作节奏和导出读回测试。没有看到必须把全身骨骼或所有顶点取整的依据 |
+| 局部归因 | [视图对照](../../pixel-over/extracted/shader/view_compare3d.gdshader#L39) 可查颜色、法线与深度。[取线](../../pixel-over/extracted/shader/lines.gdshader#L700) 可按不同边界处理 | 我们已有[覆盖率、归属与深度测试](../src/pipeline/render/raster.js)。先离线输出异常局部的覆盖、归属、遮挡和色阶。当前深度用于子采样，法线用于光照，未提供完整的成片法线与深度通道 |
+| 可复用的创作选择 | [跟随关系](../../pixel-over/decompiled/script/pixel_over_copy_transform.gd#L73) 可由 3D 投影得到 2D 位置、角度与比例。[索引和换表](../../pixel-over/extracted/shader/include/indexation.gdshaderinc#L42) 分开处理 | 可让 AI 在一帧选稳定区域或提出材质色组，创作者只确认例外。局部位置、真实旋转、表情和色表分开控制。这是给 SpriteLoom 的建议，未在拆解中发现自动稳定面部的现成求解器 |
+| 空间清理 | [邻域去噪](../../pixel-over/extracted/shader/adjust_denoise.gdshader#L145)、[短边清理](../../pixel-over/extracted/shader/polish_edges.gdshader#L32) 读取当前画面。所查路径未见跨帧对应与重投影 | 适合作为可选修饰。1 像素眼睛、发梢、翼尖和负空间可能被抹掉。屏幕固定抖色还可能让移动色块内部产生变化，不默认启用 |
 
 ## 用我们的成品区分位置与形状
 

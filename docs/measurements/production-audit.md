@@ -23,7 +23,7 @@
 
 ## 2　把单次动作接回首帧，会制造不存在的切换
 
-解压[既有全库 ZIP](../../assets/generated/reports/pixelbake-64.zip)，逐一比对 67 张图集的文件字节、各自的 `clips.json` 和总清单。均与本地 PNG 和 [atlasSpec](../../src/delivery/atlas.js) 输出一致。按行取 alpha，在原画框逐对统计不同的格数。把第 24 帧与第 1 帧的差异和段内 23 次差异的最大值比较。
+解压[既有全库 ZIP](../../assets/generated/reports/spriteloom-64.zip)，逐一比对 67 张图集的文件字节、各自的 `clips.json` 和总清单。均与本地 PNG 和 [atlasSpec](../../src/delivery/atlas.js) 输出一致。按行取 alpha，在原画框逐对统计不同的格数。把第 24 帧与第 1 帧的差异和段内 23 次差异的最大值比较。
 
 | 清单建议 | 段数 | 首尾差异严格大于段内最大值 |
 | --- | ---: | ---: |
@@ -70,7 +70,7 @@ npm run benchmark -- --full
   echo "$out"
   mkdir -p "$out/reports"
   ln -s "$PWD/assets/generated/public" "$out/public"
-  PIXELBAKE_OUTPUT="$out" npm run library:probe
+  SPRITELOOM_OUTPUT="$out" npm run library:probe
   cmp "$out/reports/sensitivity.json" assets/generated/reports/sensitivity.json
 )
 ```

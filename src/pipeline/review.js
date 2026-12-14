@@ -8,7 +8,7 @@ async function digest(bytes) {
 }
 
 export async function makeReview(options, { scope, events }, base, candidate) {
-  const schema = 'pixelbake.review'
+  const schema = 'spriteloom.review'
   const { model, action, size, frames, file, outline, edgeStrength, protect } = options
   const source = { model, action, size, frames, outline, edgeStrength, protect }
   if (file) {

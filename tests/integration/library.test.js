@@ -58,7 +58,7 @@ test('shipped catalogs cover movement families with real GLBs and matching atlas
 
 test('delivered ZIP uses the same render settings and atlas rows as the workbench', () => {
   const index = JSON.parse(fs.readFileSync(dir + 'index.json'))
-  const files = unzipSync(fs.readFileSync(reportDir + '/pixelbake-64.zip'))
+  const files = unzipSync(fs.readFileSync(reportDir + '/spriteloom-64.zip'))
   assert.deepEqual(JSON.parse(strFromU8(files['index.json'])), index.map(atlasSpec))
   for (const entry of index) {
     const spec = JSON.parse(strFromU8(files[entry.id + '/clips.json']))
@@ -71,7 +71,7 @@ test('delivered ZIP uses the same render settings and atlas rows as the workbenc
 })
 
 test('headless library jobs reuse the catalog camera and produce the actual atlas row', async (t) => {
-  const dirOut = fs.mkdtempSync(join(tmpdir(), 'pixelbake-library-job-'))
+  const dirOut = fs.mkdtempSync(join(tmpdir(), 'spriteloom-library-job-'))
   t.after(() => fs.rmSync(dirOut, { recursive: true, force: true }))
   const result = await bakeJobs('jobs/walk.json', join(dirOut, 'run'))
   assert.ok(result.ok)

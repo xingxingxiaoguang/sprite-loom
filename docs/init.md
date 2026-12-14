@@ -1,6 +1,6 @@
-# 初始化 PixelBake 和角色动作库
+# 初始化 SpriteLoom 和角色动作库
 
-命令从 PixelBake 仓库根目录运行，也就是含有 `package.json` 的文件夹。使用 Node.js 22.12+ 和 npm，本次复现使用 Node.js 24.13.0。只有直接下载源模型时需要系统 `curl`。请预留约 1 GB 工作空间。
+命令从 SpriteLoom 仓库根目录运行，也就是含有 `package.json` 的文件夹。使用 Node.js 22.12+ 和 npm，本次复现使用 Node.js 24.13.0。只有直接下载源模型时需要系统 `curl`。请预留约 1 GB 工作空间。
 
 ## 直接运行管线
 
@@ -8,25 +8,25 @@
 npm ci
 npm test
 npm run build
-npm run -s pb -- bake jobs/demo.json assets/runs/first
+npm run -s loom -- bake jobs/demo.json assets/runs/first
 ```
 
 命令直接生成带复核队列的批次，详见[AI 工作流](ai-workflow.md)。需要人工预览时再运行 `npm run dev` 打开[工作台](http://127.0.0.1:5173/)。程序生成的测试场景、GLB 导入、对照、复核和透明导出不依赖角色库。默认构建只含工作台，即使本机已有资产也不会复制整库。浏览器不自动下载源素材。
 
 ## 复现完整资产库
 
-**推荐随项目单独保管源包。** 在有资产的机器运行 `npm run library:pack`，会从已校验的 `assets/sources/` 生成 `assets/pixelbake-sources.zip`。把这个 ZIP 通过 Git 以外的方式带到新机器。源包中只有清单选中的原始文件。请勿用导出的精灵图集 ZIP 代替。
+**推荐随项目单独保管源包。** 在有资产的机器运行 `npm run library:pack`，会从已校验的 `assets/sources/` 生成 `assets/spriteloom-sources.zip`。把这个 ZIP 通过 Git 以外的方式带到新机器。源包中只有清单选中的原始文件。请勿用导出的精灵图集 ZIP 代替。
 
 在新副本执行下列命令，把路径替换为实际源包位置。原始文件已解压时，`--from` 也接受以清单中 `relative` 为相对路径的目录。
 
 ```sh
 npm ci
-npm run init -- --from "/path/to/pixelbake-sources.zip"
+npm run init -- --from "/path/to/spriteloom-sources.zip"
 npm run test:library
 npm run dev
 ```
 
-也可以把源包直接放在 `assets/pixelbake-sources.zip`，执行 `npm run init -- --offline`。此开关仅限制资产下载。完全离线安装 npm 依赖需要事先准备 npm 缓存。
+也可以把源包直接放在 `assets/spriteloom-sources.zip`，执行 `npm run init -- --offline`。此开关仅限制资产下载。完全离线安装 npm 依赖需要事先准备 npm 缓存。
 
 **没有源包时**，安装依赖后执行 `npm run init`。先使用通过哈希校验的缓存，再尝试本地源包。没有源包时，从[来源清单](../scripts/library/sources.json)下载缺失或无效的文件。KayKit 使用固定 Git 提交的原始 GLB，Quaternius 使用作者公开分享的 Google Drive 文件。来源与授权见[制作记录](library.md)。网络和上游配额均可能影响下载。已验证的文件可以在下次运行复用。
 
@@ -48,9 +48,9 @@ npm run dev
 | `scripts/library/` | 下载、准备、烘焙、校验、复测和纯文本配方。配方只含来源、哈希、角色和动作元数据 | 跟踪 |
 | `tests/`、`tests/integration/` | 无素材的单元测试与需要整库的集成测试 | 跟踪 |
 | `docs/`、`PLAN.md`、依赖锁及构建配置 | 文档、实验方法、文本记录和运行环境 | 跟踪 |
-| `assets/sources/`、`assets/pixelbake-sources.zip` | 原始模型缓存和可移交的离线备份 | 忽略 |
+| `assets/sources/`、`assets/spriteloom-sources.zip` | 原始模型缓存和可移交的离线备份 | 忽略 |
 | `assets/generated/public/library/` | 工作台从 `/library/` 读取的 GLB、PNG、index.json | 忽略 |
-| `assets/generated/reports/` | production.json、sensitivity.json、pixelbake-64.zip | 忽略 |
+| `assets/generated/reports/` | production.json、sensitivity.json、spriteloom-64.zip | 忽略 |
 | `assets/runs/` | CLI 产物、任务报告、回放参数、复核决定，独立于全库重建 | 忽略 |
 | `assets/examples/` | 个人导出、历史试验截图、动图及复核包，init 不重建这些历史文件 | 忽略 |
 | `dist/`、`node_modules/` | 构建输出和依赖 | 忽略 |
@@ -72,10 +72,10 @@ npm run dev
 
 ## 本批离线复现标识
 
-Node.js 24.13.0，使用本仓库的依赖锁。分别从离线包和原始文件缓存完整初始化，两次生成目录逐字节相同。以下指纹用于识别本批文件。后续配方改变时，以新配方和当前验收结果为准。
+Node.js 24.13.0，使用本仓库的依赖锁。分别从离线包和原始文件缓存完整初始化，两次生成目录逐字节相同。项目更名后重打交付包，已核对包内只有 README.txt 中的名称变化。以下指纹用于识别更名后的文件。后续配方改变时，以新配方和当前验收结果为准。
 
 | 文件 | SHA-256 |
 | --- | --- |
-| `assets/pixelbake-sources.zip` | `c4e5ee9868582242691e9550f88b298a62e97f0434114e5778d051741ab75de7` |
+| `assets/spriteloom-sources.zip` | `c4e5ee9868582242691e9550f88b298a62e97f0434114e5778d051741ab75de7` |
 | `assets/generated/public/library/index.json` | `c61b8e6e18dc58b64cd9adae6cd226c91dac62a9e1061358d167802dea0335a7` |
-| `assets/generated/reports/pixelbake-64.zip` | `4ead0bf8e5856460345fd15dbcdf3bb94076ead713946436d599090f5b8bcde2` |
+| `assets/generated/reports/spriteloom-64.zip` | `5682de5e556fbcfce17029102cfe85131769f80439b90695ecccbffe57ce973b` |

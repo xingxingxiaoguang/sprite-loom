@@ -1,5 +1,5 @@
 {
-  "name": "pixel-bake",
+  "name": "sprite-loom",
   "private": true,
   "type": "module",
   "scripts": {
@@ -7,7 +7,7 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --test tests/unit/*.test.js",
-    "pb": "node scripts/cli/pixelbake.js",
+    "loom": "node scripts/cli/spriteloom.js",
     "benchmark": "node tests/benchmark.js",
     "library": "node scripts/library/bake.js",
     "library:check": "node scripts/library/check.js",

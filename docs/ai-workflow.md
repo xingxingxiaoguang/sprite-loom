@@ -6,7 +6,7 @@
 
 ## 用最少的上下文工作
 
-1. **只查需要的输入。** `npm run -s pb -- help` 返回约定和默认值。用 `list sprout`、`list 行走`、`list 远行者` 过滤角色或动作。外部素材用 `inspect path/to/model.glb` 读取动作名和时长。无需把整个资产清单放进对话。
+1. **只查需要的输入。** `npm run -s loom -- help` 返回约定和默认值。用 `list sprout`、`list 行走`、`list 远行者` 过滤角色或动作。外部素材用 `inspect path/to/model.glb` 读取动作名和时长。无需把整个资产清单放进对话。
 2. **先做一小批。** 按项目目标选择角色、动作和不能损失的细节。先烘焙一个短动作，确认构图和表达，再扩到整组。试验只变一个因素。
 3. **先读命令返回的 JSON。** 检查 `ok`、`errors`、`warnings` 和 `queue`。先看目标尺寸的 `sheet.png`，再按需打开 `compare.png` 和队列指定的图页。不要把 ZIP、二进制缓存或全部逐顶点证据贴进对话。
 4. **只改有依据的事件。** 查看眼睛、薄结构、动作幅度、遮挡与接缝。接受候选或主动保留原样时，给出动作 ID、事件号、可见依据。证据不足时保持自动。候选无法修好的问题单独记录。
@@ -15,11 +15,11 @@
 ## 直接执行
 
 ```sh
-npm run -s pb -- list sprout
-npm run -s pb -- bake jobs/demo.json assets/runs/first
-npm run -s pb -- decide assets/runs/first assets/runs/pick expression:2=candidate
-npm run -s pb -- bake assets/runs/pick/replay.json assets/runs/repeat
-npm run -s pb -- decide assets/runs/pick assets/runs/undo expression:2=auto
+npm run -s loom -- list sprout
+npm run -s loom -- bake jobs/demo.json assets/runs/first
+npm run -s loom -- decide assets/runs/first assets/runs/pick expression:2=candidate
+npm run -s loom -- bake assets/runs/pick/replay.json assets/runs/repeat
+npm run -s loom -- decide assets/runs/pick assets/runs/undo expression:2=auto
 ```
 
 每次指定一个**新的输出目录**。示例首轮包含行走、表情和挤压弹跳。第二条复核命令只重烘 `expression`，把第 2 个事件的第 15–17 帧作为一个决定。蘑菇的整段候选仍在首轮目录，未因此改变。命令可同时接收多个 `id:事件号=选择`。单独输出目录中的队列只覆盖该次生成的动作。
@@ -27,7 +27,7 @@ npm run -s pb -- decide assets/runs/pick assets/runs/undo expression:2=auto
 临时试验可以从标准输入读取，不用给仓库增加任务文件。
 
 ```sh
-npm run -s pb -- bake - assets/runs/edge-study <<'JSON'
+npm run -s loom -- bake - assets/runs/edge-study <<'JSON'
 {
   "defaults": { "source": "sample:sprout", "action": "pulse" },
   "clips": [

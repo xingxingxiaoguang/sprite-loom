@@ -13,7 +13,7 @@ import { decode, convertIndexedToRgb } from 'fast-png'
 export function cpuTextures(parser) {
   const modes = { 33071: ClampToEdgeWrapping, 33648: MirroredRepeatWrapping, 10497: RepeatWrapping }
   return {
-    name: 'PixelBakePNG',
+    name: 'SpriteLoomPNG',
     loadTexture(index) {
       const t = parser.json.textures[index],
         source = parser.json.images?.[t.source]

@@ -10,7 +10,7 @@ const help = {
     'bake <jobs.json|-> <new-directory>',
     'decide <run-directory> <new-directory> <id:event=choice> ...',
   ],
-  example: 'npm run -s pb -- bake jobs/demo.json assets/runs/demo',
+  example: 'npm run -s loom -- bake jobs/demo.json assets/runs/demo',
   defaults: { ...format, ...defaults },
   sizes,
   frameCounts,

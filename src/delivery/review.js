@@ -21,7 +21,7 @@ export function* reviewPages(clip) {
     }
   }
 }
-const guide = `PixelBake · 形变复核
+const guide = `SpriteLoom · 形变复核
 每页从左向右，含前后相邻帧。上排保留原样，下排采用候选，橙色为检出的形变帧。
 请检查轮廓、表情、遮挡、细小部件和进出动作的节奏，保留真实形变。
 review.json 使用从 1 开始的帧号。只改 events 中的 choice 字段。

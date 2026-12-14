@@ -8,7 +8,7 @@ import { ensureSources, packSources, uniqueSources } from '../../scripts/library
 import { catalog } from '../../scripts/library/paths.js'
 
 function scratch(t) {
-  const dir = mkdtempSync(join(tmpdir(), 'pb-test-'))
+  const dir = mkdtempSync(join(tmpdir(), 'spriteloom-test-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   return dir
 }

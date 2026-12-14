@@ -1,4 +1,4 @@
-# PixelBake 生产边界复测
+# SpriteLoom 生产边界复测
 
 2026-12-14 · 代码 `13652aa` · Node.js 24.13.0 · [主计划](../../PLAN.md) · [实施手册](../production-roadmap.md)
 
@@ -16,7 +16,7 @@
 
 直接传文件时，待机与翻滚的像素尺度比约 **1.208**。同一个空间原点的投影纵坐标相差 **6.72 px**。这是相机引入的差异，未测量脚滑。库内和外部默认镜头角度也不同，两种成品之间的像素差不能全部归于尺度。全库已有 35 / 67 个条目的逐动作取景宽度比达到 1.20，见[制作记录](../library.md)。
 
-复测时将每段的 `source` 分别设为 `library:womgl-adventurer-2_75`、`assets/generated/public/library/womgl-adventurer-2_75.glb` 和带 `sharedView: false` 的库内 ID。本次用绝对路径和任务文件运行。复测时也可从仓库根目录经标准输入传给 `npm run -s pb -- bake - <新目录>`。对照 `sheet.png` 和 `report.json`。路径输入的自动相机未写进 settings，用[加载器](../../src/inputs/glb.js)返回的 auto 重建。[相机](../../src/inputs/world.js)下尺度为 64 / extent，将 offset 投影到 NDC 后用 (32 × (1+x), 32 × (1−y)) 换算画布坐标。
+复测时将每段的 `source` 分别设为 `library:womgl-adventurer-2_75`、`assets/generated/public/library/womgl-adventurer-2_75.glb` 和带 `sharedView: false` 的库内 ID。本次用绝对路径和任务文件运行。复测时也可从仓库根目录经标准输入传给 `npm run -s loom -- bake - <新目录>`。对照 `sheet.png` 和 `report.json`。路径输入的自动相机未写进 settings，用[加载器](../../src/inputs/glb.js)返回的 auto 重建。[相机](../../src/inputs/world.js)下尺度为 64 / extent，将 offset 投影到 NDC 后用 (32 × (1+x), 32 × (1−y)) 换算画布坐标。
 
 **改动后交付。** 用 [demo](../../jobs/demo.json) 另跑 `bake` 和 `decide … expression:2=candidate`。首轮 replay 有 walk、expression、jump，第二轮只有 expression。[定向重烘](../../scripts/cli/jobs.js)能减少计算，但要完整重放仍需使用者合并两次结果。这里检验的是批次操作，demo 本身包含两个不同的样例角色。
 

@@ -1,4 +1,4 @@
-# PixelBake
+# SpriteLoom · 像素织机
 
 [AI 创作流程](docs/ai-workflow.md) · [代码结构](docs/architecture.md) · [资产库初始化](docs/init.md) · [迭代计划](PLAN.md)
 
@@ -10,8 +10,8 @@
 
 ```sh
 npm ci
-npm run -s pb -- help
-npm run -s pb -- bake jobs/demo.json assets/runs/first
+npm run -s loom -- help
+npm run -s loom -- bake jobs/demo.json assets/runs/first
 ```
 
 先看命令返回的 `errors`、`warnings` 和 `queue`。在 `assets/runs/first/` 下查看 `report.json`。每个成功动作都有透明图集、序列 ZIP、设置和原始画面对照。需要复核的图页路径已列在队列。输出目录必须是新目录，留存原始决定供回放。
@@ -19,18 +19,18 @@ npm run -s pb -- bake jobs/demo.json assets/runs/first
 例如，查看 `expression/event-02-01.png` 后，可以只为小芽的第二段表情选择候选。
 
 ```sh
-npm run -s pb -- decide assets/runs/first assets/runs/selected expression:2=candidate
+npm run -s loom -- decide assets/runs/first assets/runs/selected expression:2=candidate
 ```
 
 | 创作任务 | 命令或入口 |
 | --- | --- |
-| 查样例、角色或动作 | `npm run -s pb -- list 行走` |
-| 查自有模型的动作名和时长 | `npm run -s pb -- inspect path/to/character.glb` |
-| 试跑三档头身比的行走 | 初始化后执行 `npm run -s pb -- bake jobs/walk.json assets/runs/walk` |
+| 查样例、角色或动作 | `npm run -s loom -- list 行走` |
+| 查自有模型的动作名和时长 | `npm run -s loom -- inspect path/to/character.glb` |
+| 试跑三档头身比的行走 | 初始化后执行 `npm run -s loom -- bake jobs/walk.json assets/runs/walk` |
 | 选择、撤销、从标准输入批量运行 | [任务协议与复核示例](docs/ai-workflow.md) |
 | 读代码或扩展算法 | [数据流与修改入口](docs/architecture.md) |
 
-内置样例和本地 GLB 导入可以直接使用。角色库可选。将单独保存的离线源包放在 `assets/pixelbake-sources.zip`，运行 `npm run init -- --offline`。也可以用 `npm run init` 尝试在线补齐素材。源文件、生成物和个人样例留在 `assets/`，不提交 Git。详见[初始化与校验](docs/init.md)。
+内置样例和本地 GLB 导入可以直接使用。角色库可选。将单独保存的离线源包放在 `assets/spriteloom-sources.zip`，运行 `npm run init -- --offline`。也可以用 `npm run init` 尝试在线补齐素材。源文件、生成物和个人样例留在 `assets/`，不提交 Git。详见[初始化与校验](docs/init.md)。
 
 ## 可选的工作台
 
@@ -65,7 +65,7 @@ npm run -s pb -- decide assets/runs/first assets/runs/selected expression:2=cand
 
 > 保留真实压缩、落脚和配件摆动。先看待复核片段，比较轮廓、眼睛宽度、细线和遮挡。说明采用或保留的依据。只改 events 中的 choice，采用候选填 candidate，保留原样填 base，证据不足填 auto。另存 JSON。
 
-在匹配的输入与设置下点「载入决定」。切换设置后回到原输入可恢复页面内暂存的决定。「恢复默认设置」会清除暂存。刷新后从 ZIP 提取 JSON 重放。只支持当前的 `pixelbake.review`，旧决定需重新判断。
+在匹配的输入与设置下点「载入决定」。切换设置后回到原输入可恢复页面内暂存的决定。「恢复默认设置」会清除暂存。刷新后从 ZIP 提取 JSON 重放。只支持当前的 `spriteloom.review`，旧决定需重新判断。
 
 ## 开发与验证
 

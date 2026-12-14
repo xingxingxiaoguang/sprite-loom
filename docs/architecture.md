@@ -1,4 +1,4 @@
-# PixelBake 代码结构
+# SpriteLoom 代码结构
 
 [运行任务](ai-workflow.md) · [计划与取舍](../PLAN.md) · [稳定性证据](measurements/stability.md)
 

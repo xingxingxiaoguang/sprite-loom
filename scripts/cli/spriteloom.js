@@ -1,4 +1,5 @@
 import { bakeJobs, decide } from './jobs.js'
+import { traceJob } from './trace.js'
 import { list, inspect } from './sources.js'
 import { defaults, format, sizes, frameCounts } from '../../src/settings.js'
 
@@ -7,6 +8,7 @@ const help = {
   commands: [
     'list [filter]',
     'inspect <file.glb>',
+    'trace <job.json|->',
     'bake <jobs.json|-> <new-directory>',
     'decide <run-directory> <new-directory> <id:event=choice> ...',
   ],
@@ -23,6 +25,7 @@ async function run() {
   if (['help', '--help', '-h'].includes(command)) return help
   if (command === 'list' && args.length <= 1) return list(...args)
   if (command === 'inspect' && args.length === 1) return inspect(args[0])
+  if (command === 'trace' && args.length === 1) return traceJob(args[0])
   if (command === 'bake' && args.length === 2) return bakeJobs(...args)
   if (command === 'decide' && args.length >= 3) return decide(args[0], args[1], args.slice(2))
   throw Error('用法错误。可用命令 ' + help.commands.join(' | '))

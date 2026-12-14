@@ -62,7 +62,7 @@ function colorVote(capacity) {
   }
 }
 
-function centerFirst(n, S) {
+export function centerFirst(n, S) {
   const width = n * S
   const area = S * S
   const radius = (k) => (2 * (k % S) + 1 - S) ** 2 + (2 * Math.floor(k / S) + 1 - S) ** 2

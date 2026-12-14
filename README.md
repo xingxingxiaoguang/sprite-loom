@@ -28,6 +28,7 @@ npm run -s loom -- decide assets/runs/first assets/runs/selected expression:2=ca
 | 查自有模型的动作名和时长 | `npm run -s loom -- inspect path/to/character.glb` |
 | 试跑三档头身比的行走 | 初始化后执行 `npm run -s loom -- bake jobs/walk.json assets/runs/walk` |
 | 试跑抛竿、潜行、搬运、游泳和飞行 | 初始化后执行 `npm run -s loom -- bake jobs/expanded.json assets/runs/expanded-demo` |
+| 追踪流星号的局部闪回 | 初始化后执行 `npm run -s loom -- trace jobs/trace.json`，参见[追踪实测](docs/measurements/trace.md) |
 | 查看流星号等六艘飞船的悬停选色 | 初始化后执行 `npm run -s loom -- bake jobs/hover.json assets/runs/hover` |
 | 对比同一段骑士跑步的内轮廓 | 初始化后执行 `npm run -s loom -- bake jobs/inner-outline.json assets/runs/ink-demo` |
 | 选择、撤销、从标准输入批量运行 | [任务协议与复核示例](docs/ai-workflow.md) |

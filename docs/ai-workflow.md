@@ -16,6 +16,34 @@
 
 用 `npm run -s loom -- bake jobs/hover.json assets/runs/hover` 烘焙六艘飞船。先看 `striker/sheet.png` 第 15–17 帧的金色面板和翼尖，再看挑战者号的舱盖与亮边。局部选色已在原始与稳定渲染中同时启用。`compare.png` 对比运动补偿及成品设置。用 `npm run test:library` 查看整段悬停的[闪回与显隐计数](measurements/surface.md)。单帧透明度跳变可另试 `edgeStrength`，不要用它调整机身内部颜色。
 
+### 追踪实际表面点
+
+`npm run -s loom -- trace jobs/trace.json` 会在流星号悬停中寻找短时变色，返回一行 JSON。只读诊断，不生成图集。任何输入都可以手动指定点。以下任务无需安装库。
+
+```sh
+npm run -s loom -- trace - <<'JSON'
+{
+  "source": "sample:sprout", "action": "drift",
+  "loop": false, "space": "raw", "anchor": "color",
+  "points": [{ "frame": 1, "x": 32, "y": 32, "targets": [2, 6, 12] }]
+}
+JSON
+```
+
+| 字段 | 用法 |
+| --- | --- |
+| `source`、`action`、`clip`、`sharedView`、`size`、`frames` | 与单个烘焙任务相同，外部路径相对任务文件。只查单个动作，默认 64 × 64、24 帧。 |
+| `loop` | 必填布尔值。省略 `targets` 时检查实际相邻帧，只有 true 连接首尾。显式指定目标可以跨间隔，非邻接关系标为 `adjacent: false`。 |
+| `points` | 数组。帧号从 1 开始，像素从左上角 (0, 0) 开始。也可填 `"flashes"`，仅用于 aligned 下单个刚体运动组覆盖全部顶点的动作。自动搜索抵消整像素平移后的[强闪回候选](measurements/surface.md)。 |
+| `space` | 默认 `raw`，跳过拟合。可选 `aligned`，用全片段拟合的投影补偿。两者都不执行短形变重拟合、复核决定、时序遮罩和描边。 |
+| `anchor` | 默认 `geometry`，取 4 × 4 代表面的真实样本。`color` 取精确命中胜出色且最靠中心的真实样本，可能来自 8 × 8。两者都只代表一个点。 |
+
+先看 `traces[].source`。若起点有效，按请求顺序读取 `targets[]`。两端的 `position` 是连续画布坐标，`face` 为从 1 开始的缓存三角面号，`pixel.face` 是落点格的几何代表面，0 为背景。面号仅在本次拓扑及网格顺序下有效，输入变更后重新取点。
+
+- `visible` 表示该表面点可见。对照 `pointColor`、`band` 和 `pixel.color`，区分点的受光和整格选色。几何点即使可见，整格也可能因覆盖不足而透明。
+- `occluded` 附遮挡面 `occluder`，不提供被遮挡点的颜色。`outside` 表示投影出画，`empty` 表示没有起点。`uncertain` 保留退化、边界、共面或起点覆盖不足等原因。无可靠起点时目标列表为空。
+- `pixel.grid` 是实际选色密度，`faceCount` 是该格命中的三角面数。`hits` 只统计胜出绘制批次，`trackedHits` 和 `trackedWinnerHits` 分别是其中来自追踪面的样本数和精确命中最终候选色的样本数。`winnerFaces` 统计提供相同胜出色的三角面数。近色也可能给胜出色加权。
+
 ## 直接执行
 
 ```sh

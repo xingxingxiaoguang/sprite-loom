@@ -119,3 +119,44 @@ test('inner line options survive CLI export and replay, invalid colors fail per 
   run(['bake', result.replay, 'replay-lines'])
   assert.deepEqual(read('lines/custom/sequence.zip'), read('replay-lines/custom/sequence.zip'))
 })
+
+test('surface tracing works without the library, respects file paths and rejects implicit loops', async (t) => {
+  const { dir, run } = scratch(t)
+  const point = { frame: 1, x: 32, y: 32 }
+  const manual = { source: 'sample:sprout', action: 'drift', loop: false, points: [point] }
+  const r = run(['trace', '-'], 0, manual)
+  assert.equal(r.space, 'raw')
+  assert.equal(r.traces[0].source.status, 'visible')
+  assert.deepEqual(
+    r.traces[0].targets.map((t) => t.frame),
+    [2],
+  )
+  writeFileSync(join(dir, 'model.glb'), new Uint8Array(await skinFixture()))
+  writeFileSync(
+    join(dir, 'probe.json'),
+    JSON.stringify({
+      source: 'model.glb',
+      clip: 'test',
+      loop: true,
+      points: [{ ...point, y: 19 }],
+      anchor: 'color',
+    }),
+  )
+  const out = run(['trace', 'probe.json'])
+  assert.equal(out.clip, 'test')
+  assert.equal(out.anchor, 'color')
+  assert.match(out.asset, /^[0-9a-f]{64}$/)
+  assert.deepEqual(
+    out.traces[0].targets.map((t) => t.frame),
+    [24, 2],
+  )
+  for (const [extra, reason] of [
+    [{ loop: undefined }, /loop/],
+    [{ space: 'auto' }, /space/],
+    [{ points: 'flashes' }, /aligned/],
+    [{ outline: true }, /outline/],
+    [{ anchor: 'other' }, /anchor/],
+  ]) {
+    assert.match(run(['trace', '-'], 1, { ...manual, ...extra }).error, reason)
+  }
+})

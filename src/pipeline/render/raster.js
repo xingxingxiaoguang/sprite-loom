@@ -13,6 +13,11 @@ function screenMatrix(camera, n) {
   viewport.setPosition(n / 2, n / 2, 0).multiply(vp)
   return viewport
 }
+// The diagnostic projection uses this exact grid and depth convention.
+export const depthEpsilon = 1e-10
+export const snap = (coordinate, S) => Math.round(coordinate * S * 4096) / 4096
+export const toneBand = (tone) => (tone < -0.14 ? 0 : tone < 0.22 ? 1 : tone < 0.68 ? 2 : 3)
+
 function createPass(n, S, meshes, inner) {
   const H = n * S
   const surface = inner?.innerCrease ? new Float32Array(H * H * 3) : null
@@ -30,12 +35,12 @@ function createPass(n, S, meshes, inner) {
             b = (index ? index[i + 1] : i + 1) * 4,
             c = (index ? index[i + 2] : i + 2) * 4
           // Fixed subpixel precision avoids numerical changes exactly on an edge.
-          const ax = Math.round((v[a] + (delta ? delta[a >> 1] : 0)) * S * 4096) / 4096,
-            ay = Math.round((v[a + 1] + (delta ? delta[(a >> 1) + 1] : 0)) * S * 4096) / 4096
-          const bx = Math.round((v[b] + (delta ? delta[b >> 1] : 0)) * S * 4096) / 4096,
-            by = Math.round((v[b + 1] + (delta ? delta[(b >> 1) + 1] : 0)) * S * 4096) / 4096
-          const cx = Math.round((v[c] + (delta ? delta[c >> 1] : 0)) * S * 4096) / 4096,
-            cy = Math.round((v[c + 1] + (delta ? delta[(c >> 1) + 1] : 0)) * S * 4096) / 4096
+          const ax = snap(v[a] + (delta ? delta[a >> 1] : 0), S),
+            ay = snap(v[a + 1] + (delta ? delta[(a >> 1) + 1] : 0), S)
+          const bx = snap(v[b] + (delta ? delta[b >> 1] : 0), S),
+            by = snap(v[b + 1] + (delta ? delta[(b >> 1) + 1] : 0), S)
+          const cx = snap(v[c] + (delta ? delta[c >> 1] : 0), S),
+            cy = snap(v[c + 1] + (delta ? delta[(c >> 1) + 1] : 0), S)
           const ux = bx - ax,
             uy = by - ay,
             vx = cx - ax,
@@ -65,7 +70,7 @@ function createPass(n, S, meshes, inner) {
                     if (u < 0 || w < 0 || r < -1e-9) continue
                     const k = sy * H + sx,
                       z = v[a + 2] * r + v[b + 2] * u + v[c + 2] * w
-                    if (z <= depth[k] + 1e-10) continue
+                    if (z <= depth[k] + depthEpsilon) continue
                     const tone = v[a + 3] * r + v[b + 3] * u + v[c + 3] * w
                     depth[k] = z
                     if (aligned && surface) {
@@ -81,7 +86,7 @@ function createPass(n, S, meshes, inner) {
                         .toArray(surface, 3 * k)
                     }
                     faces[k] = faceStart + i / 3 + 1
-                    const band = tone < -0.14 ? 0 : tone < 0.22 ? 1 : tone < 0.68 ? 2 : 3
+                    const band = toneBand(tone)
                     rgba[k] = sample ? sample(a >> 1, b >> 1, c >> 1, r, u, w, band) : ramp[band]
                   }
               }
@@ -112,13 +117,17 @@ export function cacheRaster(cache, fit, camera, n, S, referenceFaces = null, inn
   const resolve = resolvePixels(n, S, primitiveMap(cache), fit?.faces, referenceFaces)
   const pass = createPass(n, S, meshes, inner)
   let normals, dense
-  function raster(aligned) {
+  function raster(aligned, inspect) {
+    let fine
     const grid = pass(aligned, normals)
     const sample = resolve(grid, (mask) => {
       dense ??= createPass(n, S * 2, meshes, null)
-      return dense(aligned, normals, mask)
+      fine = dense(aligned, normals, mask)
+      return fine
     })
     if (aligned && inner) sample.edges = innerEdges(grid.depth, grid.surface, n, S, depthScale, inner)
+    // Borrowed scratch views are valid only during this synchronous call.
+    if (inspect) inspect({ sample, grid, fine, data, delta: aligned ? offsets : null })
     return sample
   }
   function project(t) {

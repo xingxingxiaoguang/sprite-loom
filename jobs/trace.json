@@ -1,0 +1,8 @@
+{
+  "source": "library:shipsgl-striker",
+  "clip": "Hover",
+  "space": "aligned",
+  "anchor": "color",
+  "loop": true,
+  "points": "flashes"
+}

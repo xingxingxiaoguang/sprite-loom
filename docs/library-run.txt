@@ -1,0 +1,334 @@
+PixelBake · 2026-12-12 · Node 24.13.0
+dc16e9e5ff561c8d2b137454b736dc1b236c1ee0b3a5a00d5817ad1b0227241b  -
+
+> test
+> node --test tests/*.test.js
+
+✔ closed loop energy agrees with brute force including the wraparound transition (0.837334ms)
+✔ sprout rigid translations preserve all pixels in motion coordinates (640.092042ms)
+✔ airship rigid translations preserve all pixels in motion coordinates (248.658ms)
+✔ disabled pipeline is bit identical, including frame zero (71.551333ms)
+✔ articulation remains visible and motion-compensated difference covers last to first (396.546791ms)
+✔ outline never wraps across image rows (0.632667ms)
+✔ one imported skinned GLB mesh resolves two independent groups (123.985041ms)
+✔ walking clip keeps the visor and eyes identical while limbs animate (394.190375ms)
+✔ B2.4 paired baseline: continuous 6/24 (1678.604042ms)
+✔ B2.4 paired baseline: continuous 7/24 (1070.831333ms)
+✔ B2.4 paired baseline: split 6/24 (851.189125ms)
+✔ B2.4 paired baseline: split 7/24 (828.546792ms)
+✔ rotating the loop does not split a burst, alter geometry or change the clean phase (440.96975ms)
+✔ a strict clean majority is required before fitting (0.177208ms)
+✔ a loop decision reverts all normal and isolated frames and rejects unrelated recipes (1322.827125ms)
+✔ a large squash needs review and never substitutes a pose for the deformed cap (969.028333ms)
+✔ held-out GLB retains the two contractions and original base while the sphere moves (306.992834ms)
+✔ B2.4 corrects the isolated pose and preserves the actual expression, rotation and all other images (1097.867166ms)
+✔ one review decision covers three poses and the outgoing diff, and can be reverted without rebaking (1161.929791ms)
+✔ reject mismatched input, missing frames, unavailable choices and untrusted evidence (847.487167ms)
+✔ wraparound events are atomic even when the first pose is deformed (455.63075ms)
+✔ a skinned GLB with a transient scale respects both the changed geometry and the other rigid island (140.791417ms)
+✔ cache stays read-only and sustained deformation offers no overrides (613.723917ms)
+✔ foreground geometry occludes and then reveals a different moving group (29.791791ms)
+✔ B2 uses current depth through occlusion, a deformed foreground and reveal (63.834667ms)
+✔ same pose: share zoom and origin together, without changing the authored translation (758.353958ms)
+✔ a textured multi-clip character retains chroma, clip identity and source duration (701.111625ms)
+✔ shipped catalogs cover movement families with real GLBs and matching atlas rows (9.227667ms)
+✔ a library framing change invalidates a review even when both pixel streams happen to match (622.50575ms)
+✔ fixed comparison: independent scoring, read-only cache and exact protected pose (849.612ms)
+✔ workbench pulse matches direct cache injection, C is independent and optional (1918.443708ms)
+✔ loop boundary at 32 px: normal poses match the entire unaffected character (295.1635ms)
+✔ loop boundary at 48 px: normal poses match the entire unaffected character (467.72675ms)
+✔ loop boundary at 64 px: normal poses match the entire unaffected character (703.696709ms)
+✔ loop boundary at 96 px: normal poses match the entire unaffected character (1277.188834ms)
+✔ first, local, long and cyclically shifted pulses survive without a fixed frame limit (1971.677667ms)
+✔ long deformations fall back without changing geometry or sampling (156.112541ms)
+✔ A/B can run after discarding the rig and source scene, with random access (280.107209ms)
+✔ no temporal filter is applied to B, and C retains its original output (1513.993709ms)
+✔ 60-frame translation preserves all RGBA values including the outline (693.575292ms)
+✔ a single morph mesh without bones yields distinct rigid motions and retains jumps (570.943583ms)
+✔ vertex-only inference finds both rigid motions inside a skinned GLB (97.075459ms)
+✔ a pure rotation retains its pivot, with no artificial translation (131.192792ms)
+✔ mixed triangles taper corrections at a joint, non-rigid vertices are left alone (0.682041ms)
+ℹ tests 44
+ℹ suites 0
+ℹ pass 44
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7877.207625
+
+> benchmark
+> node scripts/benchmark.js
+
+┌─────────┬───────────┬──────────────┬────────┬───────────┬───────────┬──────────┬──────────┬──────────┬──────────┬──────────┬──────────┬──────────┬──────────┐
+│ (index) │ model     │ action       │ frames │ B1_groups │ B2_groups │ detected │ C_groups │ A        │ B1       │ B2       │ B2.4     │ B2.5     │ C        │
+├─────────┼───────────┼──────────────┼────────┼───────────┼───────────┼──────────┼──────────┼──────────┼──────────┼──────────┼──────────┼──────────┼──────────┤
+│ 0       │ 'sprout'  │ 'motion'     │ 24     │ 9         │ 9         │ 0        │ 9        │ '83.54'  │ '27.21'  │ '27.21'  │ '27.21'  │ '27.21'  │ '30.42'  │
+│ 1       │ 'sprout'  │ 'visor RGBA' │ 24     │           │           │          │          │ '50.08'  │ '0.00'   │ '0.00'   │ '0.00'   │ '0.00'   │ '0.00'   │
+│ 2       │ 'morph'   │ 'motion'     │ 24     │ 4         │ 4         │ 0        │ 1        │ '18.25'  │ '1.00'   │ '1.00'   │ '1.00'   │ '1.00'   │ '17.67'  │
+│ 3       │ 'airship' │ 'motion'     │ 24     │ 2         │ 2         │ 0        │ 2        │ '113.75' │ '27.00'  │ '27.00'  │ '27.00'  │ '27.00'  │ '24.00'  │
+│ 4       │ 'sprout'  │ 'drift'      │ 24     │ 1         │ 1         │ 0        │ 1        │ '80.42'  │ '0.00'   │ '0.00'   │ '0.00'   │ '0.00'   │ '0.00'   │
+│ 5       │ 'sprout'  │ 'turn'       │ 24     │ 1         │ 1         │ 0        │ 1        │ '147.25' │ '147.25' │ '147.25' │ '147.25' │ '147.25' │ '132.25' │
+└─────────┴───────────┴──────────────┴────────┴───────────┴───────────┴──────────┴──────────┴──────────┴──────────┴──────────┴──────────┴──────────┴──────────┘
+
+> benchmark
+> node scripts/benchmark.js 60
+
+┌─────────┬───────────┬──────────────┬────────┬───────────┬───────────┬──────────┬──────────┬─────────┬─────────┬─────────┬─────────┬─────────┬─────────┐
+│ (index) │ model     │ action       │ frames │ B1_groups │ B2_groups │ detected │ C_groups │ A       │ B1      │ B2      │ B2.4    │ B2.5    │ C       │
+├─────────┼───────────┼──────────────┼────────┼───────────┼───────────┼──────────┼──────────┼─────────┼─────────┼─────────┼─────────┼─────────┼─────────┤
+│ 0       │ 'sprout'  │ 'motion'     │ 60     │ 9         │ 9         │ 0        │ 9        │ '44.42' │ '11.02' │ '11.02' │ '11.02' │ '11.02' │ '13.82' │
+│ 1       │ 'sprout'  │ 'visor RGBA' │ 60     │           │           │          │          │ '27.00' │ '0.00'  │ '0.00'  │ '0.00'  │ '0.00'  │ '0.00'  │
+│ 2       │ 'morph'   │ 'motion'     │ 60     │ 4         │ 4         │ 0        │ 1        │ '21.87' │ '0.93'  │ '0.93'  │ '0.93'  │ '0.93'  │ '19.60' │
+│ 3       │ 'airship' │ 'motion'     │ 60     │ 2         │ 2         │ 0        │ 2        │ '69.23' │ '14.40' │ '14.40' │ '14.40' │ '14.40' │ '12.40' │
+│ 4       │ 'sprout'  │ 'drift'      │ 60     │ 1         │ 1         │ 0        │ 1        │ '76.37' │ '0.00'  │ '0.00'  │ '0.00'  │ '0.00'  │ '0.00'  │
+│ 5       │ 'sprout'  │ 'turn'       │ 60     │ 1         │ 1         │ 0        │ 1        │ '63.13' │ '63.13' │ '63.13' │ '63.13' │ '63.13' │ '56.70' │
+└─────────┴───────────┴──────────────┴────────┴───────────┴───────────┴──────────┴──────────┴─────────┴─────────┴─────────┴─────────┴─────────┴─────────┘
+
+> stress
+> node scripts/stress.js --full --matrix
+
+Exact reference replay passed. Frame 9 is identical to B1.
+┌─────────┬───────────────┬─────────┬─────────┬───────┬───────┬──────┬──────┐
+│ (index) │ method        │ all     │ normal  │ pairs │ enter │ exit │ seam │
+├─────────┼───────────────┼─────────┼─────────┼───────┼───────┼──────┼──────┤
+│ 0       │ 'B1'          │ '39.42' │ '38.27' │ 22    │ 56    │ 48   │ 14   │
+│ 1       │ 'B1+temporal' │ '38.50' │ '37.27' │ 22    │ 56    │ 48   │ 14   │
+│ 2       │ 'prototype'   │ '3.33'  │ '0.00'  │ 22    │ 40    │ 40   │ 0    │
+│ 3       │ 'A'           │ '48.58' │ '48.18' │ 22    │ 56    │ 50   │ 13   │
+│ 4       │ 'B2'          │ '3.33'  │ '0.00'  │ 22    │ 40    │ 40   │ 0    │
+│ 5       │ 'B2.4'        │ '0.58'  │ '0.00'  │ 22    │ 7     │ 7    │ 0    │
+│ 6       │ 'B2.5'        │ '0.58'  │ '0.00'  │ 22    │ 7     │ 7    │ 0    │
+│ 7       │ 'C'           │ '0.50'  │ '0.00'  │ 22    │ 6     │ 6    │ 0    │
+└─────────┴───────────────┴─────────┴─────────┴───────┴───────┴──────┴──────┘
+Detected (one-based) [ 9 ]
+Known torso translation in visor only
+┌─────────┬─────────────┬────────┬────────┬───────┬───────┬──────┬──────┐
+│ (index) │ method      │ all    │ normal │ pairs │ enter │ exit │ seam │
+├─────────┼─────────────┼────────┼────────┼───────┼───────┼──────┼──────┤
+│ 0       │ 'reference' │ '0.58' │ '0.00' │ 22    │ 7     │ 7    │ 0    │
+└─────────┴─────────────┴────────┴────────┴───────┴───────┴──────┴──────┘
+Frame 9 visor RGBA errors vs same-pose projection
+┌─────────┬────────┬────────┐
+│ (index) │ method │ errors │
+├─────────┼────────┼────────┤
+│ 0       │ 'A'    │ 61     │
+│ 1       │ 'B1'   │ 43     │
+│ 2       │ 'B2'   │ 43     │
+│ 3       │ 'B2.4' │ 0      │
+│ 4       │ 'B2.5' │ 0      │
+│ 5       │ 'C'    │ 0      │
+└─────────┴────────┴────────┘
+Scores = all / normal. Seam = B1 / B2. ms = detection, recovery and painting.
+┌─────────┬─────────────┬────────┬──────────────────────┬─────────────┬─────────────────┬─────────────────┬─────────────────┬───────┬───────────┬─────┐
+│ (index) │ name        │ frames │ hits                 │ reason      │ B1              │ hybrid          │ B2              │ pairs │ seam      │ ms  │
+├─────────┼─────────────┼────────┼──────────────────────┼─────────────┼─────────────────┼─────────────────┼─────────────────┼───────┼───────────┼─────┤
+│ 0       │ 'head x3'   │ 24     │ '9,10,11'            │ 'isolated'  │ '39.42 / 38.20' │ '38.50 / 37.15' │ '6.96 / 0.00'   │ 20    │ '14 / 0'  │ 129 │
+│ 1       │ 'cheek'     │ 24     │ '9'                  │ 'isolated'  │ '31.96 / 31.82' │ '31.88 / 31.73' │ '3.08 / 0.00'   │ 22    │ '8 / 0'   │ 123 │
+│ 2       │ 'cheek x3'  │ 24     │ '9,10,11'            │ 'isolated'  │ '32.00 / 31.55' │ '31.92 / 31.45' │ '5.58 / 0.00'   │ 20    │ '8 / 0'   │ 112 │
+│ 3       │ 'first'     │ 24     │ '1'                  │ 'isolated'  │ '44.42 / 46.82' │ '43.42 / 45.73' │ '1.08 / 0.00'   │ 22    │ '11 / 13' │ 124 │
+│ 4       │ 'seam'      │ 24     │ '1,2,24'             │ 'isolated'  │ '44.54 / 47.75' │ '43.54 / 46.70' │ '3.00 / 0.00'   │ 20    │ '4 / 4'   │ 112 │
+│ 5       │ 'holdout'   │ 36     │ '32,33'              │ 'isolated'  │ '18.92 / 18.55' │ '18.89 / 18.52' │ '2.03 / 0.00'   │ 33    │ '4 / 0'   │ 180 │
+│ 6       │ 'long seam' │ 60     │ '1,2,58,59,60'       │ 'isolated'  │ '24.10 / 25.56' │ '23.50 / 25.00' │ '1.10 / 0.00'   │ 54    │ '7 / 7'   │ 299 │
+│ 7       │ 'frequent'  │ 24     │ '1,3,5,7,9,11,13,15' │ 'sustained' │ '43.21 / 47.63' │ '42.29 / 46.63' │ '43.21 / 47.63' │ 8     │ '11 / 11' │ 11  │
+│ 8       │ 'start 1'   │ 24     │ '9,10,11'            │ 'isolated'  │ '39.42 / 38.20' │ '38.50 / 37.15' │ '6.96 / 0.00'   │ 20    │ '14 / 0'  │ 112 │
+│ 9       │ 'start 2'   │ 24     │ '8,9,10'             │ 'isolated'  │ '32.92 / 32.90' │ '32.29 / 32.20' │ '4.79 / 0.00'   │ 20    │ '31 / 0'  │ 111 │
+│ 10      │ 'start 3'   │ 24     │ '7,8,9'              │ 'isolated'  │ '34.21 / 33.35' │ '33.29 / 32.45' │ '5.42 / 0.00'   │ 20    │ '42 / 0'  │ 112 │
+│ 11      │ 'start 4'   │ 24     │ '6,7,8'              │ 'isolated'  │ '36.00 / 34.30' │ '34.75 / 32.95' │ '6.33 / 0.00'   │ 20    │ '36 / 0'  │ 112 │
+│ 12      │ 'start 5'   │ 24     │ '5,6,7'              │ 'isolated'  │ '35.08 / 34.95' │ '34.29 / 34.15' │ '5.38 / 0.00'   │ 20    │ '32 / 0'  │ 109 │
+│ 13      │ 'start 6'   │ 24     │ '4,5,6'              │ 'isolated'  │ '39.33 / 37.30' │ '38.00 / 35.90' │ '7.25 / 0.00'   │ 20    │ '28 / 0'  │ 112 │
+│ 14      │ 'start 7'   │ 24     │ '3,4,5'              │ 'isolated'  │ '37.83 / 35.55' │ '36.67 / 34.45' │ '7.33 / 0.00'   │ 20    │ '1 / 0'   │ 110 │
+│ 15      │ 'start 8'   │ 24     │ '2,3,4'              │ 'isolated'  │ '34.75 / 34.50' │ '33.83 / 33.65' │ '5.50 / 0.00'   │ 20    │ '24 / 0'  │ 112 │
+│ 16      │ 'start 9'   │ 24     │ '1,2,3'              │ 'isolated'  │ '34.04 / 34.60' │ '33.21 / 33.95' │ '3.96 / 0.00'   │ 20    │ '25 / 12' │ 111 │
+│ 17      │ 'start 10'  │ 24     │ '1,2,24'             │ 'isolated'  │ '38.29 / 37.50' │ '37.50 / 36.70' │ '6.46 / 0.00'   │ 20    │ '37 / 37' │ 114 │
+│ 18      │ 'start 11'  │ 24     │ '1,23,24'            │ 'isolated'  │ '36.83 / 37.35' │ '35.50 / 36.10' │ '4.25 / 0.00'   │ 20    │ '42 / 42' │ 112 │
+│ 19      │ 'start 12'  │ 24     │ '22,23,24'           │ 'isolated'  │ '35.17 / 33.55' │ '34.42 / 32.85' │ '6.96 / 0.00'   │ 20    │ '29 / 29' │ 111 │
+│ 20      │ 'start 13'  │ 24     │ '21,22,23'           │ 'isolated'  │ '39.42 / 38.20' │ '38.50 / 37.15' │ '6.96 / 0.00'   │ 20    │ '10 / 0'  │ 112 │
+│ 21      │ 'start 14'  │ 24     │ '20,21,22'           │ 'isolated'  │ '34.50 / 31.70' │ '33.83 / 31.10' │ '7.33 / 0.00'   │ 20    │ '30 / 0'  │ 113 │
+│ 22      │ 'start 15'  │ 24     │ '19,20,21'           │ 'isolated'  │ '32.33 / 29.30' │ '32.00 / 29.10' │ '6.71 / 0.00'   │ 20    │ '31 / 0'  │ 112 │
+│ 23      │ 'start 16'  │ 24     │ '18,19,20'           │ 'isolated'  │ '33.75 / 30.75' │ '32.92 / 29.85' │ '5.25 / 0.00'   │ 20    │ '40 / 0'  │ 109 │
+│ 24      │ 'start 17'  │ 24     │ '17,18,19'           │ 'isolated'  │ '31.21 / 30.30' │ '30.50 / 29.80' │ '4.79 / 0.00'   │ 20    │ '30 / 0'  │ 110 │
+│ 25      │ 'start 18'  │ 24     │ '16,17,18'           │ 'isolated'  │ '39.38 / 37.00' │ '38.21 / 35.95' │ '8.08 / 0.00'   │ 20    │ '25 / 0'  │ 110 │
+│ 26      │ 'start 19'  │ 24     │ '15,16,17'           │ 'isolated'  │ '40.96 / 38.75' │ '39.71 / 37.45' │ '8.29 / 0.00'   │ 20    │ '1 / 0'   │ 110 │
+│ 27      │ 'start 20'  │ 24     │ '14,15,16'           │ 'isolated'  │ '32.25 / 31.40' │ '31.54 / 30.80' │ '5.13 / 0.00'   │ 20    │ '24 / 0'  │ 110 │
+│ 28      │ 'start 21'  │ 24     │ '13,14,15'           │ 'isolated'  │ '35.00 / 33.25' │ '33.96 / 32.25' │ '5.42 / 0.00'   │ 20    │ '32 / 0'  │ 112 │
+│ 29      │ 'start 22'  │ 24     │ '12,13,14'           │ 'isolated'  │ '32.25 / 30.10' │ '31.83 / 29.80' │ '5.50 / 0.00'   │ 20    │ '38 / 0'  │ 110 │
+│ 30      │ 'start 23'  │ 24     │ '11,12,13'           │ 'isolated'  │ '33.92 / 31.10' │ '33.29 / 30.50' │ '6.25 / 0.00'   │ 20    │ '35 / 0'  │ 110 │
+│ 31      │ 'start 24'  │ 24     │ '10,11,12'           │ 'isolated'  │ '34.29 / 30.45' │ '33.79 / 29.90' │ '8.58 / 0.00'   │ 20    │ '21 / 0'  │ 109 │
+└─────────┴─────────────┴────────┴──────────────────────┴─────────────┴─────────────────┴─────────────────┴─────────────────┴───────┴───────────┴─────┘
+All workbench stress combinations passed: 60
+
+> continuity
+> node scripts/continuity.js --full
+
+Head alpha switches B2, B2.4, reference [ 27, 27 ] [ 6, 6 ] [ 6, 6 ]
+Errors on isolated poses: visor RGBA / upper-head alpha. Averages: full loop visor RGBA.
+┌─────────┬─────────────┬───────────────┬───────────┬───────────┬───────────┬─────────┬─────────┬──────────┬─────────┬──────┐
+│ (index) │ name        │ status        │ B2        │ auto      │ candidate │ before  │ after   │ accepted │ normal  │ seam │
+├─────────┼─────────────┼───────────────┼───────────┼───────────┼───────────┼─────────┼─────────┼──────────┼─────────┼──────┤
+│ 0       │ 'fixed'     │ 'auto'        │ '43/29'   │ '0/0'     │ '0/0'     │ '3.33'  │ '0.58'  │ '0.58'   │ 0       │ 0    │
+│ 1       │ 'cheek'     │ 'auto'        │ '88/10'   │ '0/0'     │ '0/0'     │ '5.58'  │ '0.00'  │ '0.00'   │ 0       │ 0    │
+│ 2       │ 'first'     │ 'auto'        │ '8/0'     │ '0/0'     │ '0/0'     │ '1.08'  │ '0.58'  │ '0.58'   │ 0       │ 7    │
+│ 3       │ 'seam'      │ 'auto'        │ '48/21'   │ '0/0'     │ '0/0'     │ '3.00'  │ '0.58'  │ '0.58'   │ 0       │ 0    │
+│ 4       │ 'holdout'   │ 'auto'        │ '54/4'    │ '0/0'     │ '0/0'     │ '2.03'  │ '0.00'  │ '0.00'   │ 0       │ 0    │
+│ 5       │ 'long seam' │ 'auto'        │ '53/19'   │ '0/0'     │ '0/0'     │ '1.10'  │ '0.23'  │ '0.23'   │ 0       │ 0    │
+│ 6       │ 'review'    │ 'auto+review' │ '198/113' │ '147/81'  │ '0/0'     │ '14.88' │ '11.04' │ '2.25'   │ 0       │ 0    │
+│ 7       │ 'sustained' │ ''            │ '279/173' │ '279/173' │ '279/173' │ '42.00' │ '42.00' │ '42.00'  │ 36.1875 │ 14   │
+│ 8       │ 'start 1'   │ 'auto'        │ '111/74'  │ '0/0'     │ '0/0'     │ '6.96'  │ '0.58'  │ '0.58'   │ 0       │ 0    │
+│ 9       │ 'start 2'   │ 'auto'        │ '73/45'   │ '0/0'     │ '0/0'     │ '4.79'  │ '0.92'  │ '0.92'   │ 0       │ 0    │
+│ 10      │ 'start 3'   │ 'auto'        │ '98/44'   │ '0/0'     │ '0/0'     │ '5.42'  │ '1.67'  │ '1.67'   │ 0       │ 0    │
+│ 11      │ 'start 4'   │ 'auto'        │ '101/38'  │ '0/0'     │ '0/0'     │ '6.33'  │ '1.17'  │ '1.17'   │ 0       │ 0    │
+│ 12      │ 'start 5'   │ 'auto'        │ '79/52'   │ '0/0'     │ '0/0'     │ '5.38'  │ '0.42'  │ '0.42'   │ 0       │ 0    │
+│ 13      │ 'start 6'   │ 'auto'        │ '97/47'   │ '0/0'     │ '0/0'     │ '7.25'  │ '0.33'  │ '0.33'   │ 0       │ 0    │
+│ 14      │ 'start 7'   │ 'auto'        │ '97/47'   │ '0/0'     │ '0/0'     │ '7.33'  │ '0.25'  │ '0.25'   │ 0       │ 0    │
+│ 15      │ 'start 8'   │ 'auto'        │ '80/59'   │ '0/0'     │ '0/0'     │ '5.50'  │ '0.50'  │ '0.50'   │ 0       │ 0    │
+│ 16      │ 'start 9'   │ 'auto'        │ '67/31'   │ '0/0'     │ '0/0'     │ '3.96'  │ '0.42'  │ '0.42'   │ 0       │ 5    │
+│ 17      │ 'start 10'  │ 'auto'        │ '76/42'   │ '0/0'     │ '0/0'     │ '6.46'  │ '1.00'  │ '1.00'   │ 0       │ 0    │
+│ 18      │ 'start 11'  │ 'auto'        │ '69/33'   │ '0/0'     │ '0/0'     │ '4.25'  │ '1.17'  │ '1.17'   │ 0       │ 0    │
+│ 19      │ 'start 12'  │ 'auto'        │ '97/53'   │ '0/0'     │ '0/0'     │ '6.96'  │ '0.67'  │ '0.67'   │ 0       │ 8    │
+│ 20      │ 'start 13'  │ 'auto'        │ '111/74'  │ '0/0'     │ '0/0'     │ '6.96'  │ '0.58'  │ '0.58'   │ 0       │ 0    │
+│ 21      │ 'start 14'  │ 'auto'        │ '105/73'  │ '0/0'     │ '0/0'     │ '7.33'  │ '0.58'  │ '0.58'   │ 0       │ 0    │
+│ 22      │ 'start 15'  │ 'auto'        │ '106/77'  │ '0/0'     │ '0/0'     │ '6.71'  │ '0.17'  │ '0.17'   │ 0       │ 0    │
+│ 23      │ 'start 16'  │ 'auto'        │ '87/49'   │ '0/0'     │ '0/0'     │ '5.25'  │ '0.75'  │ '0.75'   │ 0       │ 0    │
+│ 24      │ 'start 17'  │ 'auto'        │ '66/52'   │ '0/0'     │ '0/0'     │ '4.79'  │ '0.25'  │ '0.25'   │ 0       │ 0    │
+│ 25      │ 'start 18'  │ 'auto'        │ '103/56'  │ '0/0'     │ '0/0'     │ '8.08'  │ '0.25'  │ '0.25'   │ 0       │ 0    │
+│ 26      │ 'start 19'  │ 'auto'        │ '106/53'  │ '0/0'     │ '0/0'     │ '8.29'  │ '0.50'  │ '0.50'   │ 0       │ 0    │
+│ 27      │ 'start 20'  │ 'auto'        │ '73/48'   │ '0/0'     │ '0/0'     │ '5.13'  │ '0.50'  │ '0.50'   │ 0       │ 0    │
+│ 28      │ 'start 21'  │ 'auto'        │ '75/43'   │ '0/0'     │ '0/0'     │ '5.42'  │ '0.17'  │ '0.17'   │ 0       │ 0    │
+│ 29      │ 'start 22'  │ 'auto'        │ '98/66'   │ '0/0'     │ '0/0'     │ '5.50'  │ '0.75'  │ '0.75'   │ 0       │ 0    │
+│ 30      │ 'start 23'  │ 'auto'        │ '104/66'  │ '0/0'     │ '0/0'     │ '6.25'  │ '0.33'  │ '0.33'   │ 0       │ 0    │
+│ 31      │ 'start 24'  │ 'auto'        │ '117/77'  │ '0/0'     │ '0/0'     │ '8.58'  │ '0.67'  │ '0.67'   │ 0       │ 0    │
+└─────────┴─────────────┴───────────────┴───────────┴───────────┴───────────┴─────────┴─────────┴──────────┴─────────┴──────┘
+
+> bursts
+> node scripts/bursts.js --full
+
+Edges are entries/exits. Normal uses the common pairs. Errors sum whole-image RGBA mismatches vs the same deformed poses projected with clean motion.
+┌─────────┬──────────┬───────────┬──────────┬─────────────┬─────────────┬─────────┬─────────┬───────┬──────┬──────────────┬────────┐
+│ (index) │ action   │ route     │ detected │ B2reason    │ B25status   │ all     │ normal  │ pairs │ seam │ edges        │ errors │
+├─────────┼──────────┼───────────┼──────────┼─────────────┼─────────────┼─────────┼─────────┼───────┼──────┼──────────────┼────────┤
+│ 0       │ 'hold6'  │ 'B2.4'    │ 6        │ 'isolated'  │ 'auto'      │ '0.58'  │ '0.00'  │ 16    │ 0    │ '7/7'        │ 0      │
+│ 1       │ 'hold6'  │ 'relaxed' │ 6        │ 'isolated'  │ 'auto'      │ '0.58'  │ '0.00'  │ 16    │ 0    │ '7/7'        │ 0      │
+│ 2       │ 'hold6'  │ 'all'     │ 6        │ 'isolated'  │ 'auto'      │ '0.58'  │ '0.00'  │ 16    │ 0    │ '7/7'        │ 0      │
+│ 3       │ 'hold6'  │ 'B2.5'    │ 6        │ 'isolated'  │ 'auto'      │ '0.58'  │ '0.00'  │ 16    │ 0    │ '7/7'        │ 0      │
+│ 4       │ 'hold'   │ 'B2.4'    │ 7        │ 'sustained' │ 'auto'      │ '42.00' │ '36.19' │ 16    │ 14   │ '28/63'      │ 4131   │
+│ 5       │ 'hold'   │ 'relaxed' │ 7        │ 'sustained' │ 'auto'      │ '0.58'  │ '0.00'  │ 16    │ 0    │ '7/7'        │ 0      │
+│ 6       │ 'hold'   │ 'all'     │ 7        │ 'sustained' │ 'auto'      │ '0.58'  │ '0.00'  │ 16    │ 0    │ '7/7'        │ 0      │
+│ 7       │ 'hold'   │ 'B2.5'    │ 7        │ 'sustained' │ 'auto'      │ '0.58'  │ '0.00'  │ 16    │ 0    │ '7/7'        │ 0      │
+│ 8       │ 'split6' │ 'B2.4'    │ 6        │ 'isolated'  │ 'auto/auto' │ '1.17'  │ '0.00'  │ 15    │ 0    │ '7/7/7/7'    │ 0      │
+│ 9       │ 'split6' │ 'relaxed' │ 6        │ 'isolated'  │ 'auto/auto' │ '1.17'  │ '0.00'  │ 15    │ 0    │ '7/7/7/7'    │ 0      │
+│ 10      │ 'split6' │ 'all'     │ 6        │ 'isolated'  │ 'auto/auto' │ '1.17'  │ '0.00'  │ 15    │ 0    │ '7/7/7/7'    │ 0      │
+│ 11      │ 'split6' │ 'B2.5'    │ 6        │ 'isolated'  │ 'auto/auto' │ '1.17'  │ '0.00'  │ 15    │ 0    │ '7/7/7/7'    │ 0      │
+│ 12      │ 'bursts' │ 'B2.4'    │ 7        │ 'sustained' │ 'auto'      │ '38.88' │ '40.13' │ 15    │ 14   │ '28/47/8/46' │ 4060   │
+│ 13      │ 'bursts' │ 'relaxed' │ 7        │ 'sustained' │ 'auto'      │ '1.17'  │ '0.00'  │ 15    │ 0    │ '7/7/7/7'    │ 0      │
+│ 14      │ 'bursts' │ 'all'     │ 7        │ 'sustained' │ 'auto'      │ '1.17'  │ '0.00'  │ 15    │ 0    │ '7/7/7/7'    │ 0      │
+│ 15      │ 'bursts' │ 'B2.5'    │ 7        │ 'sustained' │ 'auto'      │ '1.17'  │ '0.00'  │ 15    │ 0    │ '7/7/7/7'    │ 0      │
+└─────────┴──────────┴───────────┴──────────┴─────────────┴─────────────┴─────────┴─────────┴───────┴──────┴──────────────┴────────┘
+Known torso motion: summed visor RGBA / upper-head alpha errors across 24 poses, then upper-head entry / exit changes.
+┌─────────┬──────────┬────────┬───────┬───────────┬───────────────┐
+│ (index) │ action   │ route  │ visor │ upperHead │ alphaEdges    │
+├─────────┼──────────┼────────┼───────┼───────────┼───────────────┤
+│ 0       │ 'hold6'  │ 'B2.4' │ 0     │ 0         │ '6/6'         │
+│ 1       │ 'hold6'  │ 'B2.5' │ 0     │ 0         │ '6/6'         │
+│ 2       │ 'hold'   │ 'B2.4' │ 801   │ 480       │ '20/31'       │
+│ 3       │ 'hold'   │ 'B2.5' │ 0     │ 0         │ '6/6'         │
+│ 4       │ 'split6' │ 'B2.4' │ 0     │ 0         │ '6/6/6/6'     │
+│ 5       │ 'split6' │ 'B2.5' │ 0     │ 0         │ '6/6/6/6'     │
+│ 6       │ 'bursts' │ 'B2.4' │ 759   │ 461       │ '20/27/10/24' │
+│ 7       │ 'bursts' │ 'B2.5' │ 0     │ 0         │ '6/6/6/6'     │
+└─────────┴──────────┴────────┴───────┴───────────┴───────────────┘
+Whole-image RGBA mismatches: all poses / isolated poses
+┌─────────┬──────────┬──────────┬──────────────┬─────────────┬─────────────┬─────────────┐
+│ (index) │ name     │ decision │ B2.4         │ relaxed     │ all         │ B2.5        │
+├─────────┼──────────┼──────────┼──────────────┼─────────────┼─────────────┼─────────────┤
+│ 0       │ 'squash' │ 'review' │ '596 / 162'  │ '162 / 162' │ '162 / 162' │ '596 / 162' │
+│ 1       │ 'skin'   │ 'auto'   │ '1224 / 413' │ '0 / 0'     │ '0 / 0'     │ '0 / 0'     │
+└─────────┴──────────┴──────────┴──────────────┴─────────────┴─────────────┴─────────────┘
+24 starts matched known visor changes. Mean range: 0.3333333333333333 3.3333333333333335
+Verified workbench combinations: 80
+
+> library:check
+> node scripts/library/check.js
+
+┌──────────┬────────┬───────┬─────────────┬──────────────┐
+│ (index)  │ models │ clips │ lowCoverage │ meanCoverage │
+├──────────┼────────┼───────┼─────────────┼──────────────┤
+│ 人形     │ 25     │ 229   │ 3           │ '58.8%'      │
+│ 亡灵     │ 4      │ 44    │ 0           │ '52.0%'      │
+│ 四足     │ 10     │ 86    │ 47          │ '25.7%'      │
+│ 地行怪   │ 10     │ 76    │ 1           │ '56.4%'      │
+│ 飞行生物 │ 8      │ 56    │ 6           │ '40.1%'      │
+│ 机甲     │ 4      │ 36    │ 0           │ '98.4%'      │
+│ 飞船     │ 6      │ 36    │ 0           │ '100.0%'     │
+└──────────┴────────┴───────┴─────────────┴──────────────┘
+{
+  entries: 67,
+  sources: 65,
+  clips: 563,
+  names: 49,
+  exactTrackHashes: 344,
+  frames: 13512,
+  checkedWithC: 0,
+  minimumMargin: 3,
+  minUnique: 13,
+  oldExtentOver20Percent: 35,
+  under25Percent: 57,
+  unchanged: 1,
+  moreChanges: 1
+}
+Re-render one clip per character with C enabled, compare pixels and archive
+
+> library:check
+> node scripts/library/check.js --render --zip
+
+┌──────────┬────────┬───────┬─────────────┬──────────────┐
+│ (index)  │ models │ clips │ lowCoverage │ meanCoverage │
+├──────────┼────────┼───────┼─────────────┼──────────────┤
+│ 人形     │ 25     │ 229   │ 3           │ '58.8%'      │
+│ 亡灵     │ 4      │ 44    │ 0           │ '52.0%'      │
+│ 四足     │ 10     │ 86    │ 47          │ '25.7%'      │
+│ 地行怪   │ 10     │ 76    │ 1           │ '56.4%'      │
+│ 飞行生物 │ 8      │ 56    │ 6           │ '40.1%'      │
+│ 机甲     │ 4      │ 36    │ 0           │ '98.4%'      │
+│ 飞船     │ 6      │ 36    │ 0           │ '100.0%'     │
+└──────────┴────────┴───────┴─────────────┴──────────────┘
+{
+  entries: 67,
+  sources: 65,
+  clips: 563,
+  names: 49,
+  exactTrackHashes: 344,
+  frames: 13512,
+  checkedWithC: 67,
+  minimumMargin: 3,
+  minUnique: 13,
+  oldExtentOver20Percent: 35,
+  under25Percent: 57,
+  unchanged: 1,
+  moreChanges: 1
+}
+All 563 unchanged renders matched their atlas images during the motion perturbation trial
+
+> library:probe
+> node scripts/library/probe.js --summary
+
+┌─────────┬────────────┬───────┬─────────┬─────────┬─────────┬─────────┬─────┐
+│ (index) │ kind       │ total │ A_alpha │ B_alpha │ A_rgba  │ B_rgba  │ cap │
+├─────────┼────────────┼───────┼─────────┼─────────┼─────────┼─────────┼─────┤
+│ 0       │ '人形'     │ 229   │ '6.93'  │ '6.80'  │ '35.76' │ '30.16' │ 14  │
+│ 1       │ '亡灵'     │ 44    │ '5.05'  │ '5.11'  │ '58.53' │ '42.50' │ 21  │
+│ 2       │ '四足'     │ 86    │ '7.74'  │ '7.31'  │ '17.62' │ '16.87' │ 0   │
+│ 3       │ '地行怪'   │ 76    │ '4.65'  │ '4.70'  │ '15.19' │ '15.11' │ 7   │
+│ 4       │ '飞行生物' │ 56    │ '6.96'  │ '7.23'  │ '19.92' │ '20.30' │ 3   │
+│ 5       │ '机甲'     │ 36    │ '9.12'  │ '9.66'  │ '26.31' │ '24.87' │ 0   │
+│ 6       │ '飞船'     │ 36    │ '6.49'  │ '7.69'  │ '62.09' │ '36.19' │ 0   │
+│ 7       │ '待机'     │ 63    │ '6.48'  │ '5.16'  │ '25.60' │ '17.63' │ 3   │
+│ 8       │ '行走'     │ 53    │ '6.41'  │ '6.63'  │ '27.52' │ '24.28' │ 5   │
+│ 9       │ '跑步'     │ 61    │ '7.62'  │ '7.73'  │ '30.26' │ '26.20' │ 2   │
+│ 10      │ '攻击'     │ 107   │ '6.55'  │ '6.79'  │ '32.15' │ '28.23' │ 11  │
+│ 11      │ '其他'     │ 149   │ '6.29'  │ '6.40'  │ '30.12' │ '26.99' │ 20  │
+│ 12      │ '跳跃'     │ 41    │ '5.71'  │ '5.85'  │ '27.61' │ '24.16' │ 2   │
+│ 13      │ '受击'     │ 37    │ '6.20'  │ '6.01'  │ '17.59' │ '16.88' │ 2   │
+│ 14      │ '飞行'     │ 52    │ '6.63'  │ '7.48'  │ '48.16' │ '30.81' │ 0   │
+│ 15      │ '全部'     │ 563   │ '6.47'  │ '6.48'  │ '29.96' │ '25.08' │ 45  │
+└─────────┴────────────┴───────┴─────────┴─────────┴─────────┴─────────┴─────┘

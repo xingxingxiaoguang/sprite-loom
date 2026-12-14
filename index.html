@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PixelBake · 像素动画烘焙台</title>
+    <link rel="icon" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg xmlns="http://www.w3.org/2000/svg" width="34" height="34" aria-hidden="true" viewBox="0 0 36 36" shape-rendering="crispEdges">
+          <path fill="#b4ffe5" d="M14 2h8v3h6v3h5v5h-6v3h-6v3h-7v-3H8v-3H3V8h5V5h6z"/>
+          <path fill="#4cdeae" d="M3 11h5v3h6v3h8v-3h6v-3h5v8h-5v3h-6v3h-8v-3H8v-3H3z"/>
+          <path fill="#219678" d="M3 21h5v3h6v3h8v-3h6v-3h5v6h-5v3h-6v3h-8v-3H8v-3H3z"/>
+        </svg>
+        PixelBake
+      </div>
+      <span class="subtitle">像素动画烘焙台</span>
+      <div class="grow"></div>
+      <button id="openLibrary" aria-label="角色动作库" title="角色动作库">
+        <i data-lucide="library"></i><span>角色动作库</span>
+      </button>
+      <button class="ghost" id="help" aria-label="使用说明" title="使用说明">
+        <i data-lucide="circle-help"></i><span>使用说明</span>
+      </button>
+      <button id="load" title="导入本地 GLB 文件"><i data-lucide="upload"></i><span>导入 GLB</span></button>
+      <input type="file" id="file" accept=".glb" hidden />
+      <div class="export">
+        <button class="primary" id="save" aria-expanded="false" aria-controls="menu" disabled>
+          <i data-lucide="download"></i>导出<span>序列帧</span><b id="destination">B2.5</b
+          ><i data-lucide="chevron-down"></i>
+        </button>
+        <div id="menu" hidden>
+          <button data-out="zip"><i data-lucide="folder-archive"></i>PNG 序列帧 <small>ZIP</small></button>
+          <button data-out="sheet"><i data-lucide="grid-2x2"></i>精灵图集 <small>PNG</small></button>
+          <button data-out="single"><i data-lucide="image"></i>当前帧 <small>PNG</small></button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <article>
+        <section class="preview">
+          <div class="toolbar">
+            <select id="pair" class="pairs" aria-label="选择对比方案，导出右侧画面">
+              <option value="b24,b25">B2.4 / B2.5</option>
+              <option value="b2,b25">B2 / B2.5</option>
+              <option value="b1,b25">B1 / B2.5</option>
+              <option value="a,b25">A / B2.5</option>
+              <option value="b25,c">B2.5 / C</option>
+              <option value="b2,b24">B2 / B2.4</option>
+              <option value="a,b24">A / B2.4</option>
+              <option value="b1,b24">B1 / B2.4</option>
+              <option value="b24,c">B2.4 / C</option>
+              <option value="b1,b2">B1 / B2</option>
+              <option value="a,b2">A / B2</option>
+              <option value="a,b1">A / B1</option>
+              <option value="b2,c">B2 / C</option>
+              <option value="b1,c">B1 / C</option>
+              <option value="a,c">A / C</option>
+            </select>
+            <div class="grow"></div>
+            <button id="lock" class="tool" aria-pressed="true" title="抵消主体的整像素位移，仅影响预览">
+              <i data-lucide="scan"></i>固定位置
+            </button>
+            <button
+              id="diff"
+              class="tool"
+              aria-pressed="false"
+              title="粉色标出扣除位移后，与上一帧不同的剪影像素"
+            >
+              <i data-lucide="scan-line"></i>差异高亮
+            </button>
+            <div class="sep"></div>
+            <button class="icon" id="back" aria-label="切换预览底色" title="切换底色">
+              <i data-lucide="blend"></i>
+            </button>
+            <button class="icon" id="full" aria-label="放大预览" title="放大预览">
+              <i data-lucide="maximize"></i>
+            </button>
+          </div>
+          <div id="stage" class="grid-bg">
+            <div class="pane">
+              <div class="name"><b data-role="b24">B2.4</b><span>形变帧补偿</span></div>
+              <canvas id="before" aria-label="逐帧采样动画" width="64" height="64"></canvas>
+            </div>
+            <div class="pane">
+              <div class="name"><b data-role="b25">B2.5</b><span>多次形变补偿</span></div>
+              <canvas id="after" aria-label="运动补偿及跨帧优化动画" width="64" height="64"></canvas>
+            </div>
+            <div id="busy">正在烘焙…</div>
+          </div>
+          <div
+            class="measure"
+            title="相邻帧按各运动组的位移对齐后，前景掩码发生改变的平均像素数。包含真实动作。"
+          >
+            <div><span>剪影变化</span><strong id="ma">—</strong><small>px/帧</small></div>
+            <div><span>剪影变化</span><strong id="mb">—</strong><small>px/帧</small><b id="gain"></b></div>
+          </div>
+        </section>
+        <section class="timeline">
+          <div class="transport">
+            <div class="row info">
+              <i data-lucide="film"></i><span>时间轴</span><output id="counter"></output>
+            </div>
+            <div class="row playback">
+              <button class="icon" id="prev" aria-label="上一帧" title="上一帧 (←)">
+                <i data-lucide="skip-back"></i>
+              </button>
+              <button id="play" aria-label="暂停播放" title="播放或暂停 (空格)">
+                <i data-lucide="pause"></i>
+              </button>
+              <button class="icon" id="next" aria-label="下一帧" title="下一帧 (→)">
+                <i data-lucide="skip-forward"></i>
+              </button>
+            </div>
+            <div class="row rate">
+              <button class="icon" id="loop" aria-label="循环播放" title="循环播放" aria-pressed="true">
+                <i data-lucide="repeat"></i>
+              </button>
+              <select id="fps" aria-label="播放速度">
+                <option value="6">6 FPS</option>
+                <option value="8">8 FPS</option>
+                <option value="12" selected>12 FPS</option>
+                <option value="18">18 FPS</option>
+                <option value="24">24 FPS</option>
+                <option value="30">30 FPS</option>
+              </select>
+            </div>
+          </div>
+          <div
+            id="strip"
+            role="slider"
+            aria-label="帧位置"
+            aria-valuemin="1"
+            aria-valuemax="24"
+            aria-valuenow="1"
+            tabindex="0"
+          ></div>
+        </section>
+      </article>
+      <aside>
+        <div class="toolbar">
+          <h2><i data-lucide="sliders-horizontal"></i>烘焙设置</h2>
+          <div class="grow"></div>
+          <button class="icon" id="reset" title="恢复默认设置" aria-label="恢复默认设置">
+            <i data-lucide="rotate-ccw"></i>
+          </button>
+        </div>
+        <div class="options">
+          <div class="block">
+            <label
+              >模型
+              <span class="model-select"
+                ><canvas id="thumb" width="48" height="48"></canvas>
+                <select id="model">
+                  <option value="sprout">小芽机器人</option>
+                  <option value="morph">蘑菇合奏 · 无骨骼</option>
+                  <option value="airship">云帆飞艇</option>
+                </select>
+              </span>
+            </label>
+            <label id="clipField" hidden>动作片段<select id="take"></select></label>
+            <label id="viewField" class="switch" hidden
+              >统一角色取景<input id="sharedView" type="checkbox" role="switch" checked
+            /></label>
+            <div class="two">
+              <label
+                >动画<select id="action">
+                  <option value="motion">行走循环</option>
+                  <option value="bursts" data-stress selected>两段 · 3+4 帧</option>
+                  <option value="split6" data-stress>两段 · 3+3 帧</option>
+                  <option value="hold" data-stress>连续 · 7 帧</option>
+                  <option value="hold6" data-stress>连续 · 6 帧</option>
+                  <option value="squash" data-stress="morph" hidden disabled>挤压弹跳</option>
+                  <option value="pulse" data-stress>单帧形变</option>
+                  <option value="cheek" data-stress>脸颊形变</option>
+                  <option value="seam" data-stress>跨首尾形变</option>
+                  <option value="duet" data-stress>双段复核</option>
+                  <option value="drift">纯平移</option>
+                  <option value="turn">原地旋转</option>
+                </select></label
+              >
+              <label
+                >总帧数<select id="frames">
+                  <option value="12">12 帧</option>
+                  <option value="24" selected>24 帧</option>
+                  <option value="36">36 帧</option>
+                  <option value="48">48 帧</option>
+                  <option value="60">60 帧</option>
+                </select></label
+              >
+            </div>
+            <div>
+              <div class="label">输出尺寸 <small>px</small></div>
+              <div class="segments" role="group" aria-label="每帧的画布边长，单位像素">
+                <button data-size="32">32</button><button data-size="48">48</button
+                ><button data-size="64" aria-pressed="true">64</button><button data-size="96">96</button>
+              </div>
+            </div>
+          </div>
+          <div class="block">
+            <label class="switch"
+              ><i data-lucide="boxes"></i>显示运动分区<input type="checkbox" id="regions" role="switch"
+            /></label>
+            <div id="analysis">
+              <div id="review" hidden>
+                <div class="row">
+                  <strong id="reviewTitle">复核</strong><span id="reviewState" aria-live="polite"></span>
+                </div>
+                <div class="row">
+                  <select id="event" aria-label="选择形变片段"></select>
+                  <button id="locate" title="暂停并逐帧定位所选片段">定位</button>
+                </div>
+                <small id="reviewNote" hidden></small>
+                <div class="segments" aria-label="复核处理方式" role="group">
+                  <button data-choice="auto">自动</button>
+                  <button data-choice="candidate">用候选</button>
+                  <button id="revert" data-choice="b2">保留 B2</button>
+                </div>
+                <div class="row review-files">
+                  <button id="pack" title="下载逐段对照图和可编辑的 review.json">导出复核包</button>
+                  <button id="importReview" title="从本地载入 review.json">载入决定</button>
+                  <input type="file" id="reviewFile" accept=".json" hidden />
+                </div>
+              </div>
+              <button id="locateB2" hidden></button>
+              <span id="fallback" hidden></span>
+              <div class="row"><span id="groupLabel">刚性分组</span><output id="groups">—</output></div>
+              <div class="row"><span id="coverageLabel">补偿占比</span><output id="coverage">—</output></div>
+              <div class="row">顶点缓存<output id="memory">—</output></div>
+            </div>
+            <div id="control" hidden>
+              <label class="switch"
+                ><i data-lucide="move"></i>C · 层级补偿<input
+                  type="checkbox"
+                  id="compensate"
+                  checked
+                  role="switch"
+              /></label>
+              <label class="switch"
+                ><i data-lucide="layers"></i>C · 时序优化<input
+                  type="checkbox"
+                  id="optimize"
+                  checked
+                  role="switch"
+              /></label>
+              <label id="weight">
+                <span class="row">稳定强度<output id="power">60%</output></span>
+                <input id="strength" type="range" min="0" max="100" step="5" value="60" />
+              </label>
+            </div>
+            <label class="switch"
+              ><i data-lucide="square-dashed"></i>外描边 <small>1 px</small
+              ><input type="checkbox" id="outline" role="switch"
+            /></label>
+          </div>
+          <div class="stats">
+            <div class="row">
+              <span class="dot"></span><strong id="status" aria-live="polite">正在烘焙</strong
+              ><small id="time"></small>
+            </div>
+            <div id="summary"></div>
+          </div>
+        </div>
+      </aside>
+    </main>
+    <dialog id="guide">
+      <div class="toolbar">
+        <h2>怎么看烘焙结果</h2>
+        <div class="grow"></div>
+        <button id="close" class="icon" aria-label="关闭"><i data-lucide="x"></i></button>
+      </div>
+      <div class="description">
+        <p>
+          六个方案共用正交镜头、每轴 4 倍超采样与分档着色。点左上角切换对比组合，时间轴和导出使用右侧画面。
+        </p>
+        <h3>A　顶点回放</h3>
+        <p>逐帧缓存变形后的顶点位置与法线，直接从缓存投影到像素网格。</p>
+        <h3>B1　全帧拟合</h3>
+        <p>
+          从同一份缓存按顶点轨迹识别刚性区域，逐区抵消亚像素位移。分组无需骨骼信息，不做时序滤波。分区视图用同色标记共同运动的顶点所覆盖的区域，灰色代表未归组。
+        </p>
+        <h3>B2　短时形变保护</h3>
+        <p>
+          分析三角形边长变化。短时形变帧保留 B1 的对应画面，其余帧重新分组。未检出或命中超过四分之一时沿用
+          B1。时间轴上的橙色标记可用右侧按钮逐一定位。
+        </p>
+        <h3>B2.4　形变帧补偿</h3>
+        <p>
+          正常帧沿用 B2。对发生形变的平移组估算共同位移，保留局部动作。证据不足时默认保留
+          B2。选「双段复核」尝试一次决定连续三帧。
+        </p>
+        <p>
+          选择片段后点「定位」逐帧查看。点「用候选」或「保留 B2」立即生效，点「自动」撤销。导出复核包后，可由
+          AI 或创作者对照图片调整 review.json，再用「载入决定」应用。全程在本地处理。
+        </p>
+        <h3>B2.5　多次形变补偿</h3>
+        <p>
+          试试「两段 · 3+4 帧」和「两段 · 3+3 帧」。当形变超过四分之一且正常帧仍占多数时，B2.5
+          重新拟合正常帧。每段均有充分依据才自动采用。其余输入沿用 B2.4。
+        </p>
+        <p>
+          整段复核时，选择框只负责定位。决定会同时改变整段动画，包括正常帧。用「保留
+          B2.4」完整还原。试试蘑菇的「挤压弹跳」，查看仅重算正常帧的待选方案。
+        </p>
+        <h3>C　层级与时序</h3>
+        <p>
+          按动画节点与蒙皮权重计算位移补偿，再优化整个循环的边界像素。C 的两个开关只影响
+          C。强度过高可能抹掉细小动作。
+        </p>
+        <h3>观察局部跳变</h3>
+        <p>
+          试试「蘑菇合奏」，它用单个网格的形态键独立驱动三朵蘑菇。打开「固定位置」抵消主要区域的整像素位移。「差异高亮」用粉色标出对应指标的变化。空格暂停，方向键逐帧查看。
+        </p>
+        <h3>面罩变化</h3>
+        <p>
+          机器人形变样例按已知躯干位移对齐，统计面罩区域中与上一帧颜色或透明度不同的像素。下方数字含整个循环，正常帧均值仅统计两端均无形变的切换。关闭「固定位置」可查看原动作。
+        </p>
+        <h3>剪影变化</h3>
+        <p>
+          其余样例与导入模型按 B1
+          识别出的运动组及其整像素位移双向对齐，统计相邻帧前景掩码变化的平均像素数，含首尾衔接，不计外描边。转动、遮挡和形变也会计入。数值下降不一定代表画质提升。
+        </p>
+        <h3>角色动作库</h3>
+        <p>
+          按类别或动作筛选，点击角色进入工作台。卡片下拉框可切换动作，右下按钮可下载该角色全部动作的 64 px
+          图集和时长清单。默认统一角色取景，关闭后恢复按动作取景。对照真实位移时请关闭「固定位置」。
+        </p>
+        <h3>导入和导出</h3>
+        <p>
+          可选择或拖入自包含 GLB，建议使用无贴图的低面数刚体模型。可切换内置动作，静态模型默认平移。支持内嵌 8
+          位 PNG 基础色贴图，忽略透明度和原始灯光。顶点与法线缓存上限为 192
+          MiB。导出为右侧透明背景图像，预览底色、分区、固定位置和高亮均不写入文件。
+        </p>
+      </div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+    <script type="module" src="/src/main.js"></script>
+    <dialog id="library" aria-labelledby="libraryTitle">
+      <div class="libHead">
+        <div class="libTitle">
+          <h2 id="libraryTitle"><i data-lucide="library"></i>角色动作库</h2>
+          <small id="libTotals"></small>
+          <div class="grow"></div>
+          <button id="closeLibrary" class="icon" aria-label="关闭动作库"><i data-lucide="x"></i></button>
+        </div>
+        <div id="kinds" aria-label="筛选角色分类"></div>
+        <div class="libTools">
+          <input
+            id="searchLibrary"
+            type="search"
+            aria-label="搜索角色、主题、动作"
+            placeholder="搜索角色、主题、动作"
+          />
+          <select id="motionFilter" aria-label="按动作对比">
+            <option value="">全部动作</option>
+            <option>待机</option>
+            <option>行走</option>
+            <option>跑步</option>
+            <option>攻击</option>
+            <option>跳跃</option>
+            <option>飞行</option>
+            <option>受击</option>
+            <option>其他</option>
+          </select>
+          <button id="libPlay"></button>
+          <button id="libBg" title="切换预览底色" aria-label="切换预览底色" class="icon">
+            <i data-lucide="blend"></i>
+          </button>
+          <div class="grow"></div>
+          <small id="libCount" aria-live="polite"></small>
+        </div>
+      </div>
+      <div id="libGrid"></div>
+      <div class="libFoot">
+        <span>点击角色进入烘焙台</span><span>64 × 64 · 每段 24 帧 · 原速预览</span
+        ><span>下载按钮保存整套图集</span>
+      </div>
+    </dialog>
+    <template id="roleTemplate">
+      <div class="asset">
+        <button class="portrait">
+          <span class="badge"></span><canvas height="64" width="64"></canvas>
+          <span class="assetName"><strong></strong><small></small></span>
+        </button>
+        <div class="assetActions">
+          <select></select>
+          <button class="icon packAsset">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 3v12m-5-5 5 5 5-5M4 16v3q0 2 2 2h12q2 0 2-2v-3" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </template>
+  </body>
+</html>

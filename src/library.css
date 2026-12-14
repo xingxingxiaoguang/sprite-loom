@@ -1,0 +1,318 @@
+#openLibrary {
+  border-color: #36574e;
+  color: var(--accent);
+  background: #1c302c;
+}
+#openLibrary:hover {
+  background: #274a42;
+}
+#library {
+  width: min(1296px, 95vw);
+  max-width: 95vw;
+  height: min(1040px, 93dvh);
+  max-height: 93dvh;
+  background: #161a20;
+  border: 1px solid #38404b;
+  border-radius: 16px;
+  box-shadow: 0 28px 110px #0009;
+}
+#library[open] {
+  display: flex;
+  flex-direction: column;
+}
+.libHead {
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid #303742;
+}
+.libTitle,
+.libTools,
+#kinds,
+.libFoot,
+.assetActions,
+.assetName {
+  display: flex;
+  align-items: center;
+}
+.libTitle {
+  gap: 16px;
+}
+.libTitle h2 {
+  font-size: 19px;
+  gap: 10px;
+}
+.libTitle h2 svg {
+  color: var(--accent);
+  width: 22px;
+  height: 22px;
+}
+#kinds {
+  gap: 6px;
+  overflow: auto;
+  padding: 14px 0 12px;
+}
+#kinds button {
+  height: 31px;
+  border-color: transparent;
+  background: none;
+  color: #b4bfcc;
+  padding: 0 14px;
+}
+#kinds button:hover {
+  background: #272d35;
+}
+#kinds button[aria-pressed='true'] {
+  background: #22423b;
+  color: #79efd0;
+  font-weight: 650;
+}
+.libTools {
+  gap: 10px;
+}
+#searchLibrary {
+  height: 35px;
+  border-radius: 8px;
+  border: 1px solid #38404b;
+  background: #101419;
+  cursor: text;
+  padding: 0 12px;
+  font-size: 13px;
+  min-width: 0;
+  width: 250px;
+}
+#motionFilter {
+  width: 126px;
+  height: 35px;
+}
+#libGrid {
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  grid-template-columns: repeat(auto-fill, minmax(173px, 1fr));
+  grid-auto-rows: max-content;
+  min-height: 0;
+  gap: 14px;
+  padding: 20px 24px;
+  flex: 1;
+  scrollbar-gutter: stable;
+}
+#libGrid p {
+  grid-column: 1/-1;
+  color: #acbaca;
+  text-align: center;
+  padding-top: 45px;
+}
+.asset {
+  border: 1px solid #353c46;
+  border-radius: 11px;
+  overflow: hidden;
+  background: #1c222a;
+  min-width: 0;
+}
+.asset:hover {
+  border-color: #69dab8;
+}
+#library .portrait {
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  gap: 0;
+  width: 100%;
+  border-radius: 0;
+  height: auto;
+  background: #2b3440;
+  border: 0;
+  padding: 0;
+}
+#library .portrait:hover {
+  background: #32414a;
+}
+#library .lightCards .portrait {
+  background: #c3cccf;
+}
+.portrait canvas {
+  width: 128px;
+  height: 128px;
+  image-rendering: pixelated;
+  margin: 16px auto 4px;
+}
+.badge {
+  position: absolute;
+  left: 7px;
+  top: 6px;
+  border-radius: 5px;
+  color: #c4d0de;
+  background: #1a212bc9;
+  font-size: 11px;
+  padding: 2px 6px;
+}
+.assetName {
+  padding: 10px 12px 1px;
+  justify-content: space-between;
+  width: 100%;
+  background: #1c222a;
+}
+.assetName strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.assetActions {
+  gap: 6px;
+  padding: 6px 8px 9px 11px;
+}
+.assetActions select {
+  height: 29px;
+  font-size: 12px;
+  padding-left: 8px;
+}
+.assetActions .icon {
+  flex: none;
+}
+.libFoot {
+  justify-content: space-between;
+  padding: 12px 24px;
+  color: #a3b1c2;
+  font-size: 12px;
+  border-top: 1px solid #303742;
+}
+#viewField {
+  justify-content: space-between;
+}
+@media (max-width: 740px) {
+  #openLibrary span,
+  .libFoot span:last-child {
+    display: none;
+  }
+  #openLibrary {
+    height: 32px;
+    padding: 0 8px;
+  }
+  .libHead {
+    padding: 10px 12px;
+  }
+  #libGrid {
+    padding: 10px;
+    gap: 9px;
+    grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+    scrollbar-gutter: auto;
+  }
+  .libTitle {
+    gap: 6px;
+  }
+  .libTitle h2 {
+    font-size: 16px;
+  }
+  #libTotals {
+    font-size: 11px;
+  }
+  .libTools {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  #searchLibrary {
+    flex: 1;
+  }
+  #motionFilter {
+    width: 100px;
+  }
+  #libCount {
+    width: 100%;
+  }
+  .libFoot {
+    padding: 10px;
+    font-size: 11px;
+  }
+  .assetName {
+    padding: 9px 7px 1px;
+  }
+  .assetName strong {
+    font-size: 12px;
+  }
+  .assetActions {
+    gap: 2px;
+    padding: 5px 3px 6px 6px;
+  }
+  .assetActions .icon {
+    width: 28px;
+  }
+  #kinds button {
+    padding: 0 10px;
+  }
+}
+@media (max-width: 395px) {
+  #load:after {
+    display: none;
+  }
+  header {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+  #openLibrary {
+    padding-inline: 6px;
+  }
+  .libFoot span:first-child,
+  #libTotals {
+    display: none;
+  }
+}
+
+#library .portrait canvas {
+  flex: none;
+}
+
+#library .asset .portrait:hover .assetName strong {
+  color: #77e9c5;
+}
+body:has(#library[open]) {
+  overflow: hidden;
+}
+@media (max-width: 740px) {
+  #kinds {
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  #kinds button {
+    font-size: 12px;
+    padding: 0 8px;
+    height: 28px;
+  }
+  #searchLibrary {
+    padding: 0 8px;
+  }
+  #libPlay {
+    padding: 0 9px;
+  }
+  #motionFilter {
+    padding-left: 8px;
+  }
+}
+#library:focus-visible {
+  outline: 1px solid #4b6069;
+}
+@media (max-width: 520px) {
+  #searchLibrary {
+    flex-basis: 100%;
+    width: 100%;
+  }
+  #libCount {
+    width: auto;
+    margin-left: auto;
+    font-size: 11px;
+  }
+  .libTools .grow {
+    display: none;
+  }
+}
+@media (max-width: 380px) {
+  #libCount {
+    font-size: 10px;
+  }
+  .libTools {
+    gap: 4px;
+  }
+  #motionFilter {
+    width: 86px;
+    font-size: 12px;
+    padding-right: 19px;
+    background-position: right 4px center;
+  }
+}

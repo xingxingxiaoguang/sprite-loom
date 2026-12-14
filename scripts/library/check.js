@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { decode } from 'fast-png'
+import { strToU8, zipSync } from 'fflate'
+import { atlasSpec } from '../../src/atlas.js'
+import { readGLB } from '../../src/scene.js'
+import { compare } from '../../src/bake.js'
+import { catalog, library, reports as reportDir } from './paths.js'
+const entries = JSON.parse(readFileSync(library + 'index.json'))
+const reports = JSON.parse(readFileSync(reportDir + '/production.json'))
+assert.deepEqual(
+  entries.map((e) => e.id),
+  catalog.map((e) => e.id),
+  'Incomplete library or changed recipe',
+)
+assert.equal(reports.length, catalog.length)
+const hash = (b) => createHash('sha256').update(b).digest('hex')
+const files = {},
+  tracks = new Set()
+const counts = {}
+const checkFrames = process.argv.includes('--render')
+const n = 64,
+  T = 24
+let poses = 0
+for (const [i, e] of entries.entries()) {
+  const base = library + e.id
+  const r = reports[i]
+  assert.equal(e.id, r.id)
+  assert.equal(e.assetHash, catalog[i].hash)
+  assert.deepEqual(
+    e.clips.map((c) => c.name),
+    catalog[i].actions,
+  )
+  const png = readFileSync(base + '.png'),
+    file = new Uint8Array(readFileSync(base + '.glb')).buffer
+  assert.equal(hash(new Uint8Array(file)), e.assetHash)
+  const img = decode(png)
+  assert.deepEqual([img.width, img.height, img.channels], [T * n, e.clips.length * n, 4])
+  assert.equal(hash(img.data), r.rgba)
+  const glb = await readGLB(file)
+  assert.deepEqual(
+    glb.animations.map((c) => c.name),
+    e.clips.map((c) => c.name),
+  )
+  assert.deepEqual(
+    r.metrics.map((c) => c.name),
+    e.clips.map((c) => c.name),
+  )
+  if (['人形', '机甲', '四足', '亡灵'].includes(e.kind)) {
+    for (const tag of ['待机', '行走', '跑步', '攻击'])
+      assert.ok(
+        e.clips.some((c) => c.tag === tag),
+        e.id + ' missing ' + tag,
+      )
+  }
+  const category = (counts[e.kind] ??= { models: 0, clips: 0, lowCoverage: 0, meanCoverage: 0 })
+  category.models++
+  for (const [index, c] of glb.animations.entries()) {
+    const key = createHash('sha256')
+    for (const t of c.tracks) {
+      key.update(t.name)
+      key.update(t.times)
+      key.update(t.values)
+    }
+    tracks.add(key.digest('hex'))
+    const m = r.metrics[index]
+    assert.ok(m.min > 0 && m.margin > 0 && m.unique > 1)
+    category.clips++
+    category.lowCoverage += Number(m.coverage < 0.25)
+    category.meanCoverage += m.coverage
+    poses += T
+  }
+  if (checkFrames) {
+    // Re-evaluate a different clip on each rig with the independent C path on.
+    const clipIndex = i % e.clips.length
+    const result = await compare({
+      model: 'glb',
+      action: 'motion',
+      file,
+      framing: e.framing,
+      clipIndex,
+      size: n,
+      frames: T,
+      outline: false,
+    })
+    for (const [t, f] of result.b25.frames.entries()) {
+      const px = new Uint8Array(f.pixels.buffer)
+      for (let y = 0; y < n; y++) {
+        const k = ((clipIndex * n + y) * img.width + t * n) * 4
+        assert.deepEqual(img.data.subarray(k, k + n * 4), px.subarray(y * n * 4, (y + 1) * n * 4), e.id)
+      }
+    }
+  }
+  files[e.id + '/atlas.png'] = new Uint8Array(png)
+  files[e.id + '/clips.json'] = strToU8(JSON.stringify(atlasSpec(e), null, 2))
+}
+for (const c of Object.values(counts)) c.meanCoverage = ((c.meanCoverage / c.clips) * 100).toFixed(1) + '%'
+console.table(counts)
+const all = reports.flatMap((r) => r.metrics)
+const spread = reports.map((r) => {
+  const w = r.metrics.map((m) => m.oldExtent)
+  return Math.max(...w) / Math.min(...w)
+})
+console.log({
+  entries: entries.length,
+  sources: new Set(entries.map((e) => e.sourceId)).size,
+  clips: all.length,
+  names: new Set(all.map((m) => m.name)).size,
+  exactTrackHashes: tracks.size,
+  frames: poses,
+  checkedWithC: checkFrames ? entries.length : 0,
+  minimumMargin: Math.min(...all.map((m) => m.margin)),
+  minUnique: Math.min(...all.map((m) => m.unique)),
+  oldExtentOver20Percent: spread.filter((v) => v >= 1.2).length,
+  under25Percent: all.filter((m) => m.coverage < 0.25).length,
+  unchanged: all.filter((m) => !m.changedFrames).length,
+  moreChanges: all.filter((m) => m.stable > m.raw).length,
+})
+if (process.argv.includes('--zip')) {
+  files['index.json'] = strToU8(JSON.stringify(entries.map(atlasSpec)))
+  files['README.txt'] = strToU8(
+    'PixelBake · 64 × 64 px\n每个目录为一套角色动作。atlas.png 每行对应一个动作，24 列从左向右播放。clips.json 记录动作、行号、原始时长、建议循环方式、取景和素材来源。坐标和行号从 0 开始。每帧原点相同，无需逐帧裁切。\n原始模型由 Kay Lousberg 和 Quaternius 以 CC0 提供。远行者有两个额外的比例变体。飞船运动由 PixelBake 编排。',
+  )
+  writeFileSync(reportDir + '/pixelbake-64.zip', zipSync(files, { level: 1, mtime: new Date(2000, 0, 1) }))
+}

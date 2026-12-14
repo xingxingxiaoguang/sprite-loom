@@ -1,0 +1,36 @@
+# Private inputs, generated libraries, local exports and diagnostics
+/assets/
+/public/
+/examples/
+/output/
+/dist/
+/node_modules/
+.env*
+.DS_Store
+*.log
+
+# Also guard against accidentally placing media outside assets/
+*.glb
+*.gltf
+*.bin
+*.fbx
+*.obj
+*.blend
+*.vox
+*.png
+*.gif
+*.jpg
+*.jpeg
+*.webp
+*.svg
+*.avif
+*.psd
+*.tga
+*.aseprite
+*.mp4
+*.mov
+*.wav
+*.mp3
+*.ogg
+*.webm
+*.zip

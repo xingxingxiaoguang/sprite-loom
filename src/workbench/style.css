@@ -650,12 +650,12 @@ select {
 .switch input:checked:before {
   transform: translateX(14px);
 }
-#weight {
+.weight {
   gap: 5px;
   color: #e2e7ec;
   font-size: 14px;
 }
-#power {
+.weight output {
   margin-left: auto;
   color: var(--accent);
   font:
@@ -664,7 +664,7 @@ select {
     Menlo,
     monospace;
 }
-#strength {
+.weight input[type='range'] {
   appearance: none;
   background: linear-gradient(to right, var(--accent) var(--val, 0%), #393f48 var(--val, 0%)) center/100% 4px
     no-repeat;
@@ -672,12 +672,67 @@ select {
   height: 15px;
   margin: 0;
 }
-#strength::-webkit-slider-thumb {
+.weight input[type='range']::-webkit-slider-thumb {
   appearance: none;
   width: 13px;
   height: 13px;
   border-radius: 50%;
   background: var(--accent);
+}
+#innerFields {
+  display: grid;
+  gap: 14px;
+  margin-top: -6px;
+  min-width: 0;
+}
+.inkRow {
+  gap: 8px;
+}
+.inkRow select {
+  flex: 1;
+  height: 34px;
+  padding-left: 9px;
+}
+.inkSwatch {
+  display: flex;
+  align-items: center;
+  border: 1px solid #3c434d;
+  border-radius: 8px;
+  background: var(--base);
+  height: 34px;
+  padding: 0 6px;
+  gap: 5px;
+}
+#innerColor {
+  width: 21px;
+  height: 21px;
+  border: 0;
+  padding: 0;
+  background: none;
+}
+#innerColor::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+#innerColor::-webkit-color-swatch {
+  border: 1px solid #ffffff40;
+  border-radius: 4px;
+}
+#inkHex {
+  width: 7.5ch;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 12px ui-monospace, monospace;
+  cursor: text;
+}
+#innerDetail summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+}
+#innerDetail label {
+  margin-top: 12px;
+  font-size: 13px;
 }
 .stats {
   border-top: 1px solid var(--line);

@@ -29,7 +29,7 @@ for (const { actions, hits } of pairs) {
       assert.equal(r.review.scope, count === 6 ? 'segment' : 'loop')
       assert.ok(r.review.events.every((e) => e.status === 'auto'))
       assert.deepEqual(r.stable.region.changes, score(visorReference(input), input).switches)
-      assert.deepEqual(r.stable.region.changes.filter(Boolean), Array(actions[1] === 'hold' ? 2 : 4).fill(7))
+      assert.deepEqual(r.stable.region.changes.filter(Boolean), Array(actions[1] === 'hold' ? 2 : 4).fill(8))
       assert.equal(r.stable.region.normal, 0)
       assert.equal(r.stable.region.changes[0], 0)
       const clean = (await stressInput({ hits: [] })).cache
@@ -63,7 +63,10 @@ test('one choice covers all poses and rejects unrelated recipes', async () => {
   const decision = structuredClone(r.review)
   const original = r.stable
   const base = previewChoice(r, 0, 'base')
-  assert.notDeepEqual(original.frames[0].pixels, base.frames[0].pixels)
+  // At the reference pose both fits use the same projection. Grouping alone
+  // cannot change its colors. A subsequent clean pose still needs refitting.
+  assert.deepEqual(original.frames[0].pixels, base.frames[0].pixels)
+  assert.notDeepEqual(original.frames[8].pixels, base.frames[8].pixels)
   decision.events[0].choice = 'base'
   applyReview(r, decision)
   assert.deepEqual(r.stable, base)

@@ -14,9 +14,10 @@ const digest = (data) => createHash('sha256').update(data).digest('hex')
 // never paths supplied by the ZIP, and never extract arbitrary archive members.
 export function uniqueSources(entries) {
   const inputs = new Map()
-  for (const { id, relative, source, sourceHash } of entries) {
-    if (!/^[a-z0-9_-]+$/.test(id) || !/^(?:[\w-]+\/)*[\w-]+\.gl(?:tf|b)$/.test(relative))
-      throw Error('Invalid recipe path: ' + relative)
+  const files = entries.flatMap((e) => (e.motionPack ? [e, e.motionPack] : [e]))
+  for (const { id, relative, source, sourceHash, sets } of files) {
+    const valid = sets ? /^motions\/[\w-]+(?:\.\d+)*\.zip$/ : /^(?:[\w-]+\/)*[\w-]+\.gl(?:tf|b)$/
+    if (!/^[a-z0-9_-]+$/.test(id) || !valid.test(relative)) throw Error('Invalid recipe path: ' + relative)
     const previous = inputs.get(relative)
     if (previous && (previous.sourceHash !== sourceHash || previous.source !== source))
       throw Error('Conflicting source: ' + relative)
@@ -84,6 +85,7 @@ export async function ensureSources({
     return !existsSync(path) || digest(readFileSync(path)) !== item.sourceHash
   })
   if (!pending.length) return files.length
+  const allowDownload = !from && !offline
   if (!from && fallbackZip && existsSync(fallbackZip)) from = fallbackZip
   const wanted = new Set(pending.map((e) => e.relative))
   const archive =
@@ -97,8 +99,10 @@ export async function ensureSources({
     while (pending.length) {
       const item = pending.shift()
       let bytes
-      if (archive) bytes = archive[item.relative]
-      else if (from) bytes = readFileSync(join(from, item.relative))
+      if (archive) {
+        bytes = archive[item.relative]
+        if (!bytes && allowDownload) bytes = await fetchFile(item)
+      } else if (from) bytes = readFileSync(join(from, item.relative))
       else bytes = await fetchFile(item)
       if (!bytes) throw Error('源包缺少 ' + item.relative)
       publishFile(join(cache, item.relative), verify(bytes, item))

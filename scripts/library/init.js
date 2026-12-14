@@ -31,7 +31,7 @@ try {
   console.log('1/4 核对原始素材', from || (values.offline ? '离线缓存' : '本地缓存、源包或清单下载'))
   console.log(
     await ensureSources({ from, fallbackZip: sourceZip, offline: values.offline }),
-    '份原始模型通过 SHA-256 校验',
+    '份源文件通过 SHA-256 校验',
   )
   console.log('2/4 预处理模型与动作')
   run('prepare.js')

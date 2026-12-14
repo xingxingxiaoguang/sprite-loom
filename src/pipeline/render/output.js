@@ -1,4 +1,5 @@
 import { annotateRegion } from './region.js'
+import { innerPaint } from './inner.js'
 
 // Exact two-state dynamic programming on a closed loop. c[t] is the fraction
 // of this cell covered by visible geometry. No history can paint empty cells.
@@ -78,8 +79,9 @@ export function paint(color, mask, n, outline) {
 // Test each foreground cell in the moving coordinates of its owner, in both
 // directions. Count entering and vacated screen locations, not surface swaps
 // underneath an opaque silhouette. The highlight always uses current coordinates.
-export function renderFrames(samples, { tracks, n, outline, edgeStrength = 0, diagnostic }) {
+export function renderFrames(samples, { tracks, n, outline, edgeStrength = 0, diagnostic, inner }) {
   const masks = temporal(samples, tracks, n, edgeStrength * 0.004)
+  const ink = inner && innerPaint(samples, masks, tracks, n, inner)
   let sum = 0,
     clipped = false
   const frames = samples.map(({ color, owner, regions, groupCount, unassigned }, i) => {
@@ -112,11 +114,13 @@ export function renderFrames(samples, { tracks, n, outline, edgeStrength = 0, di
       }
     for (const v of diff) sum += v
     clipped ||= edge
+    const pixels = paint(color, mask, n, outline)
+    if (ink) ink(pixels, i)
     return {
       labels: owner,
       groupCount,
       unassigned,
-      pixels: paint(color, mask, n, outline),
+      pixels,
       diff,
       changed: sum - startSum,
       clipped: edge,

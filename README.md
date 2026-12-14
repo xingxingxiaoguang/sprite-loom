@@ -27,10 +27,15 @@ npm run -s loom -- decide assets/runs/first assets/runs/selected expression:2=ca
 | 查样例、角色或动作 | `npm run -s loom -- list 行走` |
 | 查自有模型的动作名和时长 | `npm run -s loom -- inspect path/to/character.glb` |
 | 试跑三档头身比的行走 | 初始化后执行 `npm run -s loom -- bake jobs/walk.json assets/runs/walk` |
+| 试跑抛竿、潜行、搬运、游泳和飞行 | 初始化后执行 `npm run -s loom -- bake jobs/expanded.json assets/runs/expanded-demo` |
+| 查看流星号等六艘飞船的悬停选色 | 初始化后执行 `npm run -s loom -- bake jobs/hover.json assets/runs/hover` |
+| 对比同一段骑士跑步的内轮廓 | 初始化后执行 `npm run -s loom -- bake jobs/inner-outline.json assets/runs/ink-demo` |
 | 选择、撤销、从标准输入批量运行 | [任务协议与复核示例](docs/ai-workflow.md) |
 | 读代码或扩展算法 | [数据流与修改入口](docs/architecture.md) |
 
 内置样例和本地 GLB 导入可以直接使用。角色库可选。将单独保存的离线源包放在 `assets/spriteloom-sources.zip`，运行 `npm run init -- --offline`。也可以用 `npm run init` 尝试在线补齐素材。源文件、生成物和个人样例留在 `assets/`，不提交 Git。详见[初始化与校验](docs/init.md)。
+
+[当前角色动作库](docs/library.md)含 146 个模型、2 个额外比例变体和 1,998 段动作。可用 `npm run -s loom -- list 钓鱼` 查询支持的角色。
 
 ## 可选的工作台
 
@@ -39,7 +44,7 @@ npm run -s loom -- decide assets/runs/first assets/runs/selected expression:2=ca
 | 工具 | 操作 | 影响范围 |
 | --- | --- | --- |
 | 角色动作库 | 按动作、造型或主题挑选角色，切换片段。打开角色默认统一取景，关闭后按动作取景 | 卡片下载该角色整套预烘焙图集。工作台调整只影响当前动作 |
-| 稳定渲染 | 选择帧数、尺寸、形变保护、边缘稳定和外描边 | 决定右侧成品。两侧共用画幅、采样时刻与描边 |
+| 稳定渲染 | 选择帧数、尺寸、形变保护、边缘稳定、内轮廓和外描边 | 两侧共用画幅、采样时刻与外描边。内轮廓只写入成品 |
 | 画面对照 | 固定位置、差异高亮、运动分区、切换底色、逐帧查看 | 只改变预览。按空格暂停，用方向键翻帧 |
 | 形变复核 | 有可用候选时定位形变，左侧预览另一种选择，再决定是否采用 | 片段独立选择，或整段共用一次选择。点「自动」撤销 |
 | 导出成品 | 透明单帧 PNG、精灵图集或 PNG 序列 ZIP | 始终取右侧成品的原始位置。ZIP 含 settings.json，有复核时另附 review.json |
@@ -48,9 +53,12 @@ npm run -s loom -- decide assets/runs/first assets/runs/selected expression:2=ca
 
 ### 稳定渲染参数
 
+- **表面选色**自动生效。先确定可见几何归属，再选颜色。贴图颜色没有过半时，局部增加采样，给相近的颜色共同计票。左右两侧共用这套规则。对窄亮边、眼睛和小装饰建议用原尺寸检查。[实测与边界](docs/measurements/surface.md)
 - **形变保护**默认开启。平时从全段顶点轨迹拟合运动组。检测到短形变时，用正常帧估计共同运动，在实际姿态上修正投影。关闭后只做全帧拟合，可用于检查保护是否干扰原动作。
 - **边缘稳定**默认 0%。按运动轨迹减少边界像素反复显隐。调高后检查细线、表情和快速动作，过强会损失局部变化。当前按循环处理首尾。
 - **外描边**默认关闭。最终前景外侧加一格深色描边，两侧同步，便于同风格比较。
+- **内轮廓**默认关闭。工作台打开时从 55% 局部压暗开始。可切换自定义线色，点击色块或输入 `#RRGGBB`。成品在遮挡的后侧加一格线，保留透明度和前景宽度。预烘焙的库内图集保持原样，使用右上角「导出成品」保存当前设置下的单帧、图集或序列。
+- **轮廓细节**中「遮挡边界」按深度识别同色手臂经过衣服等情况。「几何折痕」按法线变化补线，低多边形模型出现碎线时可先调到 0。「自适应对比度」会减淡本来就清晰的边界。贴图上画出的同平面分区没有几何变化时不会自动描线。
 
 ### 人工复核与文件互通
 
@@ -69,7 +77,7 @@ npm run -s loom -- decide assets/runs/first assets/runs/selected expression:2=ca
 
 ## 开发与验证
 
-- [bake](src/bake.js) 是统一入口。传入 `{model, action, frames, size, protect, edgeStrength, outline}`。GLB 另传 `file`（ArrayBuffer）、`clipIndex` 和可选的 `framing`。用 `raw.frames` 读取对照，`stable.frames` 读取成品。工作台、批量烘焙和微移试验共用同一套求解。参数默认值见 [settings.js](src/settings.js)。
+- [bake](src/bake.js) 是统一入口。传入 `{model, action, frames, size, protect, edgeStrength, outline}`，可选[内轮廓参数](docs/ai-workflow.md)。GLB 另传 `file`（ArrayBuffer）、`clipIndex` 和可选的 `framing`。用 `raw.frames` 读取对照，`stable.frames` 读取成品。工作台、批量烘焙和微移试验共用同一套求解。参数默认值见 [settings.js](src/settings.js)。
 - [运动分组](src/pipeline/motion/rigid.js)与[形变保护](src/pipeline/motion/recovery.js)读取顶点缓存。[复核](src/pipeline/review.js)在边缘处理前应用决定。[像素输出](src/pipeline/render/output.js)重新计算完整的差异图与指标。可传入 `options.review` 重放，或在已烘焙的结果上调用 `applyReview(result, recipe)`。检测帧号从 0 开始，复核和导出帧号从 1 开始。
 - 普通输入显示补偿整像素位移后的相邻剪影变化，含首尾，排除描边。小芽的形变样例用已知躯干位移对齐面罩，统计 RGBA 变化。正常帧均值只统计两端都无注入形变的切换。两种指标都可能包含真实动作。详见[稳定性实测](docs/measurements/stability.md)。
 - `npm run benchmark` 查看画面指标、耗时和几何缓存。可选 `-- --frames 60` 或 `-- --edge 60`。用 `npm run benchmark -- --full` 验证默认参数的尺寸、帧数和不同循环起点。真实模型验证见[角色库制作记录](docs/library.md)。

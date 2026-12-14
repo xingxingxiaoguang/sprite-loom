@@ -172,7 +172,7 @@
             <label class="switch" title="从正常帧估计共同位移，保留形变时的真实姿态">
               <i data-lucide="move"></i>形变保护<input type="checkbox" id="protect" role="switch" checked />
             </label>
-            <label id="weight" title="减少边缘像素在相邻帧的闪动。强度过高可能抹掉细小动作。">
+            <label class="weight" title="减少边缘像素在相邻帧的闪动。强度过高可能抹掉细小动作。">
               <span class="row">边缘稳定<output id="power">关闭</output></span>
               <input
                 id="strength"
@@ -188,6 +188,41 @@
               <i data-lucide="square-dashed"></i>外描边 <small>1 px</small>
               <input type="checkbox" id="outline" role="switch" />
             </label>
+            <label class="switch" title="只在成品内部描出前后遮挡和明显的几何转折">
+              <i data-lucide="layers"></i>内轮廓 <small>1 px</small>
+              <input type="checkbox" id="inner" role="switch" aria-controls="innerFields" />
+            </label>
+            <div id="innerFields" hidden>
+              <label class="weight">
+                <span class="row">内轮廓强度<output for="innerStrength"></output></span>
+                <input id="innerStrength" aria-label="内轮廓强度" type="range" min="1" max="100" />
+              </label>
+              <div class="row inkRow">
+                <label for="innerMode">线色</label>
+                <select id="innerMode" aria-label="内轮廓线色">
+                  <option value="auto">局部压暗</option>
+                  <option value="custom">自定义</option>
+                </select>
+                <div class="inkSwatch" id="inkSwatch" hidden>
+                  <input type="color" id="innerColor" aria-label="选择内轮廓颜色" />
+                  <input type="text" id="inkHex" aria-label="内轮廓色值" maxlength="7" spellcheck="false" />
+                </div>
+              </div>
+              <details id="innerDetail">
+                <summary>轮廓细节</summary>
+                <label class="weight" title="强化手臂、躯干等前后遮挡处的边界">
+                  <span class="row">遮挡边界<output for="innerDepth"></output></span>
+                  <input id="innerDepth" aria-label="遮挡边界" type="range" min="0" max="100" step="5" />
+                </label>
+                <label class="weight" title="强化表面朝向的突变。碎线较多时降低此值">
+                  <span class="row">几何折痕<output for="innerCrease"></output></span>
+                  <input id="innerCrease" aria-label="几何折痕" type="range" min="0" max="100" step="5" />
+                </label>
+                <label class="switch" title="优先强化颜色相近的部位，减淡原本清晰的边界">
+                  自适应对比度<input id="innerAdaptive" type="checkbox" role="switch" />
+                </label>
+              </details>
+            </div>
           </div>
           <div class="block">
             <div id="analysis">
@@ -245,7 +280,10 @@
         </p>
         <h3>稳定渲染</h3>
         <p>
-          形变保护默认开启。工具从正常帧重新估计运动，在形变帧只补偿有依据的共同位移。关闭后只按全帧估计。边缘稳定默认关闭，可逐步提高强度以减少闪动。过高可能抹掉细线和小动作。外描边在最后添加。
+          形变保护默认开启。工具从正常帧重新估计运动，在形变帧只补偿有依据的共同位移。关闭后只按全帧估计。边缘稳定默认关闭，可逐步提高强度以减少闪动。过高可能抹掉细线和小动作。
+        </p>
+        <p>
+          内轮廓只影响右侧成品，外描边同时应用到两侧。手臂和衣服同色时，打开内轮廓，先试局部压暗。需要固定线色时选自定义，可输入 #RRGGBB。轮廓细节中可分别调节遮挡和折痕，开启自适应会减淡对比度高的边界。
         </p>
         <h3>按需复核</h3>
         <p>
@@ -300,14 +338,6 @@
           />
           <select id="motionFilter" aria-label="按动作对比">
             <option value="">全部动作</option>
-            <option>待机</option>
-            <option>行走</option>
-            <option>跑步</option>
-            <option>攻击</option>
-            <option>跳跃</option>
-            <option>飞行</option>
-            <option>受击</option>
-            <option>其他</option>
           </select>
           <button id="libPlay"></button>
           <button id="libBg" title="切换预览底色" aria-label="切换预览底色" class="icon">

@@ -49,9 +49,9 @@ function estimate(members, anchor, current, pixel, axes, origin) {
 }
 
 // Keep original offsets for independent rotations and unsupported groups. Mark
-// the proposed motion as one owner for color votes and diagnostics, while
+// the proposed motion as one owner for the workbench overlay, while
 // leaving the independent motion measurement labels intact.
-function render(cache, camera, n, reference, fit, t, proposals) {
+function render(cache, camera, n, reference, fit, t, proposals, inner) {
   const ids = reference.ids.slice(),
     weights = reference.weights.slice(),
     faces = reference.faces.slice()
@@ -81,7 +81,7 @@ function render(cache, camera, n, reference, fit, t, proposals) {
   }
   const tracks = []
   tracks[t] = track
-  const raster = cacheRaster(cache, { ids, weights, faces, tracks }, camera, n, 4, reference.faces)
+  const raster = cacheRaster(cache, { ids, weights, faces, tracks }, camera, n, 4, reference.faces, inner)
   raster.project(t)
   return { ...raster.raster(true), groupCount: track.length, unassigned: reference.groups + 1 }
 }
@@ -127,7 +127,7 @@ export function proposeContinuity(cache, camera, n, reference, recovery) {
         if (plausible) proposals.push({ ...measurement, group })
         if (!measurement.automatic) automatic = false
       }
-      if (proposals.length) samples[t] = render(cache, camera, n, reference, fit, t, proposals)
+      if (proposals.length) samples[t] = render(cache, camera, n, reference, fit, t, proposals, recovery.inner)
       else available = false
     }
     if (!available) for (const t of indices) samples[t] = recovery.samples[t]

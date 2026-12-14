@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ensureSources, packSources, uniqueSources } from '../../scripts/library/sources.js'
 import { catalog } from '../../scripts/library/paths.js'
+import { describeClip } from '../../scripts/library/presets.js'
 
 function scratch(t) {
   const dir = mkdtempSync(join(tmpdir(), 'spriteloom-test-'))
@@ -21,14 +22,48 @@ const item = {
 }
 
 test('recipe has pinned, unambiguous sources and output IDs without model files', () => {
-  assert.equal(uniqueSources(catalog).length, 65)
-  assert.equal(new Set(catalog.map((e) => e.id)).size, 67)
-  for (const row of catalog) {
+  const files = uniqueSources(catalog)
+  assert.equal(files.length, 147)
+  assert.equal(files.filter((f) => f.relative.endsWith('.zip')).length, 1)
+  assert.equal(new Set(catalog.map((e) => e.sourceId)).size, 146)
+  assert.equal(new Set(catalog.map((e) => e.id)).size, catalog.length)
+  assert.equal(catalog.length, 148)
+  assert.equal(catalog.reduce((sum, e) => sum + e.actions.length, 0), 1998)
+  for (const row of files) {
     assert.match(row.source, /^https:\/\//)
-    for (const hash of [row.sourceHash, row.hash]) assert.match(hash, /^[a-f0-9]{64}$/)
+    assert.match(row.sourceHash, /^[a-f0-9]{64}$/)
+  }
+  for (const row of catalog) {
+    assert.match(row.hash, /^[a-f0-9]{64}$/)
+    assert.equal(new Set(row.actions).size, row.actions.length)
+    for (const name of row.actions) assert.ok(describeClip(row, name, 1).label)
   }
   assert.throws(() => uniqueSources([item, { ...item, sourceHash: 'other' }]), /Conflicting/)
   assert.throws(() => uniqueSources([{ ...item, relative: '../example.glb' }]), /Invalid/)
+})
+
+test('a shared motion ZIP is pinned once, even with partial local caches', async (t) => {
+  const cache = scratch(t)
+  const pack = { ...item, id: 'medium', relative: 'motions/free-1.1.zip', sets: [] }
+  const entries = [{ ...item, motionPack: pack }, { ...item, id: 'other', motionPack: pack }]
+  assert.equal(uniqueSources(entries).length, 2)
+  assert.throws(() => uniqueSources([{ ...item, motionPack: { ...pack, relative: '../bad.zip' } }]))
+  const zip = join(cache, 'partial.zip')
+  await ensureSources({ entries: [item], cache, fetchFile: async () => data })
+  packSources([item], cache, zip)
+  const requested = []
+  const fetchFile = async (file) => {
+    requested.push(file.relative)
+    return data
+  }
+  const args = { entries, cache, fallbackZip: zip, fetchFile }
+  await assert.rejects(ensureSources({ ...args, offline: true }), /缺少/)
+  await assert.rejects(ensureSources({ ...args, from: zip }), /缺少/)
+  assert.deepEqual(requested, [])
+  await ensureSources(args)
+  assert.deepEqual(requested, [pack.relative])
+  assert.equal(packSources(entries, cache, zip), 2)
+  await ensureSources({ entries, cache: scratch(t), from: zip, offline: true })
 })
 
 test('variants download once, then use verified offline cache or a portable source ZIP', async (t) => {

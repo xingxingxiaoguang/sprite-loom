@@ -1,0 +1,23 @@
+[
+  {
+    "id": "kaykit-medium",
+    "relative": "motions/KayKit-Character-Animations-Free-1.1.zip",
+    "url": "https://kaylousberg.itch.io/kaykit-character-animations",
+    "source": "https://media.githubusercontent.com/media/MightyBubble/Ludots-Assets/fab331eff1cb9c552c60399ea10186ef675cd460/animations/KayKit-Character-Animations-Free-1.1.zip",
+    "sourceHash": "65882f31f905ad2e953819648a59287cdeab8f623908d5ef701971d3758be20f",
+    "sets": [
+      {
+        "file": "KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_MovementAdvanced.glb",
+        "actions": ["Crawling", "Crouching", "Sneaking"]
+      },
+      {
+        "file": "KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_Simulation.glb",
+        "actions": ["Waving", "Push_Ups", "Sit_Ups"]
+      },
+      {
+        "file": "KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_Tools.glb",
+        "actions": ["Digging", "Hammering", "Sawing", "Working_A", "Pickaxing", "Fishing_Cast", "Fishing_Idle", "Fishing_Reeling", "Fishing_Catch"]
+      }
+    ]
+  }
+]

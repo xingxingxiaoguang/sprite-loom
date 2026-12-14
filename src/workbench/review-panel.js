@@ -8,7 +8,7 @@ export function createReviewPanel(player, onChange) {
   const decisions = new Map()
   let activeEvent = 0
 
-  function load(r) {
+  function load(r, changed) {
     const same = r.review && r.review.signature === clip?.review?.signature
     clip = r
     if (r.review) {
@@ -26,7 +26,7 @@ export function createReviewPanel(player, onChange) {
       (hits.length <= 3 ? hits.map((t) => pad(t + 1)).join(' / ') : '共 ' + hits.length + ' 帧')
     if (!same) {
       alternate = false
-      document.querySelector('.options').scrollTop = 0
+      if (changed) document.querySelector('.options').scrollTop = 0
     }
     refresh()
   }

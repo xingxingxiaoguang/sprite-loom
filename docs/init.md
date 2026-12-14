@@ -1,6 +1,6 @@
 # 初始化 SpriteLoom 和角色动作库
 
-命令从 SpriteLoom 仓库根目录运行，也就是含有 `package.json` 的文件夹。使用 Node.js 22.12+ 和 npm，本次复现使用 Node.js 24.13.0。只有直接下载源模型时需要系统 `curl`。请预留约 1 GB 工作空间。
+命令从 SpriteLoom 仓库根目录运行，也就是含有 `package.json` 的文件夹。使用 Node.js 22.12+ 和 npm，本次复现使用 Node.js 22.23.5。只有直接下载源素材时需要系统 `curl`。建议预留 2 GB 工作空间，便于保留上一批成品和临时文件。
 
 ## 直接运行管线
 
@@ -28,15 +28,15 @@ npm run dev
 
 也可以把源包直接放在 `assets/spriteloom-sources.zip`，执行 `npm run init -- --offline`。此开关仅限制资产下载。完全离线安装 npm 依赖需要事先准备 npm 缓存。
 
-**没有源包时**，安装依赖后执行 `npm run init`。先使用通过哈希校验的缓存，再尝试本地源包。没有源包时，从[来源清单](../scripts/library/sources.json)下载缺失或无效的文件。KayKit 使用固定 Git 提交的原始 GLB，Quaternius 使用作者公开分享的 Google Drive 文件。来源与授权见[制作记录](library.md)。网络和上游配额均可能影响下载。已验证的文件可以在下次运行复用。
+**没有源包时**，安装依赖后执行 `npm run init`。先使用通过哈希校验的缓存，再尝试本地源包。默认源包里缺失的文件会按[模型清单](../scripts/library/sources.json)和[动作包清单](../scripts/library/motions.json)从固定提交或指定发布版本下载。源文件和压缩包均校验 SHA-256，来源与授权见[制作记录](library.md)。网络和上游配额均可能影响下载。已验证的文件可以在下次运行复用。
 
 显式传入 `--from` 时只使用指定的完整输入，不联网回退。使用离线包获得的工作库与按清单下载后使用相同的流程。打开[角色动作库](http://127.0.0.1:5173/#library)，如之前已启动开发服务器，初始化后重启一次。
 
 ## init 执行的步骤
 
-1. 按相对路径去重，校验 65 份源模型的 SHA-256。相同原始文件只取一次。遇到损坏或限流 HTML 时中止，不把错误页写入缓存。
-2. 依据清单挑选动作、裁掉未用部分、处理头身比变体、生成飞行动作。对每份处理后的 GLB 再次核对哈希。清单是只读输入，初始化不会改写它。
-3. 按角色统一取景，生成 67 份 GLB、67 张透明图集和一份索引。当前配方有 563 段动作，每段 24 帧、64 × 64，共 13,512 帧。
+1. 按相对路径去重，校验 146 份源模型和 1 份共享动作 ZIP 的 SHA-256。相同原始文件只取一次。遇到损坏或限流 HTML 时中止，不把错误页写入缓存。
+2. 按清单挑选原有动作、为同骨架角色组装共享动作、裁掉未用部分、处理头身比变体并生成飞行动作。对每份处理后的 GLB 再次核对哈希。清单是只读输入，初始化不会改写它。
+3. 按角色统一取景，生成 148 份 GLB、148 张透明图集和一份索引。当前配方有 1,998 段动作，每段 24 帧、64 × 64，共 47,952 帧。
 4. 核对全库条目、动作名、图集尺寸与像素哈希，生成整套成品 ZIP。再重放全库逐帧匹配原图集，进行微移对照。全部通过后才替换 `assets/generated/`。原始素材和手工文件请放在生成目录以外。
 
 ## 文件边界
@@ -48,7 +48,7 @@ npm run dev
 | `scripts/library/` | 下载、准备、烘焙、校验、复测和纯文本配方。配方只含来源、哈希、角色和动作元数据 | 跟踪 |
 | `tests/`、`tests/integration/` | 无素材的单元测试与需要整库的集成测试 | 跟踪 |
 | `docs/`、`PLAN.md`、依赖锁及构建配置 | 文档、实验方法、文本记录和运行环境 | 跟踪 |
-| `assets/sources/`、`assets/spriteloom-sources.zip` | 原始模型缓存和可移交的离线备份 | 忽略 |
+| `assets/sources/`、`assets/spriteloom-sources.zip` | 模型及动作缓存和可移交的离线备份 | 忽略 |
 | `assets/generated/public/library/` | 工作台从 `/library/` 读取的 GLB、PNG、index.json | 忽略 |
 | `assets/generated/reports/` | production.json、sensitivity.json、spriteloom-64.zip | 忽略 |
 | `assets/runs/` | CLI 产物、任务报告、回放参数、复核决定，独立于全库重建 | 忽略 |
@@ -58,7 +58,7 @@ npm run dev
 ## 校验和交付
 
 - `npm test` 独立验证管线、源文件校验和离线复现机制。无需第三方模型。
-- `npm run test:library` 检查真实材质、多段动画、图集、交付 ZIP 与当前参数。只在完成 init 后运行。
+- `npm run test:library` 检查真实材质、多段动画、图集、交付 ZIP、共享动作原始轨道和 CLI 检索。请保留 `assets/sources/motions/` 下的 KayKit 动作包。只在完成 init 后运行。
 - `npm run library:check -- --render` 每个条目抽一段用工作台的默认设置重烘，逐像素核对图集。
 - `npm run build` 生成纯工作台。需要随站点提供角色库时用 `npm run build:library`，再运行 `npm run preview`。两个构建目标都写入 `dist/`，后一次替换前一次。带库构建只附带运行时资产，不附带源包、原始缓存或报告。
 - `npm run library -- animals-fox adventurers-mage` 适合已初始化后的局部调试，直接更新指定条目的图集和制作记录。正式交付前重新运行 init，确保导出包与扰动报告同步。
@@ -72,10 +72,10 @@ npm run dev
 
 ## 本批离线复现标识
 
-Node.js 24.13.0，使用本仓库的依赖锁。分别从离线包和原始文件缓存完整初始化，两次生成目录逐字节相同。项目更名后重打交付包，已核对包内只有 README.txt 中的名称变化。以下指纹用于识别更名后的文件。后续配方改变时，以新配方和当前验收结果为准。
+2026-12-15，Node.js 22.23.5。表面选色更新后用 `npm run init -- --offline` 从已校验的 147 份缓存重建全库。此前另在空缓存核对了同一源包。源包包含完整的 KayKit Free 1.1 ZIP，无需手工解压其内部文件。
 
 | 文件 | SHA-256 |
 | --- | --- |
-| `assets/spriteloom-sources.zip` | `c4e5ee9868582242691e9550f88b298a62e97f0434114e5778d051741ab75de7` |
-| `assets/generated/public/library/index.json` | `c61b8e6e18dc58b64cd9adae6cd226c91dac62a9e1061358d167802dea0335a7` |
-| `assets/generated/reports/spriteloom-64.zip` | `5682de5e556fbcfce17029102cfe85131769f80439b90695ecccbffe57ce973b` |
+| `assets/spriteloom-sources.zip` | `93ad575a58a35ecc541604aedfb5391a43569400bb83fa5c21550fb181a2d8ba` |
+| `assets/generated/public/library/index.json` | `9ad1f48ec63071dc392fedf458a1c96bb9610c7ea96d0db69efde0aa2cef8fcd` |
+| `assets/generated/reports/spriteloom-64.zip` | `545f88fc4dde48ed324f297af30492216a643b17d823687ef5d2b5013ec61a5e` |

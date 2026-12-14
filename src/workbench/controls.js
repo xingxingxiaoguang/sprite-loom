@@ -45,15 +45,28 @@ export function createControls({ request, resetView, clearReview }) {
       protect: $('protect').checked,
       edgeStrength: +$('strength').value,
       outline: $('outline').checked,
+      ...($('inner').checked
+        ? {
+            innerStrength: +$('innerStrength').value,
+            innerDepth: +$('innerDepth').value,
+            innerCrease: +$('innerCrease').value,
+            innerAdaptive: $('innerAdaptive').checked,
+            innerColor: $('innerMode').value === 'auto' ? 'auto' : $('innerColor').value,
+          }
+        : {}),
     }
   }
   function updateControls() {
     const inMotion = $('model').value === 'glb' && $('action').value === 'motion'
     $('clipField').hidden = !inMotion || $('take').options.length < 2
     $('viewField').hidden = !inMotion || !libraryEntry
-    const k = $('strength').value + '%'
-    $('power').textContent = k === '0%' ? '关闭' : k
-    $('strength').style.setProperty('--val', k)
+    $('innerFields').hidden = !$('inner').checked
+    $('inkSwatch').hidden = $('innerMode').value === 'auto'
+    for (const input of sliders) {
+      const value = input.value + '%'
+      input.closest('label').querySelector('output').textContent = value === '0%' ? '关闭' : value
+      input.style.setProperty('--val', value)
+    }
   }
   function schedule(delay = 20) {
     updateControls()
@@ -89,10 +102,31 @@ export function createControls({ request, resetView, clearReview }) {
     requestedTake = Number($('take').value)
     schedule()
   }
-  for (const id of ['action', 'frames', 'protect', 'outline', 'sharedView']) {
+  for (const id of ['action', 'frames', 'protect', 'outline', 'sharedView', 'innerMode', 'innerAdaptive']) {
     $(id).onchange = () => schedule()
   }
-  $('strength').oninput = () => schedule(170)
+  const sliders = document.querySelectorAll('.weight input[type=range]')
+  for (const input of sliders) input.oninput = () => schedule(170)
+  $('inner').onchange = () => {
+    schedule()
+    if ($('inner').checked) $('innerFields').scrollIntoView({ block: 'nearest' })
+  }
+  $('innerColor').oninput = () => {
+    $('inkHex').value = $('innerColor').value
+    schedule(170)
+  }
+  $('inkHex').onchange = () => {
+    const hex = $('inkHex').value.trim()
+    if (!/^#[\da-f]{6}$/i.test(hex)) {
+      $('inkHex').value = $('innerColor').value
+      return toast('请输入 #RRGGBB 格式的线色')
+    }
+    $('innerColor').value = hex
+    schedule()
+  }
+  $('inkHex').onkeydown = (event) => {
+    if (event.key === 'Enter') event.target.blur()
+  }
 
   $('model').onchange = () => {
     actions()
@@ -109,6 +143,14 @@ export function createControls({ request, resetView, clearReview }) {
     setSize(format.size)
     $('frames').value = String(format.frames)
     $('outline').checked = defaults.outline
+    $('inner').checked = false
+    $('innerStrength').value = 55
+    $('innerDepth').value = defaults.innerDepth
+    $('innerCrease').value = defaults.innerCrease
+    $('innerAdaptive').checked = defaults.innerAdaptive
+    $('innerMode').value = defaults.innerColor
+    $('innerColor').value = $('inkHex').value = '#321b48'
+    $('innerDetail').open = false
     $('protect').checked = defaults.protect
     $('strength').value = defaults.edgeStrength
   }

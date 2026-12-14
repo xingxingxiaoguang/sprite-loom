@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { dirname, resolve, join } from 'node:path'
-import { defaults, format, frameCounts, sizes } from '../../src/settings.js'
+import { defaults, format, frameCounts, sizes, innerStyle } from '../../src/settings.js'
 import { bake } from '../../src/bake.js'
 import { packageClip } from '../../src/delivery/package.js'
 import { resolveInput } from './sources.js'
@@ -52,7 +52,7 @@ async function render(task, base, out, choices) {
     throw Error('开关使用 true 或 false')
   if (review !== undefined && (typeof review !== 'string' || !review)) throw Error('review 应指向决定文件')
   const { options, source, entry, asset } = await resolveInput(task, base)
-  const config = { ...options, size, frames, protect, edgeStrength, outline }
+  const config = { ...options, size, frames, protect, edgeStrength, outline, ...innerStyle(task) }
   if (review) {
     config.review = json(resolve(base, review))
     if (!config.review) throw Error('复核文件为空')

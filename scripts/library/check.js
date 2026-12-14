@@ -65,6 +65,7 @@ for (const [i, e] of entries.entries()) {
     }
     tracks.add(key.digest('hex'))
     const m = r.metrics[index]
+    assert.ok(m.min > 0 && m.margin > 0 && m.unique > 1, e.id + ' invalid frames in ' + c.name)
     assert.ok(m.min > 0 && m.margin > 0 && m.unique > 1)
     category.clips++
     category.lowCoverage += Number(m.coverage < 0.25)

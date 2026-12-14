@@ -16,8 +16,8 @@ test('protection can be skipped without changing the raw animation or retaining 
   assert.equal(off.review, undefined)
   assert.equal(off.alternatives, undefined)
   assert.deepEqual(off.raw, on.raw)
-  assert.equal(off.stable.region.mean.toFixed(2), '39.42')
-  assert.equal(on.stable.region.mean.toFixed(2), '0.58')
+  assert.equal(off.stable.region.mean.toFixed(2), '36.79')
+  assert.equal(on.stable.region.mean.toFixed(2), '0.67')
   assert.equal(on.stable.region.normal, 0)
   for (const [t, f] of imagesFrom(samples, 64).entries()) {
     assert.deepEqual(off.stable.frames[t].pixels, f.pixels)

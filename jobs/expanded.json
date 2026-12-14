@@ -1,0 +1,9 @@
+{
+  "clips": [
+    { "id": "fishing", "source": "library:adventurers-mage", "clip": "Fishing_Cast" },
+    { "id": "sneak", "source": "library:skeletons-skeleton-rogue", "clip": "Sneaking" },
+    { "id": "carry", "source": "library:misc-elf", "clip": "Walk_Carry" },
+    { "id": "swim", "source": "library:ual-mannequin", "clip": "Swim_Fwd_Loop" },
+    { "id": "fly", "source": "library:flyinggl-dragon-evolved", "clip": "Fast_Flying" }
+  ]
+}

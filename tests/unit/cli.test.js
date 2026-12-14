@@ -95,3 +95,27 @@ test('job-relative GLB and named clip work, failures do not discard completed wo
     run(['bake', '-', 'invalid'], 1, { clips })
   assert.equal(existsSync(join(dir, 'invalid')), false)
 })
+
+test('inner line options survive CLI export and replay, invalid colors fail per item', (t) => {
+  const { run, read } = scratch(t)
+  const result = run(['bake', '-', 'lines'], 1, {
+    defaults: { source: 'sample:sprout', innerStrength: 80, innerCrease: 0, innerAdaptive: false },
+    clips: [
+      { id: 'plain', innerStrength: 0 },
+      { id: 'custom', innerColor: '#321B48' },
+      { id: 'invalid', innerColor: 'red' },
+    ],
+  })
+  assert.equal(result.completed, 2)
+  assert.match(result.errors[0].error, /innerColor/)
+  const zip = unzipSync(read('lines/custom/sequence.zip'))
+  const settings = JSON.parse(strFromU8(zip['settings.json']))
+  assert.equal(settings.innerStrength, 80)
+  assert.equal(settings.innerDepth, 100)
+  assert.equal(settings.innerCrease, 0)
+  assert.equal(settings.innerColor, '#321b48')
+  assert.equal(settings.innerAdaptive, false)
+  assert.notDeepEqual(read('lines/plain/sheet.png'), read('lines/custom/sheet.png'))
+  run(['bake', result.replay, 'replay-lines'])
+  assert.deepEqual(read('lines/custom/sequence.zip'), read('replay-lines/custom/sequence.zip'))
+})

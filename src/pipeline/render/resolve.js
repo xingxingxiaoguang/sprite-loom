@@ -1,0 +1,153 @@
+// A pixel covers many depth-tested points. Their drawing primitive decides
+// visibility, independently of motion labels and of the colors in its ramp.
+export function primitiveMap(cache) {
+  const primitive = new Uint32Array(cache.triangles + 1)
+  const textured = [false]
+  for (const { batches, faceStart } of cache.layouts) {
+    for (const { start, count, sample } of batches) {
+      const first = 1 + faceStart + start / 3
+      primitive.fill(textured.length, first, first + count / 3)
+      textured.push(!!sample)
+    }
+  }
+  return { primitive, textured }
+}
+
+// Vote for an observed color, with linearly decreasing support from nearby
+// shades. The triangular kernel is evaluated in integer RGB units. On ties
+// prefer more exact support, then the sample nearest the center of the pixel.
+function distance(a, b) {
+  return Math.max(
+    Math.abs((a & 255) - (b & 255)),
+    Math.abs(((a >> 8) & 255) - ((b >> 8) & 255)),
+    Math.abs(((a >> 16) & 255) - ((b >> 16) & 255)),
+  )
+}
+
+function colorVote(capacity) {
+  const colors = new Uint32Array(capacity)
+  const counts = new Uint32Array(capacity)
+  const scores = new Uint32Array(capacity)
+  const radius = 48
+  return function choose(rgba, indices, hits, refine = false) {
+    let unique = 0
+    for (let i = 0; i < hits; i++) {
+      const value = rgba[indices[i]]
+      let j = 0
+      while (j < unique && colors[j] !== value) j++
+      if (j === unique) {
+        colors[j] = value
+        counts[j] = 0
+        unique++
+      }
+      counts[j]++
+    }
+    // A strict majority also wins under the distance kernel. Zero requests
+    // more texture samples. All hit colors have opaque alpha.
+    for (let j = 0; j < unique; j++) if (2 * counts[j] > hits) return colors[j]
+    if (refine) return 0
+    for (let j = 0; j < unique; j++) scores[j] = radius * counts[j]
+    let best = 0
+    for (let j = 0; j < unique; j++) {
+      for (let k = j + 1; k < unique; k++) {
+        const weight = radius - distance(colors[j], colors[k])
+        if (weight > 0) {
+          scores[j] += weight * counts[k]
+          scores[k] += weight * counts[j]
+        }
+      }
+      if (scores[j] > scores[best] || (scores[j] === scores[best] && counts[j] > counts[best])) best = j
+    }
+    return colors[best]
+  }
+}
+
+function centerFirst(n, S) {
+  const width = n * S
+  const area = S * S
+  const radius = (k) => (2 * (k % S) + 1 - S) ** 2 + (2 * Math.floor(k / S) + 1 - S) ** 2
+  return Array.from({ length: area }, (_, i) => i)
+    .sort((a, b) => radius(a) - radius(b))
+    .map((i) => Math.floor(i / S) * width + (i % S))
+}
+
+export function resolvePixels(n, S, { primitive, textured }, motion, reference) {
+  const width = n * S
+  const area = S * S
+  const order = centerFirst(n, S)
+  const fine = centerFirst(n, 2 * S)
+  const visible = new Uint32Array(4 * area)
+  const mask = new Uint8Array(n * n)
+  const counts = new Uint32Array(textured.length)
+  const choose = colorVote(4 * area)
+
+  return function resolve(grid, resample) {
+    const { faces, rgba } = grid
+    let refine = false
+    mask.fill(0)
+    const pixels = n * n
+    const cover = new Float32Array(pixels)
+    const owner = new Uint16Array(pixels)
+    const regions = reference ? new Uint16Array(pixels) : null
+    const face = new Uint32Array(pixels)
+    const color = new Uint32Array(pixels)
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        const start = (y * width + x) * S
+        const q = y * n + x
+        let hits = 0
+        for (let i = 0; i < area; i++) {
+          const k = start + order[i]
+          if (!faces[k]) continue
+          visible[hits++] = k
+          counts[primitive[faces[k]]]++
+        }
+        if (!hits) continue
+        cover[q] = hits / area
+        // Center-first order also breaks ties between equally visible primitives.
+        let best = 0
+        let anchor = 0
+        for (let i = 0; i < hits; i++) {
+          const f = faces[visible[i]]
+          const id = primitive[f]
+          if (counts[id] > best) {
+            best = counts[id]
+            anchor = f
+          }
+          counts[id] = 0
+        }
+        face[q] = anchor
+        owner[q] = motion ? motion[anchor - 1] + 1 : 1
+        if (reference) regions[q] = reference[anchor - 1] + 1
+        const id = primitive[anchor]
+        let used = 0
+        for (let i = 0; i < hits; i++) {
+          const k = visible[i]
+          if (primitive[faces[k]] === id) visible[used++] = k
+        }
+        color[q] = choose(rgba, visible, used, textured[id])
+        if (!color[q]) {
+          mask[q] = 1
+          refine = true
+          color[q] = choose(rgba, visible, used)
+        }
+      }
+    if (refine) {
+      // Re-test depth against every occluder, then restrict shading to the
+      // already selected primitive. Never change coverage or invent a fill.
+      const high = resample(mask)
+      for (let q = 0; q < pixels; q++) {
+        if (!mask[q]) continue
+        const id = primitive[face[q]]
+        const start = (Math.floor(q / n) * width * 2 + (q % n)) * S * 2
+        let hits = 0
+        for (let i = 0; i < fine.length; i++) {
+          const k = start + fine[i]
+          if (primitive[high.faces[k]] === id) visible[hits++] = k
+        }
+        if (hits) color[q] = choose(high.rgba, visible, hits)
+      }
+    }
+    return { cover, owner, color, regions, face }
+  }
+}

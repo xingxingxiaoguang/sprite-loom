@@ -43,7 +43,7 @@ export function decisionScope(count, total) {
   return count * 4 > total ? 'loop' : 'segment'
 }
 
-export function recover(cache, camera, n, reference, projected) {
+export function recover(cache, camera, n, reference, projected, inner) {
   const { detected } = detectPulses(cache, camera, n)
   const fallback = (reason) => ({ base: projected, info: { detected, reason } })
   if (!detected.length) return fallback('clean')
@@ -58,7 +58,7 @@ export function recover(cache, camera, n, reference, projected) {
   }
   const fit = fitRegions(normal, camera, n, cache.positions[0])
   if (!fit.groups && scope === 'loop') return fallback('unfitted')
-  const raster = cacheRaster(normal, fit, camera, n, 4, reference.faces)
+  const raster = cacheRaster(normal, fit, camera, n, 4, reference.faces, inner)
   const samples = projected.slice()
   good.forEach((original, i) => {
     raster.project(i)
@@ -67,6 +67,7 @@ export function recover(cache, camera, n, reference, projected) {
   const proposal = proposeContinuity(cache, camera, n, reference, {
     samples,
     fit,
+    inner,
     firstClean: good[0],
     detected,
   })

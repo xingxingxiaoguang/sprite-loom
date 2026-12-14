@@ -3,7 +3,7 @@ import { fitRegions } from './motion/rigid.js'
 import { makeReview, choicesFor, selectedSamples } from './review.js'
 import { recover } from './motion/recovery.js'
 import { renderFrames } from './render/output.js'
-import { defaults } from '../settings.js'
+import { defaults, innerStyle } from '../settings.js'
 
 // The workbench, library and same-pose sensitivity probe use one solver.
 // The latter can perturb the captured positions without evaluating the rig again.
@@ -12,8 +12,10 @@ export async function bakeCache(cache, camera, options, diagnostic, progress = (
   const { size: n, frames: T, outline, protect, edgeStrength } = settings
   if (!Number.isFinite(edgeStrength) || edgeStrength < 0 || edgeStrength > 100)
     throw new Error('边缘稳定强度应在 0 到 100 之间')
+  const style = innerStyle(settings)
+  const inner = style.innerStrength && (style.innerDepth || style.innerCrease) ? style : null
   const fit = fitRegions(cache, camera, n)
-  const pass = cacheRaster(cache, fit, camera, n, 4)
+  const pass = cacheRaster(cache, fit, camera, n, 4, null, inner)
   const raw = [],
     projected = [],
     weight = new Uint32Array(fit.groups + 1)
@@ -39,12 +41,12 @@ export async function bakeCache(cache, camera, options, diagnostic, progress = (
     diagnostic,
   }
   const recovery = protect
-    ? recover(cache, camera, n, fit, projected)
+    ? recover(cache, camera, n, fit, projected, inner)
     : { base: projected, info: { reason: 'disabled', detected: [] } }
   progress(0.92)
   result.recovery = recovery.info
   const { base, candidate } = recovery
-  const output = { ...context, edgeStrength }
+  const output = { ...context, edgeStrength, inner }
   const original = renderFrames(base, output)
   result.stable = original
   if (candidate) {

@@ -167,6 +167,8 @@ export function libraryPanel({ install, save }) {
   }
   let revision = 0
   function filters() {
+    const tags = new Set(records.flatMap((r) => r.clips.map((c) => c.tag)))
+    for (const tag of tags) $('motionFilter').add(new Option(tag, tag))
     const kinds = ['', ...new Set(records.map((r) => r.kind))]
     for (const kind of kinds) {
       const b = document.createElement('button')

@@ -1,4 +1,5 @@
 import { renderFrames } from './render/output.js'
+import { innerStyle } from '../settings.js'
 
 // Frame numbers in review files are one-based. Bind decisions to the input,
 // settings, actual alternatives and frame ranges, never to a display name.
@@ -10,7 +11,7 @@ async function digest(bytes) {
 export async function makeReview(options, { scope, events }, base, candidate) {
   const schema = 'spriteloom.review'
   const { model, action, size, frames, file, outline, edgeStrength, protect } = options
-  const source = { model, action, size, frames, outline, edgeStrength, protect }
+  const source = { model, action, size, frames, outline, edgeStrength, protect, ...innerStyle(options) }
   if (file) {
     source.asset = await digest(file)
     source.clipIndex = options.clipIndex ?? 0

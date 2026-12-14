@@ -3,6 +3,8 @@
 import fs from 'node:fs'
 import { createHash } from 'node:crypto'
 import { Euler, Quaternion } from 'three'
+import { unzipSync } from 'fflate'
+import { appendMotions } from './motions.js'
 import { catalog, library, sourceDir } from './paths.js'
 
 const digest = (data) => createHash('sha256').update(data).digest('hex')
@@ -165,14 +167,40 @@ function flight(j, bytes, variant, actions) {
   return bin
 }
 
-// sources.json is a read-only recipe. Never rewrite its hashes while importing.
-fs.mkdirSync(library, { recursive: true })
-for (const { relative, sourceHash, hash, id, sourceId, pack, actions, ratio, flightVariant } of catalog) {
+function verified({ relative, sourceHash }) {
   const bytes = fs.readFileSync(sourceDir + '/' + relative)
   if (digest(bytes) !== sourceHash) throw Error('Source hash mismatch: ' + relative)
-  const [j, raw] = unpack(bytes)
+  return bytes
+}
+
+const archives = new Map()
+function addPack(j, raw, pack) {
+  if (!archives.has(pack)) {
+    const wanted = new Set(pack.sets.map((s) => s.file))
+    const files = unzipSync(verified(pack), {
+      filter: (f) => wanted.has(f.name) && f.originalSize <= 24 * 1024 * 1024,
+    })
+    archives.set(pack, files)
+  }
+  let bin = pad(raw)
+  for (const { file, actions } of pack.sets) {
+    const data = archives.get(pack)[file]
+    if (!data) throw Error('Missing motion file: ' + file)
+    const [source, bytes] = unpack(Buffer.from(data))
+    appendMotions(j, source, actions, bin.length)
+    bin = Buffer.concat([bin, pad(bytes)])
+  }
+  return bin
+}
+
+// sources.json is a read-only recipe. Never rewrite its hashes while importing.
+fs.mkdirSync(library, { recursive: true })
+for (const entry of catalog) {
+  const { relative, hash, id, sourceId, pack, actions, ratio, flightVariant, motionPack } = entry
+  const [j, raw] = unpack(verified(entry))
   if (ratio && id !== sourceId) proportion(j, raw, ratio)
-  const bin = pack === 'shipsGL' ? flight(j, raw, flightVariant, actions) : raw
+  let bin = pack === 'shipsGL' ? flight(j, raw, flightVariant, actions) : raw
+  if (motionPack) bin = addPack(j, bin, motionPack)
   const available = j.animations
   j.animations = actions.map((key) => {
     const a = available.find((x) => x.name === key)

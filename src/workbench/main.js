@@ -27,7 +27,7 @@ const client = createBakeClient({
     current = { ...input, clip }
     controls.complete(clip, config)
     player.load(clip, config, changed)
-    review.load(clip)
+    review.load(clip, changed)
     downloads.enable(true)
   },
 })

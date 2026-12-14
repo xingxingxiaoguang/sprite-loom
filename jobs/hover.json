@@ -1,0 +1,11 @@
+{
+  "defaults": { "clip": "Hover" },
+  "clips": [
+    { "id": "striker", "source": "library:shipsgl-striker" },
+    { "id": "zenith", "source": "library:shipsgl-zenith" },
+    { "id": "bob", "source": "library:shipsgl-bob" },
+    { "id": "challenger", "source": "library:shipsgl-challenger" },
+    { "id": "pancake", "source": "library:shipsgl-pancake" },
+    { "id": "dispatcher", "source": "library:shipsgl-dispatcher" }
+  ]
+}

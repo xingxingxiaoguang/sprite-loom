@@ -1,0 +1,8 @@
+{
+  "defaults": { "source": "library:adventurers-knight", "clip": "Running_A" },
+  "clips": [
+    { "id": "plain" },
+    { "id": "auto", "innerStrength": 55 },
+    { "id": "plum", "innerStrength": 85, "innerColor": "#321b48", "innerAdaptive": false }
+  ]
+}

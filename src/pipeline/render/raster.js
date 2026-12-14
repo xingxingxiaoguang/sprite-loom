@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { primitiveMap, resolvePixels } from './resolve.js'
+import { innerEdges } from './inner.js'
 
 // Vertices are projected once per pose. The two paths share geometry, depth
 // testing, palette and coverage filtering. Only the sampling phase changes.
@@ -11,16 +13,16 @@ function screenMatrix(camera, n) {
   viewport.setPosition(n / 2, n / 2, 0).multiply(vp)
   return viewport
 }
-function createPass(n, S, meshes, reference = false) {
+function createPass(n, S, meshes, inner) {
   const H = n * S
-  const region = reference ? new Uint16Array(H * H) : null
+  const surface = inner?.innerCrease ? new Float32Array(H * H * 3) : null
   const depth = new Float64Array(H * H),
-    owners = new Uint16Array(H * H),
+    faces = new Uint32Array(H * H),
     rgba = new Uint32Array(H * H)
-  function raster(aligned) {
+  function raster(aligned, normals, mask) {
     depth.fill(-Infinity)
-    owners.fill(0)
-    for (const { index, batches, data: v, offsets, reference: labels, owners: faceOwners } of meshes) {
+    faces.fill(0)
+    for (const { index, batches, data: v, offsets, faceStart, start: first } of meshes) {
       const delta = aligned ? offsets : null
       for (const { start, count, ramp, sample } of batches) {
         for (let i = start; i < start + count; i += 3) {
@@ -44,90 +46,93 @@ function createPass(n, S, meshes, reference = false) {
             x1 = Math.min(H - 1, Math.floor(Math.max(ax, bx, cx) - 0.5))
           const y0 = Math.max(0, Math.ceil(Math.min(ay, by, cy) - 0.5)),
             y1 = Math.min(H - 1, Math.floor(Math.max(ay, by, cy) - 0.5))
-          for (let y = y0; y <= y1; y++)
-            for (let x = x0; x <= x1; x++) {
-              const rx = x + 0.5 - ax,
-                ry = y + 0.5 - ay
-              const u = (rx * vy - ry * vx) / det,
-                w = (ry * ux - rx * uy) / det,
-                r = 1 - u - w
-              if (u < 0 || w < 0 || r < -1e-9) continue
-              const k = y * H + x,
-                z = v[a + 2] * r + v[b + 2] * u + v[c + 2] * w
-              if (z <= depth[k] + 1e-10) continue
-              const tone = v[a + 3] * r + v[b + 3] * u + v[c + 3] * w
-              depth[k] = z
-              owners[k] = faceOwners[i / 3] + 1
-              if (region) region[k] = labels[i / 3] + 1
-              const band = tone < -0.14 ? 0 : tone < 0.22 ? 1 : tone < 0.68 ? 2 : 3
-              rgba[k] = sample ? sample(a >> 1, b >> 1, c >> 1, r, u, w, band) : ramp[band]
+          // The first pass scans the whole box. During refinement skip
+          // unrequested cells before entering either subpixel loop.
+          for (let y = y0; y <= y1; ) {
+            const row = Math.floor(y / S)
+            const bottom = mask ? Math.min(y1, (row + 1) * S - 1) : y1
+            for (let x = x0; x <= x1; ) {
+              const col = Math.floor(x / S)
+              const right = mask ? Math.min(x1, (col + 1) * S - 1) : x1
+              if (!mask || mask[row * n + col]) {
+                for (let sy = y; sy <= bottom; sy++)
+                  for (let sx = x; sx <= right; sx++) {
+                    const rx = sx + 0.5 - ax,
+                      ry = sy + 0.5 - ay
+                    const u = (rx * vy - ry * vx) / det,
+                      w = (ry * ux - rx * uy) / det,
+                      r = 1 - u - w
+                    if (u < 0 || w < 0 || r < -1e-9) continue
+                    const k = sy * H + sx,
+                      z = v[a + 2] * r + v[b + 2] * u + v[c + 2] * w
+                    if (z <= depth[k] + 1e-10) continue
+                    const tone = v[a + 3] * r + v[b + 3] * u + v[c + 3] * w
+                    depth[k] = z
+                    if (aligned && surface) {
+                      const ia = (first + (a >> 2)) * 3
+                      const ib = (first + (b >> 2)) * 3
+                      const ic = (first + (c >> 2)) * 3
+                      const nx = normals[ia] * r + normals[ib] * u + normals[ic] * w
+                      const ny = normals[ia + 1] * r + normals[ib + 1] * u + normals[ic + 1] * w
+                      const nz = normals[ia + 2] * r + normals[ib + 2] * u + normals[ic + 2] * w
+                      normal
+                        .set(nx, ny, nz)
+                        .normalize()
+                        .toArray(surface, 3 * k)
+                    }
+                    faces[k] = faceStart + i / 3 + 1
+                    const band = tone < -0.14 ? 0 : tone < 0.22 ? 1 : tone < 0.68 ? 2 : 3
+                    rgba[k] = sample ? sample(a >> 1, b >> 1, c >> 1, r, u, w, band) : ramp[band]
+                  }
+              }
+              x = right + 1
             }
+            y = bottom + 1
+          }
         }
       }
     }
-    const regions = region ? new Uint16Array(n * n) : null
-    const cover = new Float32Array(n * n),
-      owner = new Uint16Array(n * n),
-      color = new Uint32Array(n * n)
-    const colors = new Uint32Array(S * S),
-      freq = new Uint8Array(S * S),
-      ids = new Uint16Array(S * S)
-    for (let y = 0; y < n; y++)
-      for (let x = 0; x < n; x++) {
-        const q = y * n + x
-        let hits = 0,
-          unique = 0,
-          best = 0
-        for (let sy = 0; sy < S; sy++)
-          for (let sx = 0; sx < S; sx++) {
-            const k = (y * S + sy) * H + x * S + sx
-            if (!owners[k]) continue
-            hits++
-            let j = 0
-            while (j < unique && (colors[j] !== rgba[k] || ids[j] !== owners[k])) j++
-            if (j === unique) {
-              colors[j] = rgba[k]
-              ids[j] = owners[k]
-              freq[j] = 0
-              unique++
-            }
-            if (++freq[j] > best) {
-              if (region) regions[q] = region[k]
-              best = freq[j]
-              owner[q] = owners[k]
-              color[q] = rgba[k]
-            }
-          }
-        cover[q] = hits / (S * S)
-      }
-    return { cover, owner, color, regions }
+    return { faces, rgba, depth, surface }
   }
   return raster
 }
 
 // Raw and stabilized samples share the immutable vertex cache.
-export function cacheRaster(cache, fit, camera, n, S, referenceFaces = null) {
+export function cacheRaster(cache, fit, camera, n, S, referenceFaces = null, inner = null) {
   const projection = screenMatrix(camera, n),
     data = new Float64Array(cache.count * 4)
   const offsets = new Float64Array(cache.count * 2)
   const meshes = cache.layouts.map((l) => ({
     ...l,
     data: data.subarray(l.start * 4, (l.start + l.count) * 4),
-    owners: fit.faces.subarray(l.faceStart),
-    reference: referenceFaces?.subarray(l.faceStart),
     offsets: offsets.subarray(l.start * 2),
   }))
-  const raster = createPass(n, S, meshes, !!referenceFaces)
+  // Convert orthographic NDC depth gaps to a common 64 px reference scale.
+  const depthScale = ((camera.far - camera.near) * 32 * camera.zoom) / (camera.right - camera.left)
+  const resolve = resolvePixels(n, S, primitiveMap(cache), fit?.faces, referenceFaces)
+  const pass = createPass(n, S, meshes, inner)
+  let normals, dense
+  function raster(aligned) {
+    const grid = pass(aligned, normals)
+    const sample = resolve(grid, (mask) => {
+      dense ??= createPass(n, S * 2, meshes, null)
+      return dense(aligned, normals, mask)
+    })
+    if (aligned && inner) sample.edges = innerEdges(grid.depth, grid.surface, n, S, depthScale, inner)
+    return sample
+  }
   function project(t) {
+    normals = cache.normals[t]
     const points = cache.positions[t],
-      normals = cache.normals[t],
-      track = fit.tracks[t]
+      track = fit?.tracks[t]
     for (let k = 0; k < cache.count; k++) {
       const i = 4 * k
       temp.fromArray(points, 3 * k).applyMatrix4(projection)
-      const shift = track[fit.ids[k]]
-      offsets[k * 2] = shift.dx * fit.weights[k]
-      offsets[k * 2 + 1] = shift.dy * fit.weights[k]
+      if (track) {
+        const shift = track[fit.ids[k]]
+        offsets[k * 2] = shift.dx * fit.weights[k]
+        offsets[k * 2 + 1] = shift.dy * fit.weights[k]
+      }
       data[i] = temp.x
       data[i + 1] = temp.y
       data[i + 2] = temp.z

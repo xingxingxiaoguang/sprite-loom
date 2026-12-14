@@ -2,6 +2,8 @@
 
 [运行任务](ai-workflow.md) · [计划与取舍](../PLAN.md) · [稳定性证据](measurements/stability.md)
 
+本文描述 `13652aa` 的现行实现。角色工程、共享时间表、独立原始对照与整套交付的设计及删除清单见[下一版实施手册](production-roadmap.md)。旧接口可直接替换。
+
 ## 一条数据流
 
 ```text

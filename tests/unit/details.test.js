@@ -173,7 +173,14 @@ test('weighted competition is order-independent and respects every backing contr
   }
   assert.deepEqual(render([a, b]).status, ['changed', 'conflict'])
   assert.deepEqual(render([b, a]).edits, render([a, b]).edits)
-  assert.deepEqual(render([{ ...a, weight: 1 }, b]).status, ['weight', 'changed'])
+  const passive = { ...a, weight: 1 }
+  assert.deepEqual(render([passive, b]).status, ['weight', 'changed'])
+  // A registered source that already contributed to the winning color
+  // reserves its neighborhood, even if it cannot request a new mark.
+  base.tags[0] = 'a'
+  assert.deepEqual(render([b]).status, ['changed'])
+  assert.deepEqual(render([passive, b]).status, ['kept', 'conflict'])
+  assert.deepEqual(render([b, passive]).edits, [])
   base.tags[0] = 'button'
   assert.deepEqual(render([a, b]).status, ['blocked', 'changed'])
   assert.deepEqual(render([{ ...a, over: ['cloth', 'button'] }, b]).status, ['changed', 'conflict'])

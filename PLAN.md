@@ -2,11 +2,11 @@
 
 ## 当前进度
 
-2026-12-16 · **P4 [共格时的组内优先级](docs/measurements/shared-priority.md)已完成研究。逐帧方案 C 未通过。唯一下一步是固定[只补连续缺口的 D](tests/fixtures/shared-priority.js)，用正装女士和庄园领主的 Punch_Right、Kick_Left、Interact 做独立验证。**
+2026-12-16 · **P4 [共格补点的独立复验](docs/measurements/shared-transfer.md)已完成，不推广。唯一下一步是从正装女士 Punch_Right 第 12 帧 (68, 31) 入手，查已有独立位置的眼点为什么仍难辨认。**
 
-本轮基线 `66ccbd3`。按[原生尺度](docs/measurements/native-size.md)在 128 格画幅标定待机首姿高 90 px。若眼部贡献全与眉共格，C 允许主笔在当帧更强且获准的格子独立表达。正装女士行走有效，跑步出现新增闪动。D 只接通已有独立眼点之间、每帧有合法候选的完整缺口。原八段已开放，不能事后改选 D 并据此宣告通过。保留 CPU 自动渲染、[局部布局重放](docs/measurements/pose-layout.md)、可选权重与[单点避让](docs/measurements/part-transfer.md#单点避让)。未改生产代码与标注格式。暂缓自动挖空、通用移位与低密度微移。
+本轮基线 `a988024`。按[原生尺度](docs/measurements/native-size.md)在 128 格画幅标定待机首姿高 90 px。共格时逐帧争取独立眼点会在跑步中引入闪动。只补完整缺口可减少显隐切换，独立复验六段却只在一人一段动作增加三格。停止这一方向，保留 CPU 自动渲染、[局部布局重放](docs/measurements/pose-layout.md)、可选权重和[单点避让](docs/measurements/part-transfer.md#单点避让)。未改生产代码与标注格式。暂缓自动挖空、通用移位与低密度微移。
 
-下个裁决从 `node --test tests/unit/shared-priority.test.js` 与[八段复验](docs/measurements/shared-priority.md#复验)恢复两人的镜头锁、标注和原时钟。新六段不重选源块、不调 16 倍权重。用单次动作边界检查 D 对 B 的实际增量，原速核对头部转向、遮挡、首尾、位置与颜色闪动。若两个角色都触发，且跨动作可读性改善、无误伤和新增闪动，才考虑进入共享管线的可选验证。无法匹配原始工程时先核实运动恢复与取景。触发不足、需逐段重标或出现误伤时结束该方向，回到 P4 选题。
+P4 重判后，优先查能影响整块结构的明暗关系，停止按单个点的存活数调参。从[六段复验](docs/measurements/shared-transfer.md#复验)的自动成品出发，只读核对该眼及近邻的源色、可见性、受光档与最终颜色。先看转身前后原速，再辨别是源上本就贴发、真实遮挡，还是选色后失去明暗层次。冻结判据后用另一角色检查。只有多个角色都能看到同类损伤且有办法保护发梢、高光和表情，才试局部明暗约束。不能复现就结束该分支，回到 P4 创作任务选题。
 
 主题配色停在[分组只读验证](docs/measurements/color-groups.md)，待细节裁决后重判。恢复时从 `tests/unit/palette.test.js` 的同组显示色票序独立性开始。P2 保持收束，[P3 已验收](docs/measurements/directions.md)。
 
@@ -16,10 +16,10 @@
 | --- | --- |
 | 最终交付 | 一份可编辑的角色工程生成可直接切换动作和方向的游戏动画。取景、落点、时间、配色可复用，改一次能重新交回整套。 |
 | 今天能交付什么 | [角色工程](docs/ai-workflow.md#从一个-glb-交付动作集)支持单向或四向、多动作、枢轴、时间编排、锁定取景、细节标注、定向复核和撤销重做。库和普通 GLB 共用交付入口。工作台可直接读 `game/` 的 PNG 与 JSON 或单角色 ZIP。`author/` 留本机。 |
-| 可信起点 | 分支 `codex/sprite-loom`。`3049347` 收束 P2，`9b3478a` 统一四向交付，`48dc128` 交付可选细节权重，`a38ba0d` 分开控制画幅与密度，`fa15f58` 分离可见来源与布局，`66ccbd3` 验证[眉眼间隙](docs/measurements/feature-gap.md)。本轮夹具与记录一起入库，无待合入候选。核对 Git 与[库标识](docs/init.md#本批离线复现标识)。 |
-| 关键发现 | [八段共格对照](docs/measurements/shared-priority.md#跨动作裁决)中，B 有 114 帧独立眼点，C 有 152 帧，但跑步新增闪动。D 在五段连续缺口中补回 20 帧，显隐切换由 32 次降到 22 次。这个性质不能保证位置与颜色稳定。 |
+| 可信起点 | 分支 `codex/sprite-loom`。`3049347` 收束 P2，`9b3478a` 统一四向交付，`48dc128` 交付可选细节权重，`a38ba0d` 分开控制画幅与密度，`fa15f58` 分离可见来源与布局，`66ccbd3` 验证[眉眼间隙](docs/measurements/feature-gap.md)，`a988024` 保留[主次笔画实验](docs/measurements/shared-priority.md)。无待合入候选。核对 Git 与[库标识](docs/init.md#本批离线复现标识)。 |
+| 关键发现 | [六段对照](docs/measurements/shared-transfer.md#结果)中，现有权重使独立眼点从 73 帧增至 90 帧，时序版只能增至 93 帧。正装女士出拳第 12 帧的眼点已胜出，32 档有 839 个眼部样本，但上方与右侧颜色都很深。 |
 | 恢复条件 | [流星号接缝左邻格仍闪动，挑战者号与信使号翻滚候选略增](docs/measurements/area.md#日常回归)。若能在新增位置区分欠采样与真实变化，并保住转光、金色、遮挡和成本，才重开 P2。原留出两段未触发面积采样，补测八段均触发。未做整库盲评或引擎测速。 |
-| 下一裁决 | 仅接通有独立眼点作两端的完整缺口，在未调动作上是否有足够的实际收益，值得成为作者可选工具？ |
+| 下一裁决 | 在原位已有明确眼点时，选色或光照归纳是否反复使它与邻近部件难以区分？ |
 
 ### 接手检查
 
@@ -69,7 +69,7 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 | P1 表面追踪 | 已完成。[几何点与胜出色样本回投](docs/measurements/trace.md)，只读 | 若出现跨遮挡借色、错误邻接或失去来源的样本，先查对应关系。几何代表面、颜色贡献面与语义部件应分开。 |
 | P2 局部稳定性 | 已收束。[取证](docs/measurements/votes.md)通过，[同面平均](docs/measurements/footprint.md)撤回，[单档离散面积选色](docs/measurements/area.md)保留 | 新增闪回有可分离的成因且不损失真实转光时再判。 |
 | P3 角色工程 | **已验收。** [1.1 双动作包](docs/measurements/action-set.md)、[1.2 时间与取景](docs/measurements/timing.md)、[1.3 改稿](docs/measurements/revision.md)、[1.4 四向与整库](docs/measurements/directions.md) | 新能力仍按真实交付包独立读回，保护同相位换向和改稿边界。 |
-| P4 角色级创作 | [原生尺度](docs/measurements/native-size.md)与[局部布局重放](docs/measurements/pose-layout.md)已验收。[一次划区](docs/measurements/color-groups.md)通过只读验证，暂停换色。[细节权重](docs/measurements/details.md)保留为可选工具。 | [跨角色复用](docs/measurements/part-transfer.md)不足以推广固定选版。暂停自动挖空和逐帧补点，独立验证[只补连续缺口](docs/measurements/shared-priority.md#时序约束能保证什么)。恢复换色时核对明暗、色组隔离与冲突处理。 |
+| P4 角色级创作 | [原生尺度](docs/measurements/native-size.md)与[局部布局重放](docs/measurements/pose-layout.md)已验收。[一次划区](docs/measurements/color-groups.md)通过只读验证，暂停换色。[细节权重](docs/measurements/details.md)保留为可选工具。 | [固定选版](docs/measurements/part-transfer.md)与[共格补点](docs/measurements/shared-transfer.md)未通过推广。先核对已有笔画和邻近来源的明暗关系。恢复换色时核对明暗、色组隔离与冲突处理。 |
 
 原 2.1 的独立对照与局部可见性已进入 P0、P1。原 2.2 的换色隔离有基础夹具，跨动作表面引用、语义色组与完整改色验收仍保留在[手册](docs/production-roadmap.md#表面与配色边界)。单次追踪的面号不能直接作为长期角色标识。
 
@@ -140,3 +140,4 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 | 2026-12-16 | 按用户提出的 CPU 采样与布局分层推进 P4。[三档远行者](docs/measurements/pose-layout.md)在 90 px 站姿下复放 432 帧次匹配独立烘焙，15 套工程 175 个文件与基线相同。局部重放每 24 帧约 0.21–0.39 毫秒，不含采样与交付。10 倍时 67 次邻接冲突仅一次有合格备选，暂缓换格。105 项无库、29 项带库、默认构建、175 组规格形变、48 组起点、148 条目抽烘通过。未做独立角色验证、人评或整库重烘。 |
 | 2026-12-16 | [眉眼间隙](docs/measurements/feature-gap.md)在两人 192 个部件对与帧的组合中确认 63 例丢失。沿用选色器把局部采样提至 32 × 32 后，62 例仍粘连，1 例缺笔。正装女士 16 例共格中有 15 例无法仅让回肤色并保住两笔。保留只读夹具，否决自动挖空。含工程交付复验约 11 秒。108 项无库、29 项带库和默认构建通过。未改生产逻辑，未验跨风格、眨眼或人评。 |
 | 2026-12-16 | [组内优先级](docs/measurements/shared-priority.md)在正装女士行走中把独立眼点从单独加权的 17 帧增至 24 帧。逐帧版在跑步第 8 帧一票翻转，停止推广。保留只补连续缺口的研究候选，等待新动作。领主挥手有原有运动补偿警告。768 帧次显示核对、111 项无库、29 项带库、默认构建、175 组规格形变、48 组起点和 148 条目抽烘通过。复验约 19 秒。未改生产与库，未验人评或跨风格复用。 |
+| 2026-12-16 | `a988024` 基线的[六段独立复验](docs/measurements/shared-transfer.md)未通过。D 仅在庄园领主出拳第 5–7 帧新增眼点，正装女士没有触发，停止共格补点。共 576 帧次显示核对，固定动作与前轮复跑数据逐字节一致，新六段复验约 18.52 秒。无新警告，未做人评。只更新测量和交接，转向已有结构的明暗取证。 |

@@ -59,7 +59,7 @@ D 比 B 多 20 帧，共接通 5 段，独立眼点切换从 32 减到 22。按�
 
 ## 复验
 
-无库运行 `node --test tests/unit/shared-priority.test.js`。[初始化库](../init.md)后在仓库根目录执行下方命令，输出到新目录。每行依次列出动作、版本、独立帧数、32 档最强格命中帧数、显隐切换次数、单帧提示数、相对 B 新增的提示。提示中依次为从 1 开始的帧号、格号 `128*y+x` 和当前是否占格。旁存的 JSON 含眼眉位置、8 档与 32 档眼部样本数和 B、C、D 相对于 A 的逐帧改色。实验限定本次两人八段，不用于替代工程的复核和改稿。
+无库运行 `node --test tests/unit/shared-priority.test.js`。[初始化库](../init.md)后在仓库根目录执行下方命令，输出到新目录。默认重跑本次两人八段，后续的[六段独立复验](shared-transfer.md)只换输入动作。每行依次列出动作、版本、独立帧数、32 档最强格命中帧数、显隐切换次数、单帧提示数、相对 B 新增的提示。提示中依次为从 1 开始的帧号、格号 `128*y+x` 和当前是否占格。旁存的 JSON 含眼眉位置、8 档与 32 档眼部样本数和 B、C、D 相对于 A 的逐帧改色。实验不替代工程的复核和改稿。
 
 ```sh
 node --input-type=module <<'JS'
@@ -68,18 +68,21 @@ import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 mkdirSync('assets/runs',{recursive:true})
 const read=f=>JSON.parse(readFileSync(f)),dir=mkdtempSync('assets/runs/priority-')
+const fresh=process.env.LOOM_GAP_TRANSFER==='1'
 console.log(dir)
 const specs={formal:['womgl-formal','0/1/1','0/1/0','0/0/0'],lord:['womgl-medieval','2/2/1','2/2/0','2/0/0']}
 function bake(name,transfer=false){
  const [source,detail,secondary,face]=specs[name],job=read('jobs/native-size.json')
  job.source='library:'+source
  job.actions.length=2
- const path=dir+'/'+name+(transfer?'-more':'')
+ const path=dir+'/'+name+(transfer?(fresh?'-check':'-more'):'')
  const run=(...out)=>JSON.parse(execFileSync(process.execPath,['scripts/cli/spriteloom.js','project','-',...out],{input:JSON.stringify(job)}))
  if(transfer){
   delete job.pixelsPerUnit
   job.framing=read(dir+'/'+name+'/author/report.json').framing
-  job.actions=[{id:'run',clip:'Run',loop:true},{id:'wave',clip:'Wave',loop:false}]
+  job.actions=fresh
+    ? ['Punch_Right','Kick_Left','Interact'].map((clip,i)=>({id:['punch','kick','interact'][i],clip,loop:false}))
+    : [{id:'run',clip:'Run',loop:true},{id:'wave',clip:'Wave',loop:false}]
  }else{
   const view=run()
   assert.deepEqual(view.errors,[])
@@ -221,12 +224,15 @@ function score(frames,k,loop){
  return {independent:independent.filter(Boolean).length,peak:frames.filter(hits).length,flips,flash}
 }
 for(const id of ['formal','lord'])for(const more of [false,true]){
- const options=bake(id,more),out=await runTrial(options)
+ const options=bake(id,more)
+ if(fresh&&!more)continue
+ const out=await runTrial(options)
  writeFileSync(options.path+'.json',JSON.stringify(out))
  for(const [clip,frames]of Object.entries(out)){
-  const b=score(frames,'b',clip!=='wave')
+  const loop=clip!=='wave'&&!fresh
+  const b=score(frames,'b',loop)
   for(const k of 'abcd'){
-   const s=score(frames,k,clip!=='wave')
+   const s=score(frames,k,loop)
    console.log(clip,k,s.independent,s.peak,s.flips.length,s.flash.length,s.flash.filter(h=>!b.flash.includes(h)))
   }
   console.log('C',frames.flatMap((e,t)=>e.c&&!e.b?[t+1]:[]),'D',frames.flatMap((e,t)=>e.d&&!e.b?[t+1]:[]))

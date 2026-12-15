@@ -30,7 +30,7 @@ export function list(query = '') {
   return { libraryReady: libraryEntries().length > 0, sources }
 }
 
-function bytes(file) {
+export function glbBytes(file) {
   if (!/\.glb$/i.test(file) || statSync(file).size > 24 * 1024 * 1024)
     throw Error('请使用不超过 24 MiB 的自包含 GLB')
   return new Uint8Array(readFileSync(file)).buffer
@@ -40,7 +40,7 @@ async function clipsIn(file) {
   return data.animations.map((c, i) => ({ name: c.name || '动画 ' + (i + 1), duration: c.duration }))
 }
 export async function inspect(file) {
-  return { source: resolve(file), clips: await clipsIn(bytes(file)) }
+  return { source: resolve(file), clips: await clipsIn(glbBytes(file)) }
 }
 
 export async function resolveInput({ source, clip, action = 'motion', sharedView }, base) {
@@ -61,7 +61,7 @@ export async function resolveInput({ source, clip, action = 'motion', sharedView
   } else if (sharedView !== undefined) throw Error('sharedView 仅供库内角色使用')
   if (action !== 'motion') throw Error('GLB 通过 clip 选择内置动作')
   const path = entry ? library + entry.id + '.glb' : resolve(base, source)
-  const file = bytes(path)
+  const file = glbBytes(path)
   if (entry && createHash('sha256').update(new Uint8Array(file)).digest('hex') !== entry.assetHash)
     throw Error('模型与角色索引不匹配')
   let clipIndex = clip ?? 0

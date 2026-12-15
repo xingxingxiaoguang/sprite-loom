@@ -3,6 +3,15 @@ import { Matrix3, Vector3 } from 'three'
 import { skinnedNormals, localNormal } from './skin.js'
 import { batchesFor } from './materials.js'
 
+export const bufferLimit = 192 * 1024 * 1024
+
+export function captureBytes(count, frames) {
+  const bytes = count * 24 * frames
+  if (!count) throw new Error('未找到可用顶点')
+  if (bytes > bufferLimit) throw new Error('顶点缓存超过 192 MiB，请减少总帧数或简化网格')
+  return bytes
+}
+
 // The cache is the boundary between animation evaluation and motion fitting.
 // It contains no Object3D, bone, hierarchy or animation track references.
 export function captureGeometry(world, T, progress = () => {}) {
@@ -23,9 +32,7 @@ export function captureGeometry(world, T, progress = () => {}) {
     count += vertices
     triangles += (index?.length || vertices) / 3
   })
-  const bytes = count * 24 * T
-  if (!count) throw new Error('未找到可用顶点')
-  if (bytes > 192 * 1024 * 1024) throw new Error('顶点缓存超过 192 MiB，请减少总帧数或简化网格')
+  const bytes = captureBytes(count, T)
   const topology = new Uint32Array(triangles * 3)
   for (const { index, start, count, faceStart } of layouts) {
     for (let i = 0; i < (index?.length || count); i++)

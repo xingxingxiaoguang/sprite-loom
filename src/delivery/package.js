@@ -1,5 +1,6 @@
 import { sequenceSpec } from './atlas.js'
-import { comparisonColumns, comparisonPng, sheetPng, sheetLayout, sequenceZip } from './images.js'
+import { comparisonColumns, comparisonPng, sheetPng, sequenceZip } from './images.js'
+import { sheetLayout } from '../settings.js'
 import { reviewPages } from './review.js'
 import { selected } from '../pipeline/review.js'
 import { frameRate } from '../timing.js'

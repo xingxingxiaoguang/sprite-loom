@@ -1,4 +1,5 @@
 import { bakeJobs, decide } from './jobs.js'
+import { runProject } from './project.js'
 import { traceJob } from './trace.js'
 import { list, inspect } from './sources.js'
 import { defaults, format, sizes, frameCounts } from '../../src/settings.js'
@@ -8,11 +9,13 @@ const help = {
   commands: [
     'list [filter]',
     'inspect <file.glb>',
+    'project <project.json|-> [new-directory]',
     'trace <job.json|->',
     'bake <jobs.json|-> <new-directory>',
     'decide <run-directory> <new-directory> <id:event=choice> ...',
   ],
   example: 'npm run -s loom -- bake jobs/demo.json assets/runs/demo',
+  project: { example: 'jobs/action-set.json', source: 'file.glb', preflight: '省略输出目录只做预检', frames: '正整数，默认 24' },
   defaults: { ...format, ...defaults },
   sizes,
   frameCounts,
@@ -25,6 +28,7 @@ async function run() {
   if (['help', '--help', '-h'].includes(command)) return help
   if (command === 'list' && args.length <= 1) return list(...args)
   if (command === 'inspect' && args.length === 1) return inspect(args[0])
+  if (command === 'project' && (args.length === 1 || args.length === 2)) return runProject(...args)
   if (command === 'trace' && args.length === 1) return traceJob(args[0])
   if (command === 'bake' && args.length === 2) return bakeJobs(...args)
   if (command === 'decide' && args.length >= 3) return decide(args[0], args[1], args.slice(2))

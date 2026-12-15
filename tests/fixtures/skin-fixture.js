@@ -47,6 +47,10 @@ export async function skinFixture({ pulse = false, bursts = false } = {}) {
     tracks.push(new T.VectorKeyframeTrack('movingJoint.scale', times, scales))
   }
   const clip = new T.AnimationClip('test', 1, tracks)
+  return exportAnimated(mesh, [clip])
+}
+
+export async function exportAnimated(mesh, animations) {
   const initial = globalThis.FileReader
   if (!initial)
     globalThis.FileReader = class {
@@ -56,7 +60,7 @@ export async function skinFixture({ pulse = false, bursts = false } = {}) {
       }
     }
   try {
-    return await new GLTFExporter().parseAsync(mesh, { binary: true, animations: [clip] })
+    return await new GLTFExporter().parseAsync(mesh, { binary: true, animations })
   } finally {
     if (!initial) delete globalThis.FileReader
   }

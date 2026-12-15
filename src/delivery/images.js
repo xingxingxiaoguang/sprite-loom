@@ -1,5 +1,6 @@
 import { encode } from 'fast-png'
 import { strToU8, zipSync } from 'fflate'
+import { sheetLayout } from '../settings.js'
 
 export const pad = (n) => String(n).padStart(2, '0')
 const png = (pixels, width, height) =>
@@ -14,22 +15,31 @@ export function framePng(frame, size) {
   return png(frame.pixels, size, size)
 }
 
-export function sheetLayout(count) {
-  const columns = Math.ceil(Math.sqrt(count))
-  return { columns, rows: Math.ceil(count / columns) }
-}
-
-export function sheetPng(clip) {
-  const { n, T, stable } = clip
-  const { columns, rows } = sheetLayout(T)
+export function frameSheet(n, count) {
+  const { columns, rows } = sheetLayout(count)
   const width = n * columns,
     height = n * rows
   const sheet = new Uint32Array(width * height)
-  stable.frames.forEach(({ pixels }, t) => {
-    const offset = Math.floor(t / columns) * n * width + (t % columns) * n
-    for (let y = 0; y < n; y++) sheet.set(pixels.subarray(y * n, (y + 1) * n), offset + y * width)
-  })
-  return png(sheet, width, height)
+  let index = 0
+  function add({ pixels }) {
+    if (index >= count || pixels.length !== n * n) throw Error('图集帧数或尺寸不符')
+    const x = (index % columns) * n,
+      y = Math.floor(index / columns) * n
+    for (let j = 0; j < n; j++) sheet.set(pixels.subarray(j * n, (j + 1) * n), (y + j) * width + x)
+    index++
+    return [x, y, n, n]
+  }
+  function encodeSheet() {
+    if (index !== count) throw Error('图集缺帧')
+    return png(sheet, width, height)
+  }
+  return { add, encodeSheet }
+}
+
+export function sheetPng({ n, T, stable }) {
+  const sheet = frameSheet(n, T)
+  stable.frames.forEach(sheet.add)
+  return sheet.encodeSheet()
 }
 
 export function sequenceZip(clip, settings) {

@@ -1,5 +1,6 @@
 import { sequenceSpec } from '../delivery/atlas.js'
-import { framePng, sheetPng, sequenceZip, sheetLayout, pad } from '../delivery/images.js'
+import { framePng, sheetPng, sequenceZip, pad } from '../delivery/images.js'
+import { sheetLayout } from '../settings.js'
 import { $, toast, saveFile } from './dom.js'
 export function createExports(current) {
   function menu(open) {

@@ -18,7 +18,8 @@ async function render(entry, stage) {
   const file = new Uint8Array(readFileSync(dir + entry.id + '.glb')).buffer
   if (hash(new Uint8Array(file)) !== entry.hash) throw Error('Source changed: ' + entry.id)
   const data = await readGLB(file)
-  const { framing, spans } = frameAnimations(data, styles[entry.kind], frames)
+  const selections = data.animations.map((clip) => ({ clip, frames }))
+  const { framing, spans } = frameAnimations(data.scene, styles[entry.kind], selections)
   const width = size * frames,
     height = size * entry.actions.length
   const atlas = new Uint32Array(width * height),

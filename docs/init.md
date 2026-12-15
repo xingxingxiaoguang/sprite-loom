@@ -72,10 +72,10 @@ npm run dev
 
 ## 本批离线复现标识
 
-2026-12-15，Node.js 24.13.0。[离散面积选色](measurements/area.md)更新后用 `npm run init -- --offline` 从已校验的 147 份缓存重建全库。此前另在空缓存核对了同一源包。源包包含完整的 KayKit Free 1.1 ZIP，无需手工解压其内部文件。
+2026-12-15，Node.js 24.13.0。[统一时间表](measurements/timing.md)更新后用 `npm run init -- --offline` 从已校验的 147 份缓存重建全库。1.2 之前的本地库需重建以更新源秒数、单次相邻统计和交付清单。此前另在空缓存核对了同一源包。源包包含完整的 KayKit Free 1.1 ZIP，无需手工解压其内部文件。
 
 | 文件 | SHA-256 |
 | --- | --- |
 | `assets/spriteloom-sources.zip` | `93ad575a58a35ecc541604aedfb5391a43569400bb83fa5c21550fb181a2d8ba` |
-| `assets/generated/public/library/index.json` | `9ad1f48ec63071dc392fedf458a1c96bb9610c7ea96d0db69efde0aa2cef8fcd` |
-| `assets/generated/reports/spriteloom-64.zip` | `4e4c0b71806048b49269cde419b7db9fb67d862813b523862593800dc0fca2bd` |
+| `assets/generated/public/library/index.json` | `0e7b95b16c70103e3ddd79547d32b1fc0280078950d05e4208e46624ffe3f78f` |
+| `assets/generated/reports/spriteloom-64.zip` | `b53f058882e032a916defa84d81cac1a4badeb0ee67aefb4d6999b43c801a115` |

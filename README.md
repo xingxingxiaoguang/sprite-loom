@@ -42,7 +42,7 @@ npm run -s loom -- decide assets/runs/first assets/runs/selected expression:2=ca
 
 [当前角色动作库](docs/library.md)含 146 个模型、2 个额外比例变体和 1,998 段动作。可用 `npm run -s loom -- list 钓鱼` 查询支持的角色。
 
-## 双动作交付
+## 动作集交付
 
 同一个 GLB 中的动作可以共用镜头、尺度与原点。[示例工程](jobs/action-set.json)直接读取初始化后的远行者文件。自有 GLB 可改用自己的文件路径和动作名，无需安装库。第一条命令预检，第二条将成品写入新目录。
 
@@ -52,6 +52,8 @@ npm run -s loom -- project jobs/action-set.json assets/runs/traveler
 ```
 
 复制 `actions.json` 和 `atlas.png` 即可播放。按动作 ID 和每帧矩形读取，循环待机，翻滚播完停尾。切换时保持原点，保留角色实际位移。详见[独立读回与取景代价](docs/measurements/action-set.md)。
+
+[跑步、出拳、待机](jobs/transitions.json)演示如何取到单次动作的末姿。可锁定取景，按动作指定源时刻与每格停留时间。工作台按累计时间播放，临时帧率与重复观看只影响预览，详见[时间与切换实测](docs/measurements/timing.md)。
 
 ## 可选的工作台
 
@@ -71,7 +73,7 @@ npm run -s loom -- project jobs/action-set.json assets/runs/traveler
 
 - **表面选色**自动生效。先确定可见几何归属，再选颜色。缩小的纹理在单一光照档内按可见面积计票。遇到混合光照则保留原有的采样规则，保护短暂转光。左右两侧共用这套规则。对窄亮边、眼睛和小装饰建议用原尺寸检查。[实测与边界](docs/measurements/area.md)
 - **形变保护**默认开启。平时从全段顶点轨迹拟合运动组。检测到短形变时，用正常帧估计共同运动，在实际姿态上修正投影。关闭后只做全帧拟合，可用于检查保护是否干扰原动作。
-- **边缘稳定**默认 0%。按运动轨迹减少边界像素反复显隐。调高后检查细线、表情和快速动作，过强会损失局部变化。当前按循环处理首尾。
+- **边缘稳定**默认 0%。按运动轨迹减少边界像素反复显隐。调高后检查细线、表情和快速动作，过强会损失局部变化。只有循环动作连接首尾。
 - **外描边**默认关闭。最终前景外侧加一格深色描边，两侧同步，便于同风格比较。
 - **内轮廓**默认关闭。工作台打开时从 55% 局部压暗开始。可切换自定义线色，点击色块或输入 `#RRGGBB`。成品在遮挡的后侧加一格线，保留透明度和前景宽度。预烘焙的库内图集保持原样，使用右上角「导出成品」保存当前设置下的单帧、图集或序列。
 - **轮廓细节**中「遮挡边界」按深度识别同色手臂经过衣服等情况。「几何折痕」按法线变化补线，低多边形模型出现碎线时可先调到 0。「自适应对比度」会减淡本来就清晰的边界。贴图上画出的同平面分区没有几何变化时不会自动描线。
@@ -83,7 +85,7 @@ npm run -s loom -- project jobs/action-set.json assets/runs/traveler
 | review.json 中的 scope | 怎样判断 |
 | --- | --- |
 | `segment` | 每个事件对应一段连续形变。分段检查进出动作、表情和遮挡。对照图保留其他片段当前的决定 |
-| `loop` | 所有普通帧的拟合也可能变化。检查整组图页和接缝，片段列表仅供定位，修改一次 `events[0].choice` |
+| `clip` | 所有普通帧的拟合也可能变化。检查整组图页和实际相邻帧，片段列表仅供定位，修改一次 `events[0].choice` |
 
 可以把这段要求连同复核包交给 AI。
 
@@ -95,12 +97,12 @@ npm run -s loom -- project jobs/action-set.json assets/runs/traveler
 
 - [bake](src/bake.js) 是统一入口。传入 `{model, action, frames, size, protect, edgeStrength, outline}`，可选[内轮廓参数](docs/ai-workflow.md)。GLB 另传 `file`（ArrayBuffer）、`clipIndex` 和可选的 `framing`。用 `raw.frames` 读取对照，`stable.frames` 读取成品。工作台、批量烘焙和微移试验共用同一套求解。参数默认值见 [settings.js](src/settings.js)。
 - [运动分组](src/pipeline/motion/rigid.js)与[形变保护](src/pipeline/motion/recovery.js)读取顶点缓存。[复核](src/pipeline/review.js)在边缘处理前应用决定。[像素输出](src/pipeline/render/output.js)重新计算完整的差异图与指标。可传入 `options.review` 重放，或在已烘焙的结果上调用 `applyReview(result, recipe)`。检测帧号从 0 开始，复核和导出帧号从 1 开始。
-- 普通输入显示补偿整像素位移后的相邻剪影变化，含首尾，排除描边。小芽的形变样例用已知躯干位移对齐面罩，统计 RGBA 变化。正常帧均值只统计两端都无注入形变的切换。两种指标都可能包含真实动作。详见[稳定性实测](docs/measurements/stability.md)。
+- 普通输入显示补偿整像素位移后的相邻剪影变化，循环计入首尾，排除描边。小芽的形变样例用已知躯干位移对齐面罩，统计 RGBA 变化。正常帧均值只统计两端都无注入形变的切换。两种指标都可能包含真实动作。详见[稳定性实测](docs/measurements/stability.md)。
 - `npm run benchmark` 查看画面指标、耗时和几何缓存。可选 `-- --frames 60` 或 `-- --edge 60`。用 `npm run benchmark -- --full` 验证默认参数的尺寸、帧数和不同循环起点。真实模型验证见[角色库制作记录](docs/library.md)。
 - `npm run build` 只构建工作台。`npm run build:library` 附带已初始化的角色库。
 
 ## 适用边界
 
-固定拓扑、正交镜头。最多拟合 64 个刚性区域，最多尝试 160 个有效三角形假设。未归组顶点保留原始投影。小表情可能被全局检测稀释。整像素步进、真实旋转、遮挡和色阶变化仍需肉眼检查。工作台高帧率动作的原速偏差及单次动作首尾处理见[复测记录](docs/measurements/production-audit.md)。
+固定拓扑、正交镜头。最多拟合 64 个刚性区域，最多尝试 160 个有效三角形假设。未归组顶点保留原始投影。小表情可能被全局检测稀释。整像素步进、真实旋转、遮挡和色阶变化仍需肉眼检查。屏幕刷新率低于动作帧率时，原速观看会跳过部分画面。逐帧与导出保留所有姿态。
 
-支持自包含 GLB、普通网格、常规蒙皮、形态键、多动作及内嵌 8 位 PNG 基础色。未还原透明材质、实例、压缩网格和场景灯光。单文件上限 24 MB、12 万三角面，顶点缓存上限 192 MiB。外部 GLB 按动作取景时预采样 12 个时刻，极短的大幅动作可能触及画布边缘。
+支持自包含 GLB、普通网格、常规蒙皮、形态键、多动作及内嵌 8 位 PNG 基础色。未还原透明材质、实例、压缩网格和场景灯光。单文件上限 24 MB、12 万三角面，顶点缓存上限 192 MiB。动作集按所选姿态预检取景，两次采样之间的极短动作仍可能漏采。

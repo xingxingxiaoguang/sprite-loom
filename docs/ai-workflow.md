@@ -27,17 +27,31 @@ npm run -s loom -- project jobs/action-set.json assets/runs/traveler
 | --- | --- |
 | `source` | 一个自包含 GLB，路径相对工程文件。用 `-` 从标准输入传工程时相对当前目录。 |
 | `size`、`direction` | 方格边长可选 32、48、64、96，默认 64。一个方向，省略时使用 `{"id":"main","yaw":-0.25,"pitch":0.12}`。两角均以弧度表示。 |
+| `framing`、`outline` | 可把预检返回的 `framing` 整个写回工程来锁定构图。方向和尺寸须匹配。`outline` 默认 false。锁定后越界会指出动作与帧号，可扩大 `extent` 或移除 `framing` 重新确认。 |
+| `pivot` | 可选的模型空间坐标数组，默认 `[0,0,0]`。清单同时给出 `pivot.point` 与未裁切画布上的 `pivot.canvas`，可用于落点或飞行枢轴。 |
 | `actions[]` | 每项明确写 `id`、`clip`、`loop`。`clip` 为唯一源动作名或从 0 开始的序号。`loop` 为布尔值。`frames` 为正整数，默认 24，可逐动作指定。 |
 | `id` | 方向和动作使用 1–80 个字母、汉字、数字、横线或下划线。动作 ID 忽略大小写后仍应唯一。 |
 
-省略输出目录只预检。核对 `actions` 中的源序号、名称和秒数，检查 `framing`、`pixelsPerUnit`、`origin`。无效动作集中列在 `errors`，文件或工程级错误见 `error`。预检按实际所选帧取景。更改动作集合可能改变尺度。单动作顶点缓存和整张未压缩图集各限 192 MiB。
+省略输出目录只预检。核对 `actions` 中的源序号、名称和秒数，检查 `framing`、`pixelsPerUnit`、`origin`。无效动作集中列在 `errors`，文件或工程级错误见 `error`。预检按实际所选帧取景。未锁定时更改动作集合可能改变尺度。单动作顶点缓存和整张未压缩图集各限 192 MiB。
 
 指定新目录后逐段生成。检查 `ok`、`warnings` 和 `queue`，保留待判断的事件。动作缺帧、空帧或触边时停止交付。成功后仅需复制两份文件。
 
 - `actions.json` 给出 `image`、方向、尺度和固定原点。`origin` 是模型空间零点投影到未裁切单帧的连续坐标，从画布左上向右、向下计像素。绘制时用目标位置减去原点。角色实际移动保留在图中。
 - `atlas.png` 是透明图集。由 `actions[].id` 查动作，按 `frames[]` 顺序用 `rect = [左, 上, 宽, 高]` 取格，单位为像素。动作可跨行。`sourceSeconds` 是源姿态时刻，`durationUs` 是显示微秒数，逐格相加等于动作总微秒数。
 
-切入动作时从零计时，累计边界左闭右开。循环按总时长取余，单次到时停在最后一格。两者当前均匀采样 `[0, 源时长)`。单次动作尚未采到源终点，求解器的首尾邻接和工作台时钟留给 1.2。见[独立读回示例](../tests/fixtures/read-action-set.js)与[实测](measurements/action-set.md)。
+切入动作时从零计时，累计边界左闭右开。循环按总时长取余，单次到时停在最后一格。只有循环动作把首尾当作相邻姿态。见[独立读回示例](../tests/fixtures/read-action-set.js)与[实测](measurements/timing.md)。
+
+### 按动作编排
+
+参考[跑步、出拳、待机](../jobs/transitions.json)。例如把出拳改成四格，展示 1.25 秒，第三格停留 0.65 秒。
+
+```json
+{"id":"punch","clip":"Punch_Right","loop":false,"frames":4,"includeEnd":true,"durationsUs":[200000,200000,650000,200000]}
+```
+
+- 默认源时刻均匀分布在 `[0, 源时长)`。单次动作可指定 `includeEnd: true` 均匀采到末姿，只有一格时取末姿。也可改填 `sourceSeconds` 数组，逐格给出严格递增的源秒数。只有明确单次才可取到终点。两种方式任选一种。
+- 默认按源时长均分显示时间，累计到整数微秒。可用 `durationsUs` 数组逐格指定正整数微秒，数组长度均须等于 `frames`。预检的 `duration` 是源秒数，`durationUs` 是显示总微秒数，`plan.endsUs` 是逐格结束边界。延长停顿只改显示，不增加取样或改变拟合。
+- 预览调速与重复播放不改交付。单段和库图集按 `durationsUs` 读时间，`fps` 仅为名义速率。复核检查源时刻、循环方式与候选证据，单改显示时长可沿用相同证据的选择。旧版复核需重新确认。
 
 ## 检查局部闪烁
 
@@ -59,7 +73,7 @@ JSON
 
 | 字段 | 用法 |
 | --- | --- |
-| `source`、`action`、`clip`、`sharedView`、`size`、`frames` | 与单个烘焙任务相同，外部路径相对任务文件。只查单个动作，默认 64 × 64、24 帧。 |
+| `source`、`action`、`clip`、`sharedView`、`size`、`frames`、`includeEnd`、`sourceSeconds` | 与单个烘焙任务相同，外部路径相对任务文件。只查单个动作，默认 64 × 64、24 帧。 |
 | `loop` | 必填布尔值。省略 `targets` 时检查实际相邻帧，只有 true 连接首尾。显式指定目标可以跨间隔，非邻接关系标为 `adjacent: false`。 |
 | `points` | 数组。帧号从 1 开始，像素从左上角 (0, 0) 开始。也可填 `"flashes"`，仅用于 aligned 下单个刚体运动组覆盖全部顶点的动作。自动搜索抵消整像素平移后的[强闪回候选](measurements/surface.md)。 |
 | `space` | 默认 `raw`，跳过拟合。可选 `aligned`，用全片段拟合的投影补偿。两者都不执行短形变重拟合、复核决定、时序遮罩和描边。 |
@@ -119,7 +133,9 @@ JSON
 | `action` | 样例动作，默认 `motion`。可用值见 `list` |
 | `clip` | GLB 动作名或从 **0** 开始的整数，默认 0。重名用序号。动作名按原文精确匹配 |
 | `sharedView` | 仅库内角色可用，默认 true。false 时按单个动作取景 |
-| `size`、`frames` | 默认 64、24。可选范围由 `help` 和 [settings.js](../src/settings.js) 给出 |
+| `size`、`frames` | 默认 64、24。帧数为正整数，工作台菜单给出常用值 |
+| `loop` | 可显式指定。内置样例默认循环，库动作沿用编选值。普通 GLB 动作未指定时返回 `unknown-loop`，清单为 null，按段内相邻帧计算 |
+| `includeEnd`、`sourceSeconds`、`durationsUs` | 同[动作编排](#按动作编排)。前两项仅用于 GLB 内置动画 |
 | `protect`、`edgeStrength`、`outline` | 形变保护默认 true，边缘稳定 0–100 默认 0，外描边默认 false |
 | `innerStrength` | 内轮廓总强度，0–100。默认 0 关闭，工作台开启时为 55 |
 | `innerColor` | 默认 `"auto"` 压暗局部颜色，也可指定六位十六进制 sRGB，如 `"#321b48"`。按线条权重与总强度混入，保留原透明度 |
@@ -143,6 +159,6 @@ JSON
 | `<id>/event-*.png` | 上排保留原样，下排采用候选。包含相邻帧。橙色标出当前事件。整段选择要查看全部页 |
 | `<id>/review.json` | 有候选时生成。若手动处理，只改 events 中的 choice。事件和图页帧号从 **1** 开始，JSON 数组下标从 0 开始 |
 
-`segment` 的选择作用于该连续片段，其他决定保持不变。开启边缘稳定后，掩码变化可能延伸到相邻帧。`loop` 只有一个决定，作用于全部姿态。`auto` 使用自动判断，`base` 保留原样，`candidate` 使用候选。状态为 `unavailable` 时不能强制使用。
+`segment` 的选择作用于该连续片段，其他决定保持不变。开启边缘稳定后，掩码变化可能延伸到相邻帧。`clip` 只有一个决定，作用于全部姿态。`auto` 使用自动判断，`base` 保留原样，`candidate` 使用候选。状态为 `unavailable` 时不能强制使用。
 
-队列只列需要判断且仍为自动的事件。警告 `clipped` 表示前景触及边缘，`unsupported`、`insufficient` 和 `unfitted` 表示无法可靠提出补偿。空队列不能证明动作质量。剪影指标包含转动和遮挡。局部 RGBA 指标只在样例提供观察区域时出现。当前评测仍将首尾视为相邻帧，检查单次动作时需单独看起手和收势。
+队列只列需要判断且仍为自动的事件。警告 `clipped` 表示前景触及边缘，`unsupported`、`insufficient` 和 `unfitted` 表示无法可靠提出补偿。空队列不能证明动作质量。剪影指标包含转动和遮挡。局部 RGBA 指标只在样例提供观察区域时出现。只有循环动作计入首尾，单格无相邻帧。实际切换要另看上段收势与下段起手。

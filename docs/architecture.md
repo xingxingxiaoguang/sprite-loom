@@ -2,7 +2,7 @@
 
 [运行任务](ai-workflow.md) · [计划与取舍](../PLAN.md) · [稳定性证据](measurements/stability.md)
 
-本文描述当前生产实现。普通 GLB 已能交付一个方向的动作集。共享时间表、改稿和多方向交付的设计见[实施手册](production-roadmap.md)。旧接口可直接替换。
+本文描述当前生产实现。普通 GLB 已能交付一个方向的动作集。改稿和多方向交付的设计见[实施手册](production-roadmap.md)。旧接口可直接替换。
 
 ## 一条数据流
 
@@ -41,7 +41,7 @@ src/delivery/      成品清单、图集、序列、对照图与报告
 | [actionSet](../src/delivery/action-set.js) | [project 命令](../scripts/cli/project.js)依次送入同一计划的成品，返回透明图集与清单 | 和单段导出共用 [frameSheet](../src/delivery/images.js)。写入时记录矩形。每格显示时长由相邻累计微秒边界相减得到 |
 | [jobs](../scripts/cli/jobs.js) | 批次任务或先前输出与少量决定，返回队列、错误、警告和回放路径 | 按动作依次处理，释放大数组。只保留摘要。大规模角色库重建单独用 [batch](../scripts/library/batch.js) 并行 |
 
-[settings.js](../src/settings.js) 集中尺寸、帧数和渲染默认值。[timing.js](../src/timing.js) 集中采样时刻、名义帧率和按经过时间选帧。工作台现有播放推进逻辑单独放在 [playback.js](../src/workbench/playback.js)，高帧率时钟仍待校准。
+[settings.js](../src/settings.js) 集中尺寸、帧数和渲染默认值。[timing.js](../src/timing.js) 分别编译源秒数、显示微秒边界和循环方式。取景与采集使用相同姿态，求解与评测只处理真实相邻帧。库卡片和[工作台](../src/workbench/playback.js)用同一个时钟按经过时间选帧。临时调速不进入交付。详见[时间表验收](measurements/timing.md)。
 
 ## 可见性与选色
 

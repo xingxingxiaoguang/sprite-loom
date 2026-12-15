@@ -38,11 +38,17 @@ function stripeSeam() {
       data.set(i < 96 ? [shade, shade, shade, 255] : i < 112 ? guard : right, 4 * i)
     }
     pass.project(frame)
-    return pass.raster(false)
+    let whites
+    const result = pass.raster(false, ({ tile }) => {
+      // Count unfiltered samples at equal screen positions, independently of
+      // the final selector. Only the density changes between these grids.
+      whites = [4, 16].map((s) => tile(0, 0, s).rgba.filter((c) => c === 0xffffffff).length)
+    })
+    return { ...result, whites }
   }
 }
 
-test('a shrinking texture integrates the stripe area without crossing a moving UV seam', () => {
+test('a moving UV seam isolates paint while coarse taps miss or overcount a quarter-white texture', () => {
   const render = stripeSeam()
   const red = [255, 0, 0, 255],
     green = [0, 255, 0, 255],
@@ -50,9 +56,10 @@ test('a shrinking texture integrates the stripe area without crossing a moving U
   for (let t = 0; t < 4; t++) {
     const frame = render(t, green, red)
     const changed = render(t, red, blue)
+    assert.deepEqual(frame.whites, [t === 0 ? 16 : 0, 64])
     for (let y = 0; y < 4; y++) {
       const i = y * 4
-      assert.equal(frame.color[i], 0xff404040, 'one white texel out of four, phase ' + t)
+      assert.equal(frame.color[i], changed.color[i])
       assert.equal(frame.color[i + 1], changed.color[i + 1])
       assert.equal(frame.color[i + 2], 0xff0000ff)
       assert.equal(changed.color[i + 2], 0xffff0000)
@@ -60,8 +67,14 @@ test('a shrinking texture integrates the stripe area without crossing a moving U
     }
     assert.deepEqual(frame.cover, new Float32Array(16).fill(1))
   }
-  const pulse = [false, true, false].map((on) => render(0, green, red, on).color[0])
-  assert.deepEqual(pulse, [0xff404040, 0xffffffff, 0xff404040])
+  const pulse = [false, true, false].map((on) => render(1, green, red, on))
+  assert.deepEqual(
+    pulse.map((p) => p.whites[1]),
+    [64, 256, 64],
+  )
+  assert.equal(pulse[1].color[0], 0xffffffff)
+  assert.notEqual(pulse[0].color[0], pulse[1].color[0])
+  assert.equal(pulse[0].color[0], pulse[2].color[0])
 })
 
 // One triangle spans the pixel. Its second barycentric weight is x / 3.

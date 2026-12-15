@@ -18,13 +18,12 @@ export const depthEpsilon = 1e-10
 export const snap = (coordinate, S) => Math.round(coordinate * S * 4096) / 4096
 export const toneBand = (tone) => (tone < -0.14 ? 0 : tone < 0.22 ? 1 : tone < 0.68 ? 2 : 3)
 
-function createPass(n, S, meshes, inner, integrate = false) {
+function createPass(n, S, meshes, inner) {
   const H = n * S
   const surface = inner?.innerCrease ? new Float32Array(H * H * 3) : null
   const depth = new Float64Array(H * H),
     faces = new Uint32Array(H * H),
     rgba = new Uint32Array(H * H)
-  const bands = integrate ? new Uint8Array(H * H) : null
   // Diagnostic tiles use global sample coordinates and a local depth buffer.
   // Clipping the scan bounds preserves rounding and the triangle draw order.
   function raster(aligned, normals, mask, left = 0, top = 0) {
@@ -56,7 +55,6 @@ function createPass(n, S, meshes, inner, integrate = false) {
           const y0 = Math.max(top, Math.ceil(Math.min(ay, by, cy) - 0.5)),
             y1 = Math.min(top + H - 1, Math.floor(Math.max(ay, by, cy) - 0.5))
           if (x0 > x1 || y0 > y1) continue
-          const mark = bands && (S === 16 || sample?.minified?.(a >> 1, b >> 1, c >> 1, ux, uy, vx, vy, det))
           // The first pass scans the whole box. During refinement skip
           // unrequested cells before entering either subpixel loop.
           for (let y = y0; y <= y1; ) {
@@ -93,7 +91,6 @@ function createPass(n, S, meshes, inner, integrate = false) {
                     }
                     faces[k] = faceStart + i / 3 + 1
                     const band = toneBand(tone)
-                    if (bands) bands[k] = mark ? band + 1 : 0
                     rgba[k] = sample ? sample(a >> 1, b >> 1, c >> 1, r, u, w, band) : ramp[band]
                   }
               }
@@ -104,45 +101,9 @@ function createPass(n, S, meshes, inner, integrate = false) {
         }
       }
     }
-    return { faces, rgba, depth, surface, bands }
+    return { faces, rgba, depth, surface }
   }
   return raster
-}
-
-// The base grid alone decides visibility. Approximate the area of the
-// current shading slot with samples on the same visible triangle and band.
-// No matched samples means the original texture lookup stays in place.
-function integrateSlots(grid, detail, n, S) {
-  const width = n * S,
-    high = n * 16,
-    span = 4
-  for (let k = 0; k < grid.faces.length; k++) {
-    const face = grid.faces[k],
-      band = grid.bands[k]
-    if (!face || !band) continue
-    const start = (Math.floor(k / width / (S / 4)) * high + Math.floor((k % width) / (S / 4))) * span
-    let red = 0,
-      green = 0,
-      blue = 0,
-      hits = 0
-    for (let j = 0; j < span; j++) {
-      const row = start + j * high
-      for (let i = row; i < row + span; i++) {
-        if (detail.faces[i] !== face || detail.bands[i] !== band) continue
-        const c = detail.rgba[i]
-        red += c & 255
-        green += (c >> 8) & 255
-        blue += (c >> 16) & 255
-        hits++
-      }
-    }
-    if (hits)
-      grid.rgba[k] =
-        0xff000000 |
-        Math.round(red / hits) |
-        (Math.round(green / hits) << 8) |
-        (Math.round(blue / hits) << 16)
-  }
 }
 
 // Raw and stabilized samples share the immutable vertex cache.
@@ -158,30 +119,15 @@ export function cacheRaster(cache, fit, camera, n, S, referenceFaces = null, inn
   // Convert orthographic NDC depth gaps to a common 64 px reference scale.
   const depthScale = ((camera.far - camera.near) * 32 * camera.zoom) / (camera.right - camera.left)
   const resolve = resolvePixels(n, S, primitiveMap(cache), fit?.faces, referenceFaces)
-  const integrate = S === 4 && meshes.some((m) => m.batches.some((b) => b.sample?.minified))
-  const pass = createPass(n, S, meshes, inner, integrate)
-  const mask16 = integrate ? new Uint8Array(n * n) : null
-  let normals, dense, tiles, detailPass
+  const pass = createPass(n, S, meshes, inner)
+  let normals, dense, tiles
   function raster(aligned, inspect) {
-    let fine, refined, detail
+    let fine, refined
     const grid = pass(aligned, normals)
-    if (integrate) {
-      mask16.fill(0)
-      const width = n * S
-      for (let k = 0; k < grid.faces.length; k++)
-        if (grid.faces[k] && grid.bands[k])
-          mask16[Math.floor(k / (width * S)) * n + Math.floor((k % width) / S)] = 1
-      if (mask16.includes(1)) {
-        detailPass ??= createPass(n, 16, meshes, null, true)
-        detail = detailPass(aligned, normals, mask16)
-        integrateSlots(grid, detail, n, S)
-      }
-    }
     const sample = resolve(grid, (mask) => {
       refined = mask
-      dense ??= createPass(n, S * 2, meshes, null, integrate)
+      dense ??= createPass(n, S * 2, meshes, null)
       fine = dense(aligned, normals, mask)
-      if (detail) integrateSlots(fine, detail, n, 2 * S)
       return fine
     })
     if (aligned && inner) sample.edges = innerEdges(grid.depth, grid.surface, n, S, depthScale, inner)

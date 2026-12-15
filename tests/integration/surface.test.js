@@ -80,7 +80,11 @@ test('ship hover keeps the gold panel, silhouettes and real motion', async (t) =
     if (input.id === 'striker') {
       for (const frame of [14, 15, 16]) {
         const color = info.at(frame, 22, 34)
-        assert.ok((color & 255) > ((color >> 8) & 255) && ((color >> 8) & 255) > ((color >> 16) & 255))
+        const r = color & 255,
+          g = (color >> 8) & 255,
+          b = (color >> 16) & 255
+        // Warm grey also has R > G > B. The gold panel keeps a strong red-blue contrast.
+        assert.ok(r > g && g > b && r - b >= 48, `lost gold in frame ${frame + 1}: RGB ${r},${g},${b}`)
       }
       assert.ok(info.flashes < 189)
     } else others += info.flashes

@@ -82,7 +82,7 @@ export function textureSampler(geometry, material) {
     v.fromBufferAttribute(uv, i)
       .applyMatrix3(map.matrix)
       .toArray(coords, 2 * i)
-  function sample(a, b, c, r, u, w, tone) {
+  return (a, b, c, r, u, w, tone) => {
     const x = texel(coords[a] * r + coords[b] * u + coords[c] * w, map.wrapS, width)
     const y = texel(coords[a + 1] * r + coords[b + 1] * u + coords[c + 1] * w, map.wrapT, height)
     const k = (y * width + x) * stride,
@@ -93,16 +93,4 @@ export function textureSampler(geometry, material) {
       table[p + 512 + data[stride < 3 ? k : k + 2]]
     )
   }
-  // The inverse screen transform maps a single shading slot to two
-  // texture-space vectors. Only integrate if a slot spans >= 2 texels.
-  sample.minified = (a, b, c, ux, uy, vx, vy, det) => {
-    const du = (coords[b] - coords[a]) * width
-    const dv = (coords[b + 1] - coords[a + 1]) * height
-    const eu = (coords[c] - coords[a]) * width
-    const ev = (coords[c + 1] - coords[a + 1]) * height
-    const x = (du * vy - eu * uy) ** 2 + (dv * vy - ev * uy) ** 2
-    const y = (eu * ux - du * vx) ** 2 + (ev * ux - dv * vx) ** 2
-    return Math.max(x, y) >= 4 * det * det
-  }
-  return sample
 }

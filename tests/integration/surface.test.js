@@ -1,10 +1,15 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { decode } from 'fast-png'
 import { bake, makeScene } from '../../src/bake.js'
 import { captureGeometry } from '../../src/inputs/cache.js'
 import { cacheRaster } from '../../src/pipeline/render/raster.js'
 import { fitRegions } from '../../src/pipeline/motion/rigid.js'
 import { resolveInput } from '../../scripts/cli/sources.js'
+import { library } from '../../scripts/library/paths.js'
+import hover from '../../jobs/hover.json' with { type: 'json' }
+import motion from '../../jobs/area-motion.json' with { type: 'json' }
 
 for (const [id, clip] of [
   ['womgl-adventurer-2_75', 'Punch_Right'],
@@ -42,9 +47,8 @@ function contrast(a, b) {
   return Math.max(...[0, 8, 16].map((s) => Math.abs(((a >> s) & 255) - ((b >> s) & 255))))
 }
 
-// All six clips share a rigid translation, but still pitch and roll. Count
-// possible flashes after translation only. Rotation and highlights also count.
-function inspectHover({ n, T, stable, offsets }) {
+// Remove integer translation only. Rotation and highlights also count.
+function inspectShip({ n, T, stable, offsets }) {
   const at = (t, x, y) => {
     const i = (t + T) % T
     const u = x + offsets[i].x
@@ -65,29 +69,75 @@ function inspectHover({ n, T, stable, offsets }) {
   return { flashes, pulses, at }
 }
 
-test('ship hover keeps the gold panel, silhouettes and real motion', async (t) => {
-  const { default: job } = await import('../../jobs/hover.json', { with: { type: 'json' } })
-  let others = 0
-  const pulses = { striker: 19, zenith: 3, bob: 19, challenger: 21, pancake: 11, dispatcher: 31 }
-  assert.deepEqual(job.clips.map((c) => c.id).sort(), Object.keys(pulses).sort())
-  for (const input of job.clips) {
-    const { options } = await resolveInput({ ...job.defaults, ...input }, process.cwd())
-    const result = await bake({ ...options, size: 64, frames: 24 })
-    assert.equal(result.groups, 1)
-    const info = inspectHover(result)
-    t.diagnostic(input.id + ' · ' + info.flashes + ' 次强闪回候选，' + info.pulses + ' 次单帧显隐')
-    assert.equal(info.pulses, pulses[input.id])
-    if (input.id === 'striker') {
-      for (const frame of [14, 15, 16]) {
-        const color = info.at(frame, 22, 34)
-        const r = color & 255,
-          g = (color >> 8) & 255,
-          b = (color >> 16) & 255
-        // Warm grey also has R > G > B. The gold panel keeps a strong red-blue contrast.
-        assert.ok(r > g && g > b && r - b >= 48, `lost gold in frame ${frame + 1}: RGB ${r},${g},${b}`)
+// P0 and P2 have identical indexes. Compare the actual RGBA row as well.
+function checkAtlas(entry, row, { n, T, stable, clip }) {
+  const { data, width, height, channels } = decode(readFileSync(library + entry.id + '.png'))
+  assert.deepEqual([width, height, channels], [T * n, entry.clips.length * n, 4])
+  assert.equal(stable.frames.length, T)
+  const atlas = new Uint32Array(data.buffer, data.byteOffset, width * height)
+  for (const [t, { pixels }] of stable.frames.entries()) {
+    for (let y = 0; y < n; y++) {
+      const start = (row * n + y) * width + t * n
+      for (let x = 0; x < n; x++) {
+        if (atlas[start + x] !== pixels[y * n + x])
+          assert.fail(`${entry.id} ${clip} atlas mismatch at frame ${t + 1} (${x}, ${y})`)
       }
-      assert.ok(info.flashes < 189)
-    } else others += info.flashes
+    }
   }
-  assert.ok(others < 1545)
-})
+}
+
+function checkStrikerHover({ n, T, stable }, at) {
+  // Fixed canvas cells across the seam. Check the neighbor too: a flash
+  // can move sideways without changing the total count.
+  for (const [x, limit] of [
+    [20, 0],
+    [19, 73],
+  ]) {
+    const [a, b, c] = [T - 1, 0, 1].map((t) => stable.frames[t].pixels[22 * n + x])
+    assert.ok(a && b && c, `lost hull at (${x}, 22)`)
+    const span = Math.max(contrast(a, b), contrast(a, c), contrast(b, c))
+    assert.ok(span <= limit, `seam contrast ${span} at (${x}, 22)`)
+  }
+  for (const frame of [14, 15, 16]) {
+    const color = at(frame, 22, 34)
+    const r = color & 255,
+      g = (color >> 8) & 255,
+      b = (color >> 16) & 255
+    // Warm grey also has R > G > B. The gold panel keeps a strong red-blue contrast.
+    assert.ok(r > g && g > b && r - b >= 48, `lost gold in frame ${frame + 1}: RGB ${r},${g},${b}`)
+  }
+}
+
+// [color flashes, silhouette pulses] detect changes in either direction.
+// Review the affected positions before updating these observations (area.md).
+const observations = {
+  striker: { Hover: [25, 19], Roll: [95, 913] },
+  zenith: { Hover: [28, 3], Roll: [75, 207] },
+  bob: { Hover: [15, 19], Roll: [40, 1224] },
+  challenger: { Hover: [28, 21], Roll: [63, 747] },
+  pancake: { Hover: [38, 11], Roll: [206, 713] },
+  dispatcher: { Hover: [27, 31], Roll: [109, 728] },
+}
+
+for (const [clip, job] of [
+  ['Hover', hover],
+  ['Roll', motion],
+]) {
+  test('ship ' + clip + ' matches the delivered atlas and per-clip observations', async (t) => {
+    const ships = job.clips.map((input) => ({ ...job.defaults, ...input })).filter((c) => c.clip === clip)
+    assert.deepEqual(ships.map((c) => c.id).sort(), Object.keys(observations).sort())
+    for (const input of ships) {
+      const { options, entry } = await resolveInput(input, process.cwd())
+      const result = await bake({ ...options, size: 64, frames: 24 })
+      assert.equal(result.clip, clip)
+      assert.equal(entry.clips[options.clipIndex].loop, true)
+      assert.equal(result.groups, 1)
+      assert.equal(result.coverage, 1)
+      checkAtlas(entry, options.clipIndex, result)
+      const info = inspectShip(result)
+      t.diagnostic(input.id + ' · ' + info.flashes + ' 次强闪回候选，' + info.pulses + ' 次单帧显隐')
+      if (clip === 'Hover' && input.id === 'striker') checkStrikerHover(result, info.at)
+      assert.deepEqual([info.flashes, info.pulses], observations[input.id][clip], input.id + ' ' + clip)
+    }
+  })
+}

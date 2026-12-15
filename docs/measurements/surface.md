@@ -37,7 +37,7 @@
 1. [无库夹具](../../tests/unit/surface.test.js)以分属三批的红蓝条复现旧规则的合组变色。换色、合色和撤销不改变代表面、运动标签和覆盖。单材质贴图只编辑一侧，另一侧不变。近色竞争会增采，明确多数不会增采。
 2. [真实输入](../../tests/integration/surface.test.js)比较远行者右拳、赤狐行走、星帽法师奔跑、流星号悬停。24 帧完整拟合、合组、重编号及无拟合的原始色、覆盖和代表面逐格相同。独立采集 12 帧的共同姿态同样通过。运动标签用于显示和诊断，允许不同。
 3. 用实际变形姿态和独立的已知位移参考复核小芽面罩。进出表情各变 8 格，旧计数为 7，正常相邻帧差为 0。重拟合前后的参考姿态现为相同，后续普通姿态仍可被修正。测试同步更新这些可验证的变化，保留表情与无形变控制组的差异、整图参考、选择撤销和循环起点检验。
-4. 执行 `npm test`、`npm run benchmark -- --full`、`npm run build`。有库时再执行 `npm run test:library`、`npm run library:check -- --render`、`npm run build:library`。悬停计数由集成测试重算。复核页与旧图集属于本次本地证据，Git 不包含个人产物。
+4. 执行 `npm test`、`npm run benchmark -- --full`、`npm run build`。有库时再执行 `npm run test:library`、`npm run library:check -- --render`、`npm run build:library`。本页的悬停计数可用 `81633b7` 的代码和对应图集重算。现版见[离散面积选色回归](area.md#日常回归)。复核页与旧图集属于本次本地证据，Git 不包含个人产物。
 
 ## 成本和边界
 

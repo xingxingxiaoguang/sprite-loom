@@ -1,6 +1,6 @@
 # 缩小纹理时保留各色的可见面积
 
-2026-12-15 · P2 已验收 · [主计划](../../PLAN.md) · [上轮混色反例](footprint.md) · [选色实现](../../src/pipeline/render/resolve.js)
+2026-12-15 · P2 已收束 · [主计划](../../PLAN.md) · [上轮混色反例](footprint.md) · [选色实现](../../src/pipeline/render/resolve.js) · [日常回归](#日常回归)
 
 **保留单一光照档内的离散面积投票。** 流星号循环接缝的白色闪点消失，面板金色和第 4 帧转光仍在。六段悬停的强闪回候选减少 31.8%，另六段翻滚减少 3.9%。代价为九段烘焙耗时增至 1.69 倍。仍有新闪点，两段翻滚的候选增加。该结果支持有限范围的当帧改进，无法证明所有闪烁都是采样误差。
 
@@ -77,6 +77,21 @@ C 让六段悬停从 236 降到 137，消失 185 处，新增 86 处。上轮丢
 - 6 段的不同画面数有变化，4 段增加一张，2 段减少一张。逐对核对只有一个像素相差 1 或 2 级。减少的是骷髅战士 Hammering 第 12、24 帧 (22, 19)，以及 Pancake Bank 第 16、22 帧 (37, 33)。未见明显动作冻结。
 - 无库导出副本安装依赖，77 项测试和默认构建通过。带库 15 项、140 组规格与形变、48 组起点、每条目各一段重烘和带库构建通过。`jobs/trace.json` 的流星号现为 25 处。历史测量须使用当时提交。
 
+## 日常回归
+
+收尾以 `390edb4` 为基线，保留 D 的生产实现。已有当前库时执行 `npm run test:library`。只看两组飞船和四处局部，可运行以下命令。
+
+```sh
+node --test --test-name-pattern='ship (Hover|Roll)' tests/integration/surface.test.js
+npm run -s loom -- trace jobs/votes.json
+```
+
+[带库回归](../../tests/integration/surface.test.js)按原取景重烘六艘飞船的悬停和翻滚，逐像素核对图集中的 12 行、288 帧。每段分别核对强闪回与单帧显隐，悬停合计 161、104，翻滚合计 588、4,532。后者包含大量转动造成的轮廓变化。计数向任一方向变化都提示复核，先看实际增减位置再决定是否更新基线。流星号还单独核对接缝两格的最大通道跨度和连续三帧的金色。[追踪测试](../../tests/integration/trace.test.js)保留转光和遮挡的区别。
+
+**如何识别旧库。** P0 与 D 的索引完全相同，各自都能通过不带 `--render` 的 `library:check`。原悬停测试在 P0 库上仍能通过，因为它只检查现场烘焙的结果。新版回归已用 P0 库做过[负对照](#复验)，能检出两组图集的差异。
+
+**保留的反例。** 除了接缝左邻格，两段翻滚各取一处新增候选。挑战者号第 4 帧 (34, 29) 只有一种密网格重现，信使号第 23 帧 (15, 25) 两种都重现。下节的 `bb1271f/area-motion.json` 中可按动作 ID、帧号和坐标查 `added` 与 `probe.reference`。这些证据仍不足以区分所有真实变化和采样误差。保留原图，不继续调阈值。
+
 ## 复验
 
 无库运行 `node --test tests/unit/surface.test.js tests/unit/trace.test.js`。有库按[初始化说明](../init.md)准备依赖和素材，从含上述三个提交的仓库根目录执行。只写入忽略目录。下面按任务输出刚体候选总数、全任务微移强色差、透明变化、逐段触发数。差集一行依次为总数和均未重现、均重现、单组重现、缺样本。
@@ -136,4 +151,10 @@ p0=$(mktemp -d assets/runs/library-replay-XXXXXX)
 git archive 81633b7 | tar -xf - -C "$p0"
 (cd "$p0" && npm ci && npm run init -- --from "$src")
 node tests/compare-library.js "$p0/assets/generated" assets/generated > "$p0/comparison.json"
+```
+
+用刚生成的 P0 目录运行以下负对照，两组测试均应报告流星号第 1 帧 (19, 22) 与图集不一致。命令只在当前进程切换库目录。
+
+```sh
+SPRITELOOM_OUTPUT="$p0/assets/generated" node --test --test-name-pattern='ship (Hover|Roll)' tests/integration/surface.test.js
 ```

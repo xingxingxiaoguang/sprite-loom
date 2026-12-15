@@ -14,7 +14,7 @@
 
 ## 检查局部闪烁
 
-用 `npm run -s loom -- bake jobs/hover.json assets/runs/hover` 烘焙六艘飞船。先看 `striker/sheet.png` 第 15–17 帧的金色面板和翼尖，再看挑战者号的舱盖与亮边。局部选色已在原始与稳定渲染中同时启用。`compare.png` 对比运动补偿及成品设置。用 `npm run test:library` 查看整段悬停的[闪回与显隐计数](measurements/surface.md)。单帧透明度跳变可另试 `edgeStrength`，不要用它调整机身内部颜色。
+用 `npm run -s loom -- bake jobs/hover.json assets/runs/hover` 烘焙六艘飞船。先看 `striker/sheet.png` 第 15–17 帧的金色面板和翼尖，再看挑战者号的舱盖与亮边。局部选色已在原始与稳定渲染中同时启用。`compare.png` 对比运动补偿及成品设置。用 `npm run test:library` 核对六艘飞船悬停、翻滚的[交付图集、闪回与显隐计数](measurements/area.md#日常回归)。单帧透明度跳变可另试 `edgeStrength`，不要用它调整机身内部颜色。
 
 ### 追踪实际表面点
 

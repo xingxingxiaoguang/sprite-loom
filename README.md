@@ -35,6 +35,7 @@ npm run -s loom -- decide assets/runs/first assets/runs/selected expression:2=ca
 | 试跑抛竿、潜行、搬运、游泳和飞行 | 初始化后执行 `npm run -s loom -- bake jobs/expanded.json assets/runs/expanded-demo` |
 | 追踪流星号的局部闪回 | 初始化后执行 `npm run -s loom -- trace jobs/trace.json`，参见[追踪实测](docs/measurements/trace.md) |
 | 看清一个像素为什么变色 | 初始化后执行 `npm run -s loom -- trace jobs/votes.json`，对照[选色实测](docs/measurements/votes.md)中的接缝、转光、遮挡和金色面板 |
+| 查看同一种成品色来自哪些原始纹素色 | 初始化后执行 `npm run -s loom -- trace jobs/palette-trace.json`，查看[法师暗部的混合来源](docs/measurements/palette-sources.md)。当前只提供诊断 |
 | 查看流星号等六艘飞船的悬停选色 | 初始化后执行 `npm run -s loom -- bake jobs/hover.json assets/runs/hover` |
 | 对比同一段骑士跑步的内轮廓 | 初始化后执行 `npm run -s loom -- bake jobs/inner-outline.json assets/runs/ink-demo` |
 | 选择、撤销、从标准输入批量运行 | [任务协议与复核示例](docs/ai-workflow.md) |

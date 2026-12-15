@@ -2,9 +2,9 @@
 
 ## 当前进度
 
-2026-12-15 · **P2 保持收束，P3 已验收。P4 主题配色进行中。唯一下一步是在 `tests/unit/palette.test.js` 写原投票结果与显示色分离的失败测试。**
+2026-12-15 · **P2 保持收束，P3 已验收。P4 主题配色进行中，单样本换色已撤回。唯一下一步是在 `tests/unit/palette.test.js` 写一份按源贴图区域判断组内与跨组贡献的失败测试。**
 
-以 `9b3478a` 为生产基线。按[换色反例](docs/measurements/palette.md)固定 A、B、C 的 4 / 5 / 7 票。只改变 A 的显示色，原来胜出的 B 必须保持不动。覆盖 4、8、16 三档、加密未命中、同色异材质合并再分开、遮挡与真实转光。候选仅在原投票后定位胜出样本和光照档。默认画面、非目标像素、覆盖和归属任一变化就停止扩围。通过后再测整套两种配色的复用和成本。
+以 `a878112` 为基线。沿用[等色高光与法师暗部反例](docs/measurements/palette-sources.md)，在同一张贴图放入同组不同色、跨组同色两对区域。只在参考姿态指定一次分组。固定原投票，移动和遮挡后检查实际胜出色的全部精确贡献者能否区分组内共用与跨组冲突。若需按帧标注、猜测跨组归属或改变原画就停止。通过后才比较真实服装的一次分组与改源成本。法师已看过的四段作为开放复核，另选新留出。
 
 [四向交付与整库验收](docs/measurements/directions.md)已完成。像素结构重建仍按[触发条件、重点参考和退出规则](docs/production-roadmap.md#像素结构重建的研究触发条件与参考)保留。
 
@@ -14,10 +14,10 @@
 | --- | --- |
 | 最终交付 | 一份可编辑的角色工程生成可直接切换动作和方向的游戏动画。取景、落点、时间、配色可复用，改一次能重新交回整套。 |
 | 今天能交付什么 | [角色工程](docs/ai-workflow.md#从一个-glb-交付动作集)支持单向或四向、多动作、枢轴、时间编排、锁定取景、定向复核和撤销重做。库和普通 GLB 共用交付入口。工作台可直接读 `game/` 的 PNG 与 JSON 或单角色 ZIP。`author/` 留本机。 |
-| 可信起点 | 分支 `codex/sprite-loom`。`3049347` 收束 P2，`c7fdc29` 完成五动作改稿，`9b3478a` 统一四向交付。无待合入候选。核对 Git 与[库标识](docs/init.md#本批离线复现标识)。旧动作集要重新生成。 |
-| 关键发现 | [星帽法师探针](docs/measurements/palette.md)只修改一种源紫色，2 段稳定成品共改变 690 个像素格次，至少 482 个原来由其他颜色产生。改源会重排近色投票，仅按成品 RGB 又无法区分同色材质。尚未实现主题换色。 |
+| 可信起点 | 分支 `codex/sprite-loom`。`3049347` 收束 P2，`9b3478a` 统一四向交付，`a878112` 保留只读来源追踪。无待合入候选或需保留的未提交代码。核对 Git 与[库标识](docs/init.md#本批离线复现标识)。 |
+| 关键发现 | [改源](docs/measurements/palette.md)重排近色投票，成品 RGB 丢失来源。[改显示色](docs/measurements/palette-sources.md)在法师待机和行走只改变 208 个目标格次，但新方向跑步和施法有 361 个可见格次的精确票同时来自目标与其他源色，其中 73 个最近等距。尚未提供主题换色。 |
 | 恢复条件 | [流星号接缝左邻格仍闪动，挑战者号与信使号翻滚候选略增](docs/measurements/area.md#日常回归)。若能在新增位置区分欠采样与真实变化，并保住转光、金色、遮挡和成本，才重开 P2。原留出两段未触发面积采样，补测八段均触发。未做整库盲评或引擎测速。 |
-| 下一裁决 | 保留原投票并从实际贡献样本确定显示色，能否通过[换色隔离](docs/production-roadmap.md#表面与配色边界)？若来源有歧义或必须逐帧标注，撤回候选。跨角色复用后再比较自动分组、一次修订和改源的成本。 |
+| 下一裁决 | 一份与源版本绑定的区域分组能否让同组内的多种颜色共同参与，同时准确指出真正跨组的像素？先只读验证。若仍须猜测，保留自动原图和显式改源路径，重判配色适用范围。 |
 
 ### 接手检查
 
@@ -27,11 +27,11 @@
 git status --short --branch
 git log -3 --oneline
 npm run -s loom -- help
-node --test tests/unit/surface.test.js tests/unit/directions.test.js
+node --test tests/unit/palette.test.js tests/unit/surface.test.js tests/unit/directions.test.js
 ```
 
 - **无资产库**可做核心夹具。上面检查表面归属、换色基础与四向交付。复验[投票反例](docs/measurements/palette.md#复验)也可从无库开始。完整无库检查用 `npm test` 和 `npm run build`。
-- **有资产库**用 `node --test tests/integration/action-set.test.js tests/integration/timing.test.js tests/integration/revision.test.js tests/integration/directions.test.js` 复验远行者、单次边界、改稿、赤狐四向和飞行枢轴，再用 `npm run -s loom -- trace jobs/trace.json`。当前版本的流星号应得到 `ok=true`、`count=25`，取点方式为 `color`。若读数不同，先查提交、源哈希、镜头、动作和参数，记录差异后再比较。详细口径见[追踪命令](docs/ai-workflow.md#追踪实际表面点)。
+- **有资产库**先用 `npm run -s loom -- trace jobs/palette-trace.json` 核对首格的 5 / 3 张精确票，详见[复验](docs/measurements/palette-sources.md#复验)。用 `npm run test:library` 复验真实动作与交付，再用 `npm run -s loom -- trace jobs/trace.json`。当前版本的流星号应得到 `ok=true`、`count=25`，取点方式为 `color`。若读数不同，先查提交、源哈希、镜头、动作和参数，记录差异后再比较。详细口径见[追踪命令](docs/ai-workflow.md#追踪实际表面点)。
 - **P2 复验**见[十九段与全库对照](docs/measurements/area.md#复验)。运行 `npm run -s loom -- trace jobs/votes.json` 核对接缝、转光、遮挡与金色。1.4 已统一整库交付清单，图集像素仍与 P2 一致。`npm run test:library` 包含六艘飞船两种动作的逐帧图集核对。整库按条目抽烘用 `npm run library:check -- --render`。
 - Git 不含模型、图集、个人任务和本机对照页。缺素材按[初始化说明](docs/init.md)重建。日常检查直接用当前测试。需要重放历史实验时，按各篇测量记录里的 `git archive` 命令提取对应版本，需保留相关提交。若只能做无库检查，交接时标记待补的真实动作验证。
 
@@ -65,7 +65,7 @@ node --test tests/unit/surface.test.js tests/unit/directions.test.js
 | P1 表面追踪 | 已完成。[几何点与胜出色样本回投](docs/measurements/trace.md)，只读 | 若出现跨遮挡借色、错误邻接或失去来源的样本，先查对应关系。几何代表面、颜色贡献面与语义部件应分开。 |
 | P2 局部稳定性 | 已收束。[取证](docs/measurements/votes.md)通过，[同面平均](docs/measurements/footprint.md)撤回，[单档离散面积选色](docs/measurements/area.md)保留 | 新增闪回有可分离的成因且不损失真实转光时再判。 |
 | P3 角色工程 | **已验收。** [1.1 双动作包](docs/measurements/action-set.md)、[1.2 时间与取景](docs/measurements/timing.md)、[1.3 改稿](docs/measurements/revision.md)、[1.4 四向与整库](docs/measurements/directions.md) | 新能力仍按真实交付包独立读回，保护同相位换向和改稿边界。 |
-| P4 角色级创作 | [主题配色取证](docs/measurements/palette.md)完成，准备验证胜出样本和显示色分离。[像素结构重建](docs/production-roadmap.md#像素结构重建的研究触发条件与参考)保留条件 | 先核对色组独立性与准备成本。首次跨角色复用后再裁决推广范围。 |
+| P4 角色级创作 | [单样本换色](docs/measurements/palette-sources.md)撤回，保留精确票来源查询。[像素结构重建](docs/production-roadmap.md#像素结构重建的研究触发条件与参考)保留条件 | 先核对一次分组能否识别跨组冲突与准备成本。首次跨角色复用后再裁决推广范围。 |
 
 原 2.1 的独立对照与局部可见性已进入 P0、P1。原 2.2 的换色隔离有基础夹具，跨动作表面引用、语义色组与完整改色验收仍保留在[手册](docs/production-roadmap.md#表面与配色边界)。单次追踪的面号不能直接作为长期角色标识。
 
@@ -123,3 +123,4 @@ node --test tests/unit/surface.test.js tests/unit/directions.test.js
 | 2026-12-15 | `c7fdc29` 完成 P3 · 1.3。[五动作改稿](docs/measurements/revision.md)一次交回完整结果。只延长停顿不动像素，撤销和重做匹配干净重建，候选绑定、换源与失败隔离通过。89 项无库、21 项带库和两种构建通过。未改库采样与画面，沿用 1.2 的重建。保留全量重算，转 1.4。 |
 | 2026-12-15 | `9b3478a` 完成 P3 · 1.4。[四向与整库](docs/measurements/directions.md)通过。按枢轴对齐各向投影，保留 64 px 默认与四向按需交付。赤狐 2.19 s、流星号 13.90 s。无库副本 93 项、带库 23 项、两种构建、140 组规格和形变、48 组起点、离线重建与整库读回、148 段抽烘通过。未接引擎。P4 先比较改源和成品替色，验证主题色跨动作复用的基础。 |
 | 2026-12-15 | P4 [主题配色选题与反例](docs/measurements/palette.md)完成。远行者 9 种材质与星帽法师单材质贴图均可检查跨动作复用。现有两种办法都不能保证严格隔离。法师 Idle、Walking_A 共 48 格与原库一致，改源试验每帧有非目标变化，撤销全部恢复。保留 P3 生产实现，下一轮先验胜出样本来源。 |
+| 2026-12-15 | P4 [胜出色来源](docs/measurements/palette-sources.md)。`1d1f002` 开发组耗时 1.05 倍、峰值 RSS 增量 13.625 MiB，留出方向出现同面同档等距冲突。`a878112` 撤回换色并保留只读查询。旧库缺逐角色清单，按 `9b3478a` 离线重建与整库重放，索引及 ZIP 哈希吻合。撤回后四段默认图集不变，无库副本 95 项、带库 24 项、140 组规格与形变、48 组起点、148 段抽烘与两种构建通过。未做整套主题与跨角色复用。 |

@@ -105,6 +105,7 @@ JSON
 | 字段 | 用法 |
 | --- | --- |
 | `source`、`action`、`clip`、`size`、`frames`、`includeEnd`、`sourceSeconds` | 与单个烘焙任务相同，外部路径相对任务文件。只查单个动作，默认 64 × 64、24 帧。 |
+| `framing` | GLB 可选。复制工程预检的 `framing` 追踪首向。其他方向取 `views[i].framing`，补上同一工程的 `framing.sourceHash` 与 `size`。文件哈希和画布尺寸须匹配。按工程同步填写动作、帧数和源时刻。省略时沿用库镜头或普通文件的自动取景。 |
 | `loop` | 必填布尔值。省略 `targets` 时检查实际相邻帧，只有 true 连接首尾。显式指定目标可以跨间隔，非邻接关系标为 `adjacent: false`。 |
 | `points` | 数组。帧号从 1 开始，像素从左上角 (0, 0) 开始。也可填 `"flashes"`，仅用于 aligned 下单个刚体运动组覆盖全部顶点的动作。自动搜索抵消整像素平移后的[强闪回候选](measurements/surface.md)。 |
 | `space` | 默认 `raw`，跳过拟合。可选 `aligned`，用全片段拟合的投影补偿。两者都不执行短形变重拟合、复核决定、时序遮罩和描边。 |
@@ -124,6 +125,7 @@ JSON
 - `batch` 是基础格胜出的绘制批次。`base` 为 4 × 4，实际触发增采才有 `fine`。`used` 指定最终使用哪一轮，无命中为 null。加密未命中原批次会回退基础格。
 - `base.minified` 表示胜出批次至少一个可见面的基础采样格沿某个屏幕轴跨越了两个或更多纹素。`base.bands` 列出该批次可见基础样本的光照档。缩小且单档时，即使基础轮过半仍触发 16 × 16 面积采样。其余带贴图像素在基础轮未过半时增采到 8 × 8。
 - 每轮 `covered` 为全部可见样本数，分母为 `grid²`。`batches` 按覆盖和中心优先列出各批次，`hits` 是允许投票的批次样本数。`ranking` 按胜负排序，含颜色、精确票数 `exact`、加权支持 `support`、最近的精确命中在格内的零起点坐标 `nearest` 及精确贡献面 `faces`。`margin.delta / margin.max` 为前两名支持度之差除以 `48 × hits`，不足两色时无分差。
+- `votes.sources` 只统计最终生效轮中精确命中胜出色的样本。按贴图原始 RGB `texel` 与光照档 `band` 分组，列出各组的 `exact`、`nearest`、`faces`，最近的组在前。无贴图时 `texel` 为 null。不同位置的同色纹素可能合在一组。运行 `npm run -s loom -- trace jobs/palette-trace.json` 查看[同面、同档、不同源色](measurements/palette-sources.md)的例子。追踪点不能代表整格的语义归属。
 - `reason` 依次区分过半直出 `majority`、近色支持 `support`、精确票数 `exact`、中心距离 `center` 和行列顺序 `order`。未命中为 `miss`。`supportUsed` 为 false 时，支持分数只供分析。`exactWinner` 表示在同一批样本上只数精确票时的结果。
 - `reference` 固定原批次，用比实际选色更密的两组网格重测深度与覆盖。实际为 16 × 16 时用 32 × 32 和 64 × 64，其余用 16 × 16 和 32 × 32。只列前两名，`candidates` 保留颜色总数。`phases` 固定原票位的面和光照档，尝试不同纹理采样偏移。`matched / total` 为允许替换的样本比例，`strong / count` 为最大 RGB 通道差至少 48 的偏移比例，`maxDelta` 为最大差值。它们都不写入成品。见[对照方法](measurements/votes.md)与[转光反例](measurements/area.md)。
 

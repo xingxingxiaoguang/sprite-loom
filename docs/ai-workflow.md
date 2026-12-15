@@ -111,6 +111,7 @@ JSON
 | `space` | 默认 `raw`，跳过拟合。可选 `aligned`，用全片段拟合的投影补偿。两者都不执行短形变重拟合、复核决定、时序遮罩和描边。 |
 | `anchor` | 默认 `geometry`，取 4 × 4 代表面的真实样本。`color` 取精确命中胜出色且最靠中心的真实样本，可能来自 4 × 4、8 × 8 或 16 × 16。两者都只代表一个点。 |
 | `votes` | 可选布尔值，默认 false。开启后为每个落点增加当帧候选、密采样参照和纹理偏移对照。建议先用手动点查询。 |
+| `colorGroups` | 可填[色组文件](../jobs/mage-groups.json)的相对路径或同结构对象。配合 `points: "groups"` 查整段。查局部时指定点并开启 `votes`。 |
 
 先看 `traces[].source`。若起点有效，按请求顺序读取 `targets[]`。两端的 `position` 是连续画布坐标，`face` 为从 1 开始的缓存三角面号，`pixel.face` 是落点格的几何代表面，0 为背景。面号仅在本次拓扑及网格顺序下有效，输入变更后重新取点。
 
@@ -128,6 +129,21 @@ JSON
 - `votes.sources` 只统计最终生效轮中精确命中胜出色的样本。按贴图原始 RGB `texel` 与光照档 `band` 分组，列出各组的 `exact`、`nearest`、`faces`，最近的组在前。无贴图时 `texel` 为 null。不同位置的同色纹素可能合在一组。运行 `npm run -s loom -- trace jobs/palette-trace.json` 查看[同面、同档、不同源色](measurements/palette-sources.md)的例子。追踪点不能代表整格的语义归属。
 - `reason` 依次区分过半直出 `majority`、近色支持 `support`、精确票数 `exact`、中心距离 `center` 和行列顺序 `order`。未命中为 `miss`。`supportUsed` 为 false 时，支持分数只供分析。`exactWinner` 表示在同一批样本上只数精确票时的结果。
 - `reference` 固定原批次，用比实际选色更密的两组网格重测深度与覆盖。实际为 16 × 16 时用 32 × 32 和 64 × 64，其余用 16 × 16 和 32 × 32。只列前两名，`candidates` 保留颜色总数。`phases` 固定原票位的面和光照档，尝试不同纹理采样偏移。`matched / total` 为允许替换的样本比例，`strong / count` 为最大 RGB 通道差至少 48 的偏移比例，`maxDelta` 为最大差值。它们都不写入成品。见[对照方法](measurements/votes.md)与[转光反例](measurements/area.md)。
+
+### 按贴图区域复核色组
+
+目标是检查一次划区能否跟随运动、转向和遮挡。此处仅读取原投票结果，不能通过 `project` 或 `revise` 换色。默认 `raw` 和可选 `aligned` 都遵守上面的[追踪范围](#追踪实际表面点)。有短形变重拟合或手动决定时，需单独核对成品。
+
+1. 用 `npm run -s loom -- inspect 角色.glb` 读取 `sourceHash` 与 `surfaces` 中带贴图的源网格 `mesh`、材质 `material` 和贴图尺寸。序号从 0 开始。用局部 `votes: true` 查询。GLB 的 `votes.sources[]` 给出相应序号和最近精确票的源纹素坐标 `at`。原贴图左上角为 (0, 0)，坐标已应用 UV 变换与环绕。格内的 `nearest` 仍是采样坐标。
+2. 参考[星帽法师分组](../jobs/mage-groups.json)保存 `sourceHash` 和 `regions`。每项用 `id` 命名色组，`material` 选源材质，`rect: [左, 上, 宽, 高]` 选整数纹素范围，右下边界不含。可加 `mesh` 限定网格。相同 id 可用多块区域。不同 id 在同一材质与网格上不得重叠。换源、越界、找不到引用或缺少贴图 UV 均报错。不要用临时面号或动作中的屏幕位置划区。
+3. 运行 `npm run -s loom -- trace jobs/group-trace.json`。每帧一条 `traces`。覆盖至少一半的格子计入 `visible`。全部精确票同组计入 `single`，其中多个源 RGB 共用一组的格子另计 `shared`。两个及以上已知组同时命中记 `mixed`，一个已知组还有未指派票记 `partial`，全未指派记 `unassigned`。后面三种都不替作者选择。各组 `pixels` 只含完整单组格，`at` 是该帧第一处画布坐标，`examples` 也按画布定位。
+4. 取帧号和坐标回查局部。下面复用原来的三个采样点，用标准输入时文件路径相对当前目录。检查 `votes.sources[].group` 与 `votes.grouping`。后者列各组精确票数、未指派票数和状态。无命中时为 `empty`。局部可查低覆盖格的投票，不能据此认定成品可见。
+
+```sh
+node -e "const j=require('./jobs/palette-trace.json'); j.colorGroups='jobs/mage-groups.json'; console.log(JSON.stringify(j))" | npm run -s loom -- trace -
+```
+
+首点 (37, 34) 的 5 票与 3 票都属于 `robe`。查看[六段实测及边界](measurements/color-groups.md)了解为何有些区域还需要指定源网格。
 
 ## 直接执行
 

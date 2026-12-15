@@ -71,6 +71,8 @@ src/delivery/      成品清单、图集、序列、对照图与报告
 
 局部查询还按原始纹素色和光照档汇总实际胜出色的精确票。追踪器用最终生效网格的采样中心和投影顶点恢复重心坐标，复用[纹理采样器](../src/inputs/texture.js)的 UV 变换和寻址。加密未命中时取基础格。查询不向生产图集写入来源，也不为整帧增加来源缓冲。详见[混合来源反例](measurements/palette-sources.md)。
 
+[色组诊断](../src/pipeline/render/color-groups.js)在精确票合并前按原贴图坐标分类。CLI 校验源哈希，GLB 读取层从加载器取源网格与材质序号，采集时只将编号带入批次。按帧扫描只处理覆盖至少一半的格子，不运行额外密采样对照。程序化调用 `traceSurface` 时，传已核对源版本的 `colorGroups` 区域数组与 `points: "groups"`。可通过同步 `onCell` 接收当前格的原色、坐标、来源和分组。命令行只返回逐帧摘要。见[一次分组的复核](measurements/color-groups.md)。
+
 [命令与输出约定](ai-workflow.md) · [回投验证与反例](measurements/trace.md)
 
 ## 内轮廓

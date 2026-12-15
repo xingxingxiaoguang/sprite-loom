@@ -71,7 +71,8 @@ import { makeScene } from './src/bake.js'
 import { captureGeometry } from './src/inputs/cache.js'
 import { fitRegions } from './src/pipeline/motion/rigid.js'
 import { cacheRaster } from './src/pipeline/render/raster.js'
-import { detailPass } from './src/pipeline/render/details.js'
+import { observeDetails } from './src/pipeline/render/details.js'
+import { applyLayout } from './src/pipeline/render/layout.js'
 import { primitiveMap, colorDistance } from './src/pipeline/render/resolve.js'
 
 const actors = {
@@ -125,7 +126,7 @@ for (const [actor,pins] of Object.entries(actors)) {
     const world=await makeScene({...options,frames:24,size:n,details:'scan'})
     const cache=captureGeometry(world,24), fit=fitRegions(cache,world.camera,n)
     const {primitive}=primitiveMap(cache)
-    const select=detailPass(n,4,primitive,{pins:[{detail,over,weight:21}]})
+    const collect=observeDetails(n,4,primitive,[detail],fit.faces)
     const [base,fine]=[4,8].map(d=>cacheRaster(cache,fit,world.camera,n,d))
     for (let t=0;t<24;t++) {
       base.project(t); fine.project(t)
@@ -141,8 +142,8 @@ for (const [actor,pins] of Object.entries(actors)) {
         const values=[prev,same,withMove('moved'),strict,same&&size,strict&&size,
           !a.fixed.length||!b.fixed.length,withMove('clean'),withMove('close')]
         values.forEach((v,i)=>sums[i]+=Number(v))
-        const color=sample.color.slice(), part=[a,b][index]
-        const {edits}=select({...sample,color},grid,null,{},dense)
+        const part=[a,b][index], layout=collect(sample,grid,null,{},dense)
+        const {color,details:{edits}}=applyLayout(sample.color,layout,[{detail,over,weight:21}])
         assert.equal(edits.length+part.kept.length,1)
         const q=part.kept[0]??(edits[0].y*n+edits[0].x)
         assert.ok(part.fixed.includes(q))

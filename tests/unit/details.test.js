@@ -4,7 +4,8 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { bindDetails } from '../../src/inputs/details.js'
 import { captureGeometry } from '../../src/inputs/cache.js'
-import { detailPass } from '../../src/pipeline/render/details.js'
+import { observeDetails } from '../../src/pipeline/render/details.js'
+import { applyLayout, planLayout } from '../../src/pipeline/render/layout.js'
 import { cacheRaster } from '../../src/pipeline/render/raster.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -125,13 +126,23 @@ test('unlit texture islands with identical colors remain independently selectabl
     const pass = cacheRaster({ ...cache, details }, null, camera, 4, 4)
     pass.project(0)
     const raw = pass.raster(false)
-    return { raw, stable: pass.raster(true) }
+    let observation
+    const stable = pass.raster(true, ({ automatic, layout }) => {
+      observation = { automatic, layout }
+    })
+    return { raw, stable, ...observation }
   }
   const scan = render('scan')
   const dots = scan.stable.details.suggestions
   assert.equal(dots.length, 2)
   assert.notEqual(dots[0].pin.detail, dots[1].pin.detail)
-  const { raw, stable } = render({ sourceHash: 'test', pins: [dots[0].pin] })
+  const { raw, stable, automatic, layout } = render({ sourceHash: 'test', pins: [dots[0].pin] })
+  assert.deepEqual(automatic.color, scan.stable.color)
+  assert.deepEqual([...layout.sources.keys()], [dots[0].pin.detail])
+  const weak = applyLayout(automatic.color, layout, [{ ...dots[0].pin, weight: 1 }])
+  assert.equal(weak.color, automatic.color)
+  assert.deepEqual(weak.details.status, ['weight'])
+  assert.deepEqual(applyLayout(automatic.color, layout, [dots[0].pin]).color, stable.color)
   assert.deepEqual(raw, scan.raw)
   for (const k of ['owner', 'face', 'cover']) assert.deepEqual(stable[k], scan.stable[k])
   const q = dots[0].y * 4 + dots[0].x
@@ -148,6 +159,7 @@ test('weighted competition is order-independent and respects every backing contr
   const n = 2
   const grid = (d) => ({
     faces: new Uint32Array(n * n * d * d).fill(1),
+    depth: new Float64Array(n * n * d * d).fill(0.5),
     rgba: new Uint32Array(n * n * d * d).fill(0xffffffff),
     tags: Array(n * n * d * d).fill('cloth'),
   })
@@ -166,10 +178,18 @@ test('weighted competition is order-independent and respects every backing contr
   function render(pins) {
     const sample = {
       face: new Uint32Array(4).fill(1),
+      owner: new Uint16Array(4).fill(1),
       color: new Uint32Array(4).fill(0xffffffff),
       cover: new Float32Array(4).fill(1),
     }
-    return detailPass(n, 4, [0, 1], { pins })(sample, base, null, {}, dense)
+    const collect = observeDetails(
+      n,
+      4,
+      [0, 1],
+      pins.map((p) => p.detail),
+    )
+    const frame = collect(sample, base, null, {}, dense)
+    return applyLayout(sample.color, frame, pins).details
   }
   assert.deepEqual(render([a, b]).status, ['changed', 'conflict'])
   assert.deepEqual(render([b, a]).edits, render([a, b]).edits)
@@ -191,4 +211,70 @@ test('weighted competition is order-independent and respects every backing contr
   for (let i = 0; i < 8; i++) dense.tags[i] = 'a'
   assert.deepEqual(render([{ ...a, weight: 7 }]).status, ['weight'])
   assert.deepEqual(render([{ ...a, weight: 8 }]).status, ['changed'])
+})
+
+test('one observation survives scratch reuse and supports independent layout choices', () => {
+  const grid = (d) => ({
+    faces: new Uint32Array(9 * d * d).fill(1),
+    depth: new Float64Array(9 * d * d).fill(0.25),
+    rgba: new Uint32Array(9 * d * d).fill(0xffffffff),
+    tags: Array(9 * d * d).fill('cloth'),
+  })
+  const base = grid(4),
+    dense = grid(8)
+  const sample = {
+    face: new Uint32Array(9).fill(1),
+    owner: new Uint16Array(9).fill(1),
+    color: new Uint32Array(9).fill(0xffffffff),
+    cover: new Float32Array(9).fill(1),
+  }
+  const pin = { detail: 'button', over: ['cloth'], weight: 4 }
+  const collect = observeDetails(3, 4, [0, 1, 2], ['button'], [0, 1])
+  // A small feature straddles two cells. The weaker cell is on the sleeve.
+  for (let y = 0; y < 8; y++) dense.tags.fill('sleeve', y * 24 + 8, y * 24 + 16)
+  for (let y = 0; y < 4; y++)
+    for (let x = 4; x < 10; x++) {
+      const i = y * 24 + x
+      dense.tags[i] = 'button'
+      dense.faces[i] = 2
+      dense.depth[i] = y === 0 ? 0.8 : 0.75
+      dense.rgba[i] = 0xff102030
+    }
+  for (let y = 0; y < 4; y++) base.tags.fill('sleeve', y * 12 + 4, y * 12 + 8)
+  const frame = collect(sample, base, null, {}, dense)
+  const saved = structuredClone(frame)
+  const { cells } = frame.sources.get('button')
+  assert.deepEqual(
+    cells.map((c) => [c.q, c.hits, c.receiver, c.owner, c.receiverOwner]),
+    [
+      [0, 16, ['cloth'], 2, 1],
+      [1, 8, ['sleeve'], 2, 1],
+    ],
+  )
+  assert.deepEqual(cells[0].depth, [0.75, 0.8])
+  dense.faces[4] = 1
+  const mixed = collect(sample, base, null, {}, dense)
+  assert.equal(mixed.sources.get('button').cells[0].owner, null)
+  dense.faces.fill(0)
+  dense.tags.fill('elsewhere')
+  dense.depth.fill(0)
+  dense.rgba.fill(0)
+  base.tags.fill('other')
+  const hidden = collect(sample, base, null, {}, dense)
+  const original = sample.color.slice()
+  assert.deepEqual(planLayout(hidden, [pin]).status, ['unseen'])
+  assert.deepEqual(planLayout(frame, [{ ...pin, weight: 3 }]).status, ['weight'])
+  assert.deepEqual(planLayout(frame, [{ ...pin, over: ['other'] }]).status, ['blocked'])
+  const a = applyLayout(sample.color, frame, [pin])
+  const b = applyLayout(sample.color, frame, [{ ...pin, over: ['sleeve'], weight: 8 }])
+  assert.equal(a.details.edits[0].x, 0)
+  assert.equal(b.details.edits[0].x, 1)
+  assert.equal(a.color[0], 0xff102030)
+  assert.equal(b.color[0], original[0])
+  assert.equal(b.color[1], 0xff102030)
+  assert.deepEqual(sample.color, original)
+  assert.deepEqual(frame, saved)
+  assert.throws(() => planLayout(frame, [{ ...pin, detail: 'missing' }]), /未采集/)
+  assert.throws(() => planLayout(frame, [{ ...pin, over: undefined }]), /允许来源/)
+  assert.throws(() => applyLayout(a.color, frame, [pin]), /原色/)
 })

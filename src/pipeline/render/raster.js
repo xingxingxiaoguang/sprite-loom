@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { primitiveMap, resolvePixels } from './resolve.js'
-import { detailPass } from './details.js'
+import { observeDetails, scanDetails } from './details.js'
+import { applyLayout } from './layout.js'
 import { innerEdges } from './inner.js'
 
 // Vertices are projected once per pose. The two paths share geometry, depth
@@ -126,7 +127,16 @@ export function cacheRaster(cache, fit, camera, n, S, referenceFaces = null, inn
   // Convert orthographic NDC depth gaps to a common 64 px reference scale.
   const depthScale = ((camera.far - camera.near) * 32 * camera.zoom) / (camera.right - camera.left)
   const map = primitiveMap(cache)
-  const collect = cache.details && detailPass(n, S, map.primitive, cache.details)
+  const pins = cache.details?.pins
+  const collect =
+    cache.details &&
+    observeDetails(
+      n,
+      S,
+      map.primitive,
+      pins?.map((p) => p.detail),
+      fit?.faces,
+    )
   const dense = collect && createPass(n, 2 * S, meshes, null)
   const resolve = resolvePixels(n, S, map, fit?.faces, referenceFaces)
   const minified = new Uint8Array(cache.triangles + 1)
@@ -137,13 +147,21 @@ export function cacheRaster(cache, fit, camera, n, S, referenceFaces = null, inn
     let refined
     const details = {}
     const grid = pass(aligned, normals)
-    const sample = resolve(grid, (mask, density) => {
+    const automatic = resolve(grid, (mask, density) => {
       refined = mask
       passes[density] ??= createPass(n, density, meshes, null)
       details[density] = passes[density](aligned, normals, mask)
       return details[density]
     })
-    if (aligned && collect) sample.details = collect(sample, grid, refined, details, dense(true, normals))
+    let sample = automatic,
+      layout
+    if (aligned && collect) {
+      const visible = dense(true, normals)
+      layout = collect(automatic, grid, refined, details, visible)
+      sample = pins
+        ? { ...automatic, ...applyLayout(automatic.color, layout, pins) }
+        : { ...automatic, details: scanDetails(layout, visible) }
+    }
     if (aligned && inner) sample.edges = innerEdges(grid.depth, grid.surface, n, S, depthScale, inner)
     // Borrowed scratch views are valid only during this synchronous call.
     if (inspect) {
@@ -152,7 +170,17 @@ export function cacheRaster(cache, fit, camera, n, S, referenceFaces = null, inn
         if (!tiles.has(density)) tiles.set(density, createPass(1, density, meshes, null))
         return tiles.get(density)(aligned, normals, null, x * density, y * density)
       }
-      inspect({ sample, grid, details, refined, tile, data, delta: aligned ? offsets : null })
+      inspect({
+        sample,
+        automatic,
+        layout,
+        grid,
+        details,
+        refined,
+        tile,
+        data,
+        delta: aligned ? offsets : null,
+      })
     }
     return sample
   }

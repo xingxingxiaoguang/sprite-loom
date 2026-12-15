@@ -8,7 +8,8 @@ import { fitRegions } from '../../src/pipeline/motion/rigid.js'
 import { detectPulses } from '../../src/pipeline/motion/recovery.js'
 import { cacheRaster } from '../../src/pipeline/render/raster.js'
 import { primitiveMap } from '../../src/pipeline/render/resolve.js'
-import { detailPass } from '../../src/pipeline/render/details.js'
+import { observeDetails } from '../../src/pipeline/render/details.js'
+import { applyLayout } from '../../src/pipeline/render/layout.js'
 
 const eyes = {
   'womgl-formal': [
@@ -77,6 +78,13 @@ export async function eyePositions(actor, clip, front = false) {
   assert.deepEqual(detectPulses(cache, world.camera, n).detected, [])
   const { primitive } = primitiveMap(cache)
   const pins = eyes[actor].map(([detail, ...over]) => ({ detail, over }))
+  const collect = observeDetails(
+    n,
+    4,
+    primitive,
+    pins.map((p) => p.detail),
+    fit.faces,
+  )
   return function probe(dx = 0, dy = 0) {
     const camera = world.camera.clone()
     camera.setViewOffset(n, n, dx, dy, n, n)
@@ -90,10 +98,13 @@ export async function eyePositions(actor, clip, front = false) {
         fine.raster(true, ({ grid: dense }) => {
           assert.ok(!refined, 'fixture assumes solid colors')
           const { counts, existing, possible } = available(pins, primitive, sample, grid, dense)
-          const vote = (weight, chosen = pins) => {
-            const select = detailPass(n, 4, primitive, { pins: chosen.map((pin) => ({ ...pin, weight })) })
-            return select({ ...sample, color: sample.color.slice() }, grid, null, {}, dense)
-          }
+          const layout = collect(sample, grid, null, {}, dense)
+          const vote = (weight, chosen = pins) =>
+            applyLayout(
+              sample.color,
+              layout,
+              chosen.map((pin) => ({ ...pin, weight })),
+            ).details
           const both = ({ edits }) => {
             return separated(
               pins.map((p, i) => [

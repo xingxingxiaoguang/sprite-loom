@@ -19,6 +19,7 @@ export async function traceJob(file) {
     'frames',
     'space',
     'anchor',
+    'votes',
     'points',
     'loop',
   ]
@@ -32,7 +33,7 @@ export async function traceJob(file) {
   const { options, source } = await resolveInput(job, base)
   const world = await makeScene({ ...options, frames, size })
   const cache = captureGeometry(world, frames)
-  const traces = traceSurface(cache, world.camera, { size, loop, points, space, anchor })
+  const traces = traceSurface(cache, world.camera, { size, loop, points, space, anchor, votes: job.votes })
   const asset = options.file
     ? createHash('sha256').update(new Uint8Array(options.file)).digest('hex')
     : undefined
@@ -49,6 +50,7 @@ export async function traceJob(file) {
     loop,
     space,
     anchor,
+    ...(job.votes && { votes: true }),
     selection: points === 'flashes' ? 'flashes' : 'manual',
     count: traces.length,
     traces,

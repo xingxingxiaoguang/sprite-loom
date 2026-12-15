@@ -1,9 +1,9 @@
 import { cacheRaster, depthEpsilon, snap, toneBand } from './raster.js'
-import { centerFirst, primitiveMap } from './resolve.js'
+import { centerFirst, colorDistance, primitiveMap } from './resolve.js'
+import { hex, voteInspector } from './votes.js'
 import { fitRegions } from '../motion/rigid.js'
 
 const S = 4
-const hex = (c) => '#' + [0, 8, 16].map((s) => ((c >>> s) & 255).toString(16).padStart(2, '0')).join('')
 
 // One-based frame pairs are explicit. A manual query across a gap can test a
 // reveal, but never makes those poses neighbors for a temporal filter.
@@ -82,7 +82,8 @@ function visibility(v, topology, primitive, face, x, y, z) {
   return { status: 'visible' }
 }
 
-function observeFrame(cache, n, primitive, orders, frame, { sample, grid, fine, data, delta }) {
+function observeFrame(cache, n, primitive, orders, frame, views, explain) {
+  const { sample, grid, fine, data, delta } = views
   // Keep only one pose's projected vertices, on exactly the production grid.
   const projections = new Map()
   function verticesOn(density) {
@@ -101,7 +102,13 @@ function observeFrame(cache, n, primitive, orders, frame, { sample, grid, fine, 
     const i = (face - 1) * 3
     return [4 * topology[i], 4 * topology[i + 1], 4 * topology[i + 2]]
   }
-  function pixel(x, y, tracked) {
+  function bandAt(face, density, x, y) {
+    const v = verticesOn(density)
+    const [a, b, c] = vertices(face)
+    const [r, u, w] = barycentric(v, a, b, c, x + 0.5, y + 0.5)
+    return toneBand(v[a + 3] * r + v[b + 3] * u + v[c + 3] * w)
+  }
+  function pixel(x, y, tracked, inspect = true) {
     const k = y * n + x
     const face = sample.face[k],
       coverage = sample.cover[k]
@@ -138,7 +145,9 @@ function observeFrame(cache, n, primitive, orders, frame, { sample, grid, fine, 
     }
     let stats = fine && votes(fine, S * 2)
     if (!stats?.hits) stats = votes(grid, S)
-    return { x, y, face, coverage, color: coverage >= 0.5 ? hex(sample.color[k]) : null, ...stats }
+    const result = { x, y, face, coverage, color: coverage >= 0.5 ? hex(sample.color[k]) : null, ...stats }
+    if (inspect && explain) result.votes = explain(views, x, y, bandAt)
+    return result
   }
   function origin(x, y, anchor) {
     const q = y * n + x
@@ -148,7 +157,7 @@ function observeFrame(cache, n, primitive, orders, frame, { sample, grid, fine, 
       return { frame, status: 'uncertain', reason: 'below-coverage', pixel: pixel(x, y, representative) }
     // A representative triangle need not supply the final shade. In color
     // mode follow a real sample that supplied it, on its actual voting grid.
-    const density = anchor === 'geometry' ? S : pixel(x, y, representative).grid
+    const density = anchor === 'geometry' ? S : pixel(x, y, representative, false).grid
     const buffer = density === S ? grid : fine
     const width = n * density
     const start = (y * width + x) * density
@@ -194,10 +203,6 @@ function observeFrame(cache, n, primitive, orders, frame, { sample, grid, fine, 
   return { origin, project }
 }
 
-function contrast(a, b) {
-  return Math.max(...[0, 8, 16].map((s) => Math.abs(((a >> s) & 255) - ((b >> s) & 255))))
-}
-
 // The earlier hover benchmark compensates only whole-pixel translation.
 // Use it strictly for discovery on a single fitted rigid body. Visibility
 // and projection then come from actual vertices, never from this heuristic.
@@ -223,18 +228,28 @@ function flashPoints(pass, fit, n, loop) {
       const x = k % n,
         y = Math.floor(k / n)
       const [a, c] = pair.map((f) => at(f - 1, x - track(t).x, y - track(t).y))
-      if (a && c && contrast(a, c) <= 8 && Math.min(contrast(a, colors[k]), contrast(c, colors[k])) >= 48)
+      if (
+        a &&
+        c &&
+        colorDistance(a, c) <= 8 &&
+        Math.min(colorDistance(a, colors[k]), colorDistance(c, colors[k])) >= 48
+      )
         points.push({ frame: t + 1, x, y })
     }
   }
   return points
 }
 
-// Only query requested frames. Group targets so storage stays independent
-// of clip length and the number of probes never multiplies raster passes.
-export function traceSurface(cache, camera, { size: n, points, loop, space = 'raw', anchor = 'geometry' }) {
+// Group targets by frame for one full raster per visit. Optional vote
+// evidence adds two single-cell depth passes per reported pixel.
+export function traceSurface(
+  cache,
+  camera,
+  { size: n, points, loop, space = 'raw', anchor = 'geometry', votes = false },
+) {
   if (!Number.isInteger(n) || n < 1) throw Error('size 必须是正整数')
   if (typeof loop !== 'boolean') throw Error('loop 必须显式指定 true 或 false')
+  if (typeof votes !== 'boolean') throw Error('votes 应为 true 或 false')
   if (!['raw', 'aligned'].includes(space)) throw Error('space 只能是 raw 或 aligned')
   if (!['geometry', 'color'].includes(anchor)) throw Error('anchor 只能是 geometry 或 color')
   const aligned = space === 'aligned'
@@ -247,11 +262,14 @@ export function traceSurface(cache, camera, { size: n, points, loop, space = 'ra
   const tasks = requests(points, n, cache.positions.length, loop)
   const { primitive } = primitiveMap(cache)
   const orders = { [S]: centerFirst(n, S), [2 * S]: centerFirst(n, 2 * S) }
+  const explain = votes ? voteInspector(n, S, primitive, orders) : null
   const results = tasks.map(() => ({ targets: [] }))
   function visit(groups, fn) {
     for (const [frame, group] of groups) {
       pass.project(frame - 1)
-      pass.raster(aligned, (views) => fn(observeFrame(cache, n, primitive, orders, frame, views), group))
+      pass.raster(aligned, (views) =>
+        fn(observeFrame(cache, n, primitive, orders, frame, views, explain), group),
+      )
     }
   }
   const origins = new Map(),

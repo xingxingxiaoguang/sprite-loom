@@ -3,6 +3,163 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { captureGeometry } from '../../src/inputs/cache.js'
 import { cacheRaster } from '../../src/pipeline/render/raster.js'
+import { traceSurface } from '../../src/pipeline/render/trace.js'
+
+// One triangle spans the pixel. Its second barycentric weight is x / 3.
+// Keep the white quarter fixed and split the gold into three equal stripes.
+function paintedPixel() {
+  const scene = new T.Scene()
+  const camera = new T.OrthographicCamera(0, 1, 1, 0, 0.1, 10)
+  camera.position.z = 4
+  camera.updateMatrixWorld()
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, 3, 0, 0, 0, 3, 0], 3))
+  scene.add(new T.Mesh(geometry, new T.MeshBasicMaterial()))
+  const cache = captureGeometry({ scene, pose() {} }, 2)
+  return (colors) => {
+    cache.layouts[0].batches[0].sample = (a, b, c, u, v) => colors[Math.floor(3 * v * colors.length)]
+    const [result] = traceSurface(cache, camera, {
+      size: 1,
+      loop: false,
+      votes: true,
+      points: [{ frame: 1, x: 0, y: 0 }],
+    })
+    return result.source.pixel
+  }
+}
+
+test('one white quarter competes with solid or split gold at identical visible coverage', () => {
+  const paint = paintedPixel()
+  const white = 0xffffffff,
+    gold = 0xff2376a7
+  const solid = paint([white, gold, gold, gold])
+  const split = paint([white, gold - 4, gold, gold + 4])
+  assert.equal(solid.coverage, 1)
+  assert.equal(split.coverage, 1)
+  assert.equal(solid.color, '#a77623')
+  assert.equal(split.color, solid.color)
+  assert.ok(solid.votes && split.votes, 'missing candidate evidence')
+  const counts = (round) => round.ranking.map((c) => [c.color, c.exact, c.support])
+  assert.equal(solid.votes.base.reason, 'majority')
+  assert.deepEqual(counts(solid.votes.base), [
+    ['#a77623', 12, 576],
+    ['#ffffff', 4, 192],
+  ])
+  assert.equal(split.votes.base.exactWinner, '#a37623')
+  assert.deepEqual(counts(split.votes.base), [
+    ['#a77623', 4, 544],
+    ['#a37623', 4, 528],
+    ['#ab7623', 4, 528],
+    ['#ffffff', 4, 192],
+  ])
+  const fine = split.votes.fine
+  assert.equal(fine.grid, 8)
+  assert.equal(fine.reason, 'support')
+  assert.deepEqual(counts(fine), [
+    ['#a77623', 16, 2176],
+    ['#a37623', 16, 2112],
+    ['#ab7623', 16, 2112],
+    ['#ffffff', 16, 768],
+  ])
+  assert.deepEqual(fine.margin, { delta: 64, max: 3072 })
+  assert.equal(split.votes.phases.strong, 0)
+  assert.equal(solid.votes.fine, undefined)
+})
+
+test('texture phase alone can reverse even a unanimous vote, while a genuine flat color is invariant', () => {
+  const paint = paintedPixel()
+  const white = 0xffffffff,
+    black = 0xff000000
+  const flat = paint([white])
+  // Every 4x4 center is on a bright stripe. Its actual footprint is only 1/4 white.
+  const stripes = paint(Array.from({ length: 16 }, (_, i) => (i % 4 === 2 ? white : black)))
+  assert.equal(stripes.color, flat.color)
+  assert.deepEqual(stripes.votes.base, flat.votes.base)
+  assert.equal(flat.votes.phases.strong, 0)
+  assert.deepEqual(stripes.votes.phases, { count: 64, strong: 48, maxDelta: 255, matched: 1024, total: 1024 })
+  for (const round of stripes.votes.reference) {
+    assert.equal(round.ranking[0].color, '#000000')
+    assert.equal(round.ranking[0].exact, (3 * round.grid ** 2) / 4)
+  }
+  assert.equal(paint([black, white, white, black]).votes.fine.reason, 'center')
+  assert.equal(paint([black, black, white, white]).votes.fine.reason, 'order')
+})
+
+test('a one-frame highlight from a nearer primitive keeps its own votes, even for identical paint', () => {
+  const scene = new T.Scene()
+  const camera = new T.OrthographicCamera(0, 1, 1, 0, 0.1, 10)
+  camera.position.z = 4
+  camera.updateMatrixWorld()
+  const root = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial())
+  root.position.set(0.5, 0.5, 0)
+  const glint = new T.Mesh(new T.PlaneGeometry(0.5, 1), new T.MeshBasicMaterial())
+  scene.add(root, glint)
+  function pose(t) {
+    glint.position.set(0.25, 0.5, Math.round(t * 3) === 1 ? 1 : -1)
+    scene.updateMatrixWorld(true)
+  }
+  const cache = captureGeometry({ scene, pose }, 3)
+  const rootPaint = cache.layouts[0].batches[0]
+  const light = cache.layouts[1].batches[0]
+  light.sample = () => 0xffffffff
+  for (const color of [0xff000000, 0xffffffff]) {
+    rootPaint.sample = () => color
+    const probes = traceSurface(cache, camera, {
+      size: 1,
+      loop: false,
+      votes: true,
+      points: [1, 2, 3].map((frame) => ({ frame, x: 0, y: 0 })),
+    })
+    const [before, middle, after] = probes.map((p) => p.source.pixel)
+    assert.deepEqual(before, after)
+    assert.equal(before.color, color === 0xffffffff ? '#ffffff' : '#000000')
+    assert.equal(middle.color, '#ffffff')
+    assert.equal(middle.votes.batch, 2)
+    for (const round of [middle.votes.base, ...middle.votes.reference]) {
+      const half = round.grid ** 2 / 2
+      assert.deepEqual(round.batches, [
+        { id: 2, hits: half },
+        { id: 1, hits: half },
+      ])
+      assert.equal(round.ranking[0].exact, half)
+      assert.ok(round.ranking[0].faces.every((f) => f > 2))
+      assert.equal(round.margin, null)
+    }
+    assert.equal(middle.votes.phases.strong, 0)
+  }
+})
+
+test('subsample-width strips missing the refined grid fall back to the base ballot', () => {
+  const scene = new T.Scene()
+  const camera = new T.OrthographicCamera(0, 1, 1, 0, 0.1, 10)
+  camera.position.z = 4
+  camera.updateMatrixWorld()
+  const geometry = new T.BufferGeometry()
+  const vertices = []
+  for (const x of [0.125, 0.375, 0.625, 0.875]) {
+    const a = x - 0.025,
+      b = x + 0.025
+    vertices.push(a, 0, 0, b, 0, 0, a, 1, 0, b, 0, 0, b, 1, 0, a, 1, 0)
+  }
+  geometry.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+  scene.add(new T.Mesh(geometry, new T.MeshBasicMaterial()))
+  const cache = captureGeometry({ scene, pose() {} }, 2)
+  cache.layouts[0].batches[0].sample = (i) => (i < 24 ? 0xff000000 : 0xffffffff)
+  const [r] = traceSurface(cache, camera, {
+    size: 1,
+    loop: false,
+    votes: true,
+    anchor: 'color',
+    points: [{ frame: 1, x: 0, y: 0 }],
+  })
+  const { votes } = r.source.pixel
+  assert.equal(votes.base.covered, 16)
+  assert.equal(votes.fine.reason, 'miss')
+  assert.equal(votes.used, 'base')
+  assert.equal(r.source.pixel.grid, 4)
+  assert.equal(r.source.pixel.color, '#000000')
+  assert.equal(votes.reference[1].covered, 256)
+})
 
 // Three adjacent strips fill one pixel. Two separate strips have identical
 // paint, so joint (motion, RGBA) voting used to split their support.

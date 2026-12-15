@@ -124,10 +124,33 @@ test('surface inspection leaves raw and aligned RGBA, coverage and labels intact
       size: 16,
       loop: false,
       space,
+      votes: true,
       points: [point, point],
     })
     assert.deepEqual(first, second)
-    const observed = pass.raster(aligned, ({ sample }) => assert.deepEqual(sample, before))
+    const observed = pass.raster(aligned, ({ sample, tile }) => {
+      assert.deepEqual(sample, before)
+      for (const s of [4, 8, 16, 32]) {
+        const dense = cacheRaster(cache, fit, camera, 16, s)
+        dense.project(1)
+        dense.raster(aligned, ({ grid }) => {
+          for (const [x, y] of [
+            [5, 10],
+            [4, 5],
+            [11, 11],
+            [15, 15],
+          ]) {
+            const local = tile(x, y, s)
+            for (let i = 0; i < s * s; i++) {
+              const k = (y * s + Math.floor(i / s)) * 16 * s + x * s + (i % s)
+              assert.equal(local.faces[i], grid.faces[k])
+              assert.equal(local.depth[i], grid.depth[k])
+              if (local.faces[i]) assert.equal(local.rgba[i], grid.rgba[k])
+            }
+          }
+        })
+      }
+    })
     assert.deepEqual(observed, before)
   }
 })

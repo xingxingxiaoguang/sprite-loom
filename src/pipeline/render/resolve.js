@@ -16,7 +16,7 @@ export function primitiveMap(cache) {
 // Vote for an observed color, with linearly decreasing support from nearby
 // shades. The triangular kernel is evaluated in integer RGB units. On ties
 // prefer more exact support, then the sample nearest the center of the pixel.
-function distance(a, b) {
+export function colorDistance(a, b) {
   return Math.max(
     Math.abs((a & 255) - (b & 255)),
     Math.abs(((a >> 8) & 255) - ((b >> 8) & 255)),
@@ -24,12 +24,13 @@ function distance(a, b) {
   )
 }
 
-function colorVote(capacity) {
+const radius = 48
+
+export function colorVote(capacity) {
   const colors = new Uint32Array(capacity)
   const counts = new Uint32Array(capacity)
   const scores = new Uint32Array(capacity)
-  const radius = 48
-  return function choose(rgba, indices, hits, refine = false) {
+  return function choose(rgba, indices, hits, refine = false, inspect) {
     let unique = 0
     for (let i = 0; i < hits; i++) {
       const value = rgba[indices[i]]
@@ -44,13 +45,16 @@ function colorVote(capacity) {
     }
     // A strict majority also wins under the distance kernel. Zero requests
     // more texture samples. All hit colors have opaque alpha.
-    for (let j = 0; j < unique; j++) if (2 * counts[j] > hits) return colors[j]
+    // Only the diagnostic replay scores the runners-up of a majority.
+    if (!inspect) {
+      for (let j = 0; j < unique; j++) if (2 * counts[j] > hits) return colors[j]
+    }
     if (refine) return 0
     for (let j = 0; j < unique; j++) scores[j] = radius * counts[j]
     let best = 0
     for (let j = 0; j < unique; j++) {
       for (let k = j + 1; k < unique; k++) {
-        const weight = radius - distance(colors[j], colors[k])
+        const weight = radius - colorDistance(colors[j], colors[k])
         if (weight > 0) {
           scores[j] += weight * counts[k]
           scores[k] += weight * counts[j]
@@ -58,6 +62,7 @@ function colorVote(capacity) {
       }
       if (scores[j] > scores[best] || (scores[j] === scores[best] && counts[j] > counts[best])) best = j
     }
+    if (inspect) inspect({ unique, colors, counts, scores, best, radius })
     return colors[best]
   }
 }

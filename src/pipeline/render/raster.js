@@ -24,7 +24,10 @@ function createPass(n, S, meshes, inner) {
   const depth = new Float64Array(H * H),
     faces = new Uint32Array(H * H),
     rgba = new Uint32Array(H * H)
-  function raster(aligned, normals, mask) {
+  // Diagnostic tiles use global sample coordinates and a local depth buffer.
+  // Clipping the scan bounds preserves rounding and the triangle draw order.
+  function raster(aligned, normals, mask, left = 0, top = 0) {
+    const offset = top * H + left
     depth.fill(-Infinity)
     faces.fill(0)
     for (const { index, batches, data: v, offsets, faceStart, start: first } of meshes) {
@@ -47,10 +50,11 @@ function createPass(n, S, meshes, inner) {
             vy = cy - ay
           const det = ux * vy - uy * vx
           if (Math.abs(det) < 1e-9) continue
-          const x0 = Math.max(0, Math.ceil(Math.min(ax, bx, cx) - 0.5)),
-            x1 = Math.min(H - 1, Math.floor(Math.max(ax, bx, cx) - 0.5))
-          const y0 = Math.max(0, Math.ceil(Math.min(ay, by, cy) - 0.5)),
-            y1 = Math.min(H - 1, Math.floor(Math.max(ay, by, cy) - 0.5))
+          const x0 = Math.max(left, Math.ceil(Math.min(ax, bx, cx) - 0.5)),
+            x1 = Math.min(left + H - 1, Math.floor(Math.max(ax, bx, cx) - 0.5))
+          const y0 = Math.max(top, Math.ceil(Math.min(ay, by, cy) - 0.5)),
+            y1 = Math.min(top + H - 1, Math.floor(Math.max(ay, by, cy) - 0.5))
+          if (x0 > x1 || y0 > y1) continue
           // The first pass scans the whole box. During refinement skip
           // unrequested cells before entering either subpixel loop.
           for (let y = y0; y <= y1; ) {
@@ -68,7 +72,7 @@ function createPass(n, S, meshes, inner) {
                       w = (ry * ux - rx * uy) / det,
                       r = 1 - u - w
                     if (u < 0 || w < 0 || r < -1e-9) continue
-                    const k = sy * H + sx,
+                    const k = sy * H + sx - offset,
                       z = v[a + 2] * r + v[b + 2] * u + v[c + 2] * w
                     if (z <= depth[k] + depthEpsilon) continue
                     const tone = v[a + 3] * r + v[b + 3] * u + v[c + 3] * w
@@ -116,18 +120,26 @@ export function cacheRaster(cache, fit, camera, n, S, referenceFaces = null, inn
   const depthScale = ((camera.far - camera.near) * 32 * camera.zoom) / (camera.right - camera.left)
   const resolve = resolvePixels(n, S, primitiveMap(cache), fit?.faces, referenceFaces)
   const pass = createPass(n, S, meshes, inner)
-  let normals, dense
+  let normals, dense, tiles
   function raster(aligned, inspect) {
-    let fine
+    let fine, refined
     const grid = pass(aligned, normals)
     const sample = resolve(grid, (mask) => {
+      refined = mask
       dense ??= createPass(n, S * 2, meshes, null)
       fine = dense(aligned, normals, mask)
       return fine
     })
     if (aligned && inner) sample.edges = innerEdges(grid.depth, grid.surface, n, S, depthScale, inner)
     // Borrowed scratch views are valid only during this synchronous call.
-    if (inspect) inspect({ sample, grid, fine, data, delta: aligned ? offsets : null })
+    if (inspect) {
+      const tile = (x, y, density) => {
+        tiles ??= new Map()
+        if (!tiles.has(density)) tiles.set(density, createPass(1, density, meshes, null))
+        return tiles.get(density)(aligned, normals, null, x * density, y * density)
+      }
+      inspect({ sample, grid, fine, refined, tile, data, delta: aligned ? offsets : null })
+    }
     return sample
   }
   function project(t) {

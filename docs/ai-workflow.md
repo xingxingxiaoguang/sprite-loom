@@ -37,12 +37,22 @@ JSON
 | `points` | 数组。帧号从 1 开始，像素从左上角 (0, 0) 开始。也可填 `"flashes"`，仅用于 aligned 下单个刚体运动组覆盖全部顶点的动作。自动搜索抵消整像素平移后的[强闪回候选](measurements/surface.md)。 |
 | `space` | 默认 `raw`，跳过拟合。可选 `aligned`，用全片段拟合的投影补偿。两者都不执行短形变重拟合、复核决定、时序遮罩和描边。 |
 | `anchor` | 默认 `geometry`，取 4 × 4 代表面的真实样本。`color` 取精确命中胜出色且最靠中心的真实样本，可能来自 8 × 8。两者都只代表一个点。 |
+| `votes` | 可选布尔值，默认 false。开启后为每个落点增加当帧候选、密采样参照和纹理偏移对照。建议先用手动点查询。 |
 
 先看 `traces[].source`。若起点有效，按请求顺序读取 `targets[]`。两端的 `position` 是连续画布坐标，`face` 为从 1 开始的缓存三角面号，`pixel.face` 是落点格的几何代表面，0 为背景。面号仅在本次拓扑及网格顺序下有效，输入变更后重新取点。
 
 - `visible` 表示该表面点可见。对照 `pointColor`、`band` 和 `pixel.color`，区分点的受光和整格选色。几何点即使可见，整格也可能因覆盖不足而透明。
 - `occluded` 附遮挡面 `occluder`，不提供被遮挡点的颜色。`outside` 表示投影出画，`empty` 表示没有起点。`uncertain` 保留退化、边界、共面或起点覆盖不足等原因。无可靠起点时目标列表为空。
 - `pixel.grid` 是实际选色密度，`faceCount` 是该格命中的三角面数。`hits` 只统计胜出绘制批次，`trackedHits` 和 `trackedWinnerHits` 分别是其中来自追踪面的样本数和精确命中最终候选色的样本数。`winnerFaces` 统计提供相同胜出色的三角面数。近色也可能给胜出色加权。
+
+### 查看一个像素的候选
+
+执行 `npm run -s loom -- trace jobs/votes.json`。也可以在上面的无库查询中加 `"votes": true`。从 `source.pixel.votes` 和各目标的 `pixel.votes` 读取。先查点的可见状态和整格的 `pixel.color`。点被挡时，落点格的票属于当前可见表面。透明格中即使有少量命中，也没有可直接显示的颜色。
+
+- `batch` 是基础格胜出的绘制批次。`base` 为 4 × 4，实际触发增采才有 `fine`。`used` 指定最终使用哪一轮，无命中为 null。加密未命中原批次会回退基础格。
+- 每轮 `covered` 为全部可见样本数，分母为 `grid²`。`batches` 按覆盖和中心优先列出各批次，`hits` 是允许投票的批次样本数。`ranking` 按胜负排序，含颜色、精确票数 `exact`、加权支持 `support`、最近的精确命中在格内的零起点坐标 `nearest` 及精确贡献面 `faces`。`margin.delta / margin.max` 为前两名支持度之差除以 `48 × hits`，不足两色时无分差。
+- `reason` 依次区分过半直出 `majority`、近色支持 `support`、精确票数 `exact`、中心距离 `center` 和行列顺序 `order`。未命中为 `miss`。`supportUsed` 为 false 时，支持分数只供分析。`exactWinner` 表示在同一批样本上只数精确票时的结果。
+- `reference` 固定原批次，在 16 × 16 和 32 × 32 重新测深度与覆盖。只列前两名，`candidates` 保留颜色总数。`phases` 固定原票位的面和光照档，尝试不同纹理采样偏移。`matched / total` 为允许替换的样本比例，`strong / count` 为最大 RGB 通道差至少 48 的偏移比例，`maxDelta` 为最大差值。它们都不写入成品。见[对照方法与反例](measurements/votes.md)。
 
 ## 直接执行
 

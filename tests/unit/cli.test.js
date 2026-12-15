@@ -126,6 +126,19 @@ test('surface tracing works without the library, respects file paths and rejects
   const manual = { source: 'sample:sprout', action: 'drift', loop: false, points: [point] }
   const r = run(['trace', '-'], 0, manual)
   assert.equal(r.space, 'raw')
+  assert.equal(r.traces[0].source.pixel.votes, undefined)
+  const detailed = run(['trace', '-'], 0, { ...manual, votes: true })
+  assert.equal(detailed.votes, true)
+  for (const p of [detailed.traces[0].source, ...detailed.traces[0].targets]) {
+    const { votes } = p.pixel
+    assert.equal(votes[votes.used].ranking[0].color, p.pixel.color)
+    assert.deepEqual(
+      votes.reference.map((v) => v.grid),
+      [16, 32],
+    )
+    delete p.pixel.votes
+  }
+  assert.deepEqual(detailed.traces, r.traces)
   assert.equal(r.traces[0].source.status, 'visible')
   assert.deepEqual(
     r.traces[0].targets.map((t) => t.frame),
@@ -156,6 +169,7 @@ test('surface tracing works without the library, respects file paths and rejects
     [{ points: 'flashes' }, /aligned/],
     [{ outline: true }, /outline/],
     [{ anchor: 'other' }, /anchor/],
+    [{ votes: 1 }, /votes/],
   ]) {
     assert.match(run(['trace', '-'], 1, { ...manual, ...extra }).error, reason)
   }

@@ -1,0 +1,14 @@
+{
+  "source": "library:shipsgl-striker",
+  "clip": "Hover",
+  "space": "aligned",
+  "anchor": "color",
+  "loop": true,
+  "votes": true,
+  "points": [
+    { "frame": 1, "x": 20, "y": 22 },
+    { "frame": 4, "x": 25, "y": 22 },
+    { "frame": 20, "x": 41, "y": 36 },
+    { "frame": 16, "x": 22, "y": 35 }
+  ]
+}

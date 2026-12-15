@@ -56,3 +56,38 @@ test('mixed surfaces can have a stable geometric point with no exact vote for th
   assert.equal(color.source.pixel.face, geometry.source.face)
   for (const target of color.targets) assert.equal(target.face, color.source.face)
 })
+
+test('the seam has false confidence at 4x4 without discarding real lighting and occlusion evidence', async () => {
+  const { traces, votes } = await traceJob('jobs/votes.json')
+  assert.equal(votes, true)
+  const [seam, light, blocked, gold] = traces
+  const pixels = [seam.targets[0], seam.source, seam.targets[1]].map((p) => p.pixel)
+  assert.deepEqual(
+    pixels.map((p) => p.color),
+    ['#dfd8d4', '#4c4440', '#dfd8d4'],
+  )
+  assert.deepEqual(
+    pixels.map((p) => [p.votes.base.ranking[0].exact, p.hits]),
+    [
+      [11, 12],
+      [11, 14],
+      [13, 16],
+    ],
+  )
+  for (const { votes: v } of pixels) {
+    assert.equal(v.used, 'base')
+    assert.equal(v.supportUsed, false)
+    assert.ok(v.phases.strong > 0)
+    for (const ref of v.reference) {
+      assert.equal(ref.ranking[0].color, '#4c4440')
+      assert.equal(ref.ranking.length, 2)
+      assert.ok(ref.candidates > 2)
+    }
+  }
+  assert.notEqual(light.targets[0].band, light.source.band)
+  assert.equal(blocked.targets[1].status, 'occluded')
+  assert.equal(blocked.targets[1].pointColor, undefined)
+  assert.equal(gold.source.pixel.votes.used, 'fine')
+  assert.equal(gold.source.pixel.votes.supportUsed, true)
+  assert.deepEqual(gold.source.pixel.votes.fine.margin, { delta: 6, max: 3072 })
+})

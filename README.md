@@ -28,6 +28,7 @@ npm run -s loom -- decide assets/runs/first assets/runs/selected expression:2=ca
 | --- | --- |
 | 查样例、角色或动作 | `npm run -s loom -- list 行走` |
 | 查自有模型的动作名和时长 | `npm run -s loom -- inspect path/to/character.glb` |
+| 将一个普通 GLB 的待机和翻滚做成可切换的动作集 | 照[双动作样例](jobs/action-set.json)填写文件路径与动作，见[动作集预检与交付](docs/ai-workflow.md#从一个-glb-交付动作集) |
 | 试跑三档头身比的行走 | 初始化后执行 `npm run -s loom -- bake jobs/walk.json assets/runs/walk` |
 | 试跑抛竿、潜行、搬运、游泳和飞行 | 初始化后执行 `npm run -s loom -- bake jobs/expanded.json assets/runs/expanded-demo` |
 | 追踪流星号的局部闪回 | 初始化后执行 `npm run -s loom -- trace jobs/trace.json`，参见[追踪实测](docs/measurements/trace.md) |
@@ -40,6 +41,17 @@ npm run -s loom -- decide assets/runs/first assets/runs/selected expression:2=ca
 内置样例和本地 GLB 导入可以直接使用。角色库可选。将单独保存的离线源包放在 `assets/spriteloom-sources.zip`，运行 `npm run init -- --offline`。也可以用 `npm run init` 尝试在线补齐素材。源文件、生成物和个人样例留在 `assets/`，不提交 Git。详见[初始化与校验](docs/init.md)。
 
 [当前角色动作库](docs/library.md)含 146 个模型、2 个额外比例变体和 1,998 段动作。可用 `npm run -s loom -- list 钓鱼` 查询支持的角色。
+
+## 双动作交付
+
+同一个 GLB 中的动作可以共用镜头、尺度与原点。[示例工程](jobs/action-set.json)直接读取初始化后的远行者文件。自有 GLB 可改用自己的文件路径和动作名，无需安装库。第一条命令预检，第二条将成品写入新目录。
+
+```sh
+npm run -s loom -- project jobs/action-set.json
+npm run -s loom -- project jobs/action-set.json assets/runs/traveler
+```
+
+复制 `actions.json` 和 `atlas.png` 即可播放。按动作 ID 和每帧矩形读取，循环待机，翻滚播完停尾。切换时保持原点，保留角色实际位移。详见[独立读回与取景代价](docs/measurements/action-set.md)。
 
 ## 可选的工作台
 

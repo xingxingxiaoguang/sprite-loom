@@ -15,11 +15,10 @@ function reason(first, second, hits, grid) {
 // The production resolver owns the scores and winner. The exact-only vote
 // and denser grids are counterfactuals, never inputs to production.
 export function voteInspector(n, S, primitive, orders) {
-  const densities = [4 * S, 8 * S]
-  const tiles = densities.map((s) => centerFirst(1, s))
-  const choose = colorVote(densities.at(-1) ** 2)
+  const tiles = {}
+  const choose = colorVote((16 * S) ** 2)
 
-  function round({ faces, rgba }, grid, width, start, order, batch, reference = false) {
+  function round({ faces, rgba, bands, minified }, grid, width, start, order, batch, reference = false) {
     const counts = new Map()
     const contributors = new Map()
     const indices = []
@@ -41,6 +40,10 @@ export function voteInspector(n, S, primitive, orders) {
     const batches = Array.from(counts, ([id, hits]) => ({ id, hits })).sort((a, b) => b.hits - a.hits)
     const hits = indices.length
     const result = { grid, covered, batches, hits, candidates: contributors.size, ranking: [], margin: null }
+    if (bands) {
+      result.bands = [...new Set(indices.map((k) => bands[k]))].sort()
+      result.minified = indices.some((k) => !!minified[faces[k]])
+    }
     if (!hits) return { ...result, reason: 'miss' }
 
     choose(rgba, indices, hits, false, ({ unique, colors, counts, scores, best, radius }) => {
@@ -71,9 +74,8 @@ export function voteInspector(n, S, primitive, orders) {
 
   // Change only the texture lookup within each winning slot. Keep its
   // original color whenever the shifted tap crosses a triangle or light
-  // band. Freeze slot order, hit count and the actual 4x4 / 8x8 decision.
-  function texturePhases(buffer, grid, dense, x, y, batch, color, bandAt) {
-    const size = densities.at(-1)
+  // band. Freeze slot order, hit count and the actual sampling density.
+  function texturePhases(buffer, grid, dense, size, x, y, batch, color, bandAt) {
     const stride = size / grid
     const width = n * grid
     const start = (y * width + x) * grid
@@ -125,14 +127,22 @@ export function voteInspector(n, S, primitive, orders) {
     const used = detail?.hits ? 'fine' : base.hits ? 'base' : null
     const winner = used === 'fine' ? detail : base
     if (used && winner.ranking[0].color !== hex(sample.color[q])) throw Error('重放与实际选色不符')
+    // Both comparisons must be denser than the actual ballot, even for
+    // texture minification. Only the requested pixel needs these buffers.
+    const first = Math.max(4 * S, 2 * winner.grid)
+    const densities = [first, 2 * first]
     const buffers = densities.map((s) => tile(x, y, s))
-    const reference = densities.map((s, i) => round(buffers[i], s, s, 0, tiles[i], batch, true))
+    const reference = densities.map((s, i) => {
+      tiles[s] ??= centerFirst(1, s)
+      return round(buffers[i], s, s, 0, tiles[s], batch, true)
+    })
     const supportUsed = !!used && winner.reason !== 'majority'
     const phases = used
       ? texturePhases(
           used === 'fine' ? fine : grid,
           winner.grid,
           buffers.at(-1),
+          densities.at(-1),
           x,
           y,
           batch,

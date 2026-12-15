@@ -8,7 +8,7 @@ import { resolveInput } from '../../scripts/cli/sources.js'
 
 test('the hover job traces actual winning samples, with separate evidence for light changes and occlusion', async () => {
   const report = await traceJob('jobs/trace.json')
-  assert.equal(report.count, 39)
+  assert.equal(report.count, 25)
   const { traces } = report
   for (const { source: s, targets } of traces) {
     assert.equal(s.status, 'visible')
@@ -28,7 +28,7 @@ test('the hover job traces actual winning samples, with separate evidence for li
   assert.notEqual(light.targets[0].band, light.source.band)
   assert.notEqual(light.targets[0].pointColor, light.source.pointColor)
   assert.ok(traces.some((e) => e.source.density === 8))
-  assert.ok(traces.some((e) => e.source.density === 4))
+  assert.ok(traces.some((e) => e.source.density === 16))
 })
 
 test('mixed surfaces can have a stable geometric point with no exact vote for the pixel color', async () => {
@@ -55,39 +55,90 @@ test('mixed surfaces can have a stable geometric point with no exact vote for th
   assert.deepEqual(color.source.position, color.targets[1].position)
   assert.equal(color.source.pixel.face, geometry.source.face)
   for (const target of color.targets) assert.equal(target.face, color.source.face)
+
+  // Request all three densities in one frame. A pass for one cell must
+  // never supply a stale color or a different grid to its neighbors.
+  const points = [
+    [20, 23],
+    [23, 23],
+    [20, 22],
+  ].map(([x, y]) => ({ frame: 1, x, y }))
+  const results = traceSurface(cache, world.camera, { ...request, points, anchor: 'color', votes: true })
+  assert.deepEqual(
+    results.map((r) => r.source.density),
+    [4, 8, 16],
+  )
+  for (const { source } of results) {
+    assert.equal(source.pointColor, source.pixel.color)
+    assert.equal(source.density, source.pixel.grid)
+  }
 })
 
-test('the seam has false confidence at 4x4 without discarding real lighting and occlusion evidence', async () => {
+test('area votes resolve a false majority at the seam and retain mixed-light details', async () => {
   const { traces, votes } = await traceJob('jobs/votes.json')
   assert.equal(votes, true)
   const [seam, light, blocked, gold] = traces
   const pixels = [seam.targets[0], seam.source, seam.targets[1]].map((p) => p.pixel)
   assert.deepEqual(
-    pixels.map((p) => p.color),
+    pixels.map((p) => p.votes.base.ranking[0].color),
     ['#dfd8d4', '#4c4440', '#dfd8d4'],
   )
   assert.deepEqual(
-    pixels.map((p) => [p.votes.base.ranking[0].exact, p.hits]),
+    pixels.map((p) => [p.votes.base.ranking[0].exact, p.votes.base.hits]),
     [
       [11, 12],
       [11, 14],
       [13, 16],
     ],
   )
-  for (const { votes: v } of pixels) {
-    assert.equal(v.used, 'base')
-    assert.equal(v.supportUsed, false)
-    assert.ok(v.phases.strong > 0)
+  for (const { votes: v, color } of pixels) {
+    assert.equal(color, '#4c4440')
+    assert.equal(v.base.minified, true)
+    assert.deepEqual(v.base.bands, [3])
+    assert.equal(v.used, 'fine')
+    assert.equal(v.fine.grid, 16)
+    assert.equal(v.supportUsed, true)
+    assert.equal(v.phases.strong, 0)
+    assert.deepEqual(
+      v.reference.map((r) => r.grid),
+      [32, 64],
+    )
     for (const ref of v.reference) {
       assert.equal(ref.ranking[0].color, '#4c4440')
       assert.equal(ref.ranking.length, 2)
       assert.ok(ref.candidates > 2)
     }
   }
+  for (const { source } of [light, blocked, gold]) {
+    assert.deepEqual(source.pixel.votes.base.bands, [2, 3])
+    assert.equal(source.density, 8)
+  }
+  assert.equal(light.source.pixel.color, '#a87924')
   assert.notEqual(light.targets[0].band, light.source.band)
   assert.equal(blocked.targets[1].status, 'occluded')
   assert.equal(blocked.targets[1].pointColor, undefined)
   assert.equal(gold.source.pixel.votes.used, 'fine')
   assert.equal(gold.source.pixel.votes.supportUsed, true)
   assert.deepEqual(gold.source.pixel.votes.fine.margin, { delta: 6, max: 3072 })
+})
+
+test('changing only the normals at frame four still changes the visible highlight', async () => {
+  const { options } = await resolveInput({ source: 'library:shipsgl-striker', clip: 'Hover' }, process.cwd())
+  const world = await makeScene(options)
+  const cache = captureGeometry(world, 24)
+  const settings = {
+    size: 64,
+    space: 'aligned',
+    loop: true,
+    points: [{ frame: 4, x: 25, y: 22 }],
+  }
+  const normals = cache.normals.slice()
+  normals[3] = normals[2]
+  const pixel = (pose) => traceSurface(pose, world.camera, settings)[0].source.pixel
+  const actual = pixel(cache)
+  const previousLight = pixel({ ...cache, normals })
+  assert.equal(actual.face, previousLight.face)
+  assert.equal(actual.coverage, previousLight.coverage)
+  assert.equal(actual.color, '#a87924')
+  assert.equal(previousLight.color, '#a68f76')
 })

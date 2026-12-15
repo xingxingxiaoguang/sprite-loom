@@ -20,6 +20,7 @@ export const toneBand = (tone) => (tone < -0.14 ? 0 : tone < 0.22 ? 1 : tone < 0
 
 function createPass(n, S, meshes, inner, minified = null) {
   const H = n * S
+  const bands = minified ? new Uint8Array(H * H) : null
   const surface = inner?.innerCrease ? new Float32Array(H * H * 3) : null
   const depth = new Float64Array(H * H),
     faces = new Uint32Array(H * H),
@@ -93,6 +94,7 @@ function createPass(n, S, meshes, inner, minified = null) {
                     }
                     faces[k] = faceStart + i / 3 + 1
                     const band = toneBand(tone)
+                    if (bands) bands[k] = band
                     rgba[k] = sample ? sample(a >> 1, b >> 1, c >> 1, r, u, w, band) : ramp[band]
                   }
               }
@@ -103,7 +105,7 @@ function createPass(n, S, meshes, inner, minified = null) {
         }
       }
     }
-    return { faces, rgba, depth, surface, minified }
+    return { faces, rgba, depth, surface, minified, bands }
   }
   return raster
 }

@@ -99,7 +99,8 @@ function probe(cache, camera, settings, shifts, expected, added) {
   const coarse = resolvePixels(n, 4, { primitive, textured: textured.map(() => false) })
   const pixels = (sample) => sample.color.map((c, k) => (sample.cover[k] >= 0.5 ? c : 0))
   const base = []
-  let strong = 0,
+  let areaPixels = 0,
+    strong = 0,
     alpha = 0
   for (const pose of [cache, drift(cache, camera, n)]) {
     const fit = fitRegions(pose, camera, n)
@@ -107,8 +108,12 @@ function probe(cache, camera, settings, shifts, expected, added) {
     for (let t = 0; t < frames; t++) {
       pass.project(t)
       const raw = pass.raster(false)
-      const aligned = pass.raster(true, ({ grid }) => {
-        if (pose === cache) base.push(pixels(coarse(grid)))
+      const aligned = pass.raster(true, ({ grid, refined, sample }) => {
+        if (pose !== cache) return
+        base.push(pixels(coarse(grid)))
+        if (refined)
+          for (let q = 0; q < refined.length; q++)
+            if (refined[q] === 16 && sample.cover[q] >= 0.5) areaPixels++
       })
       for (const sample of [raw, aligned])
         geometry.update(sample.cover).update(sample.face).update(sample.owner)
@@ -125,6 +130,7 @@ function probe(cache, camera, settings, shifts, expected, added) {
   const { flashes } = inspect(base, n, loop, shifts)
   return {
     geometry: geometry.digest('hex'),
+    areaPixels,
     alpha,
     strong,
     coarse: flashes.size,

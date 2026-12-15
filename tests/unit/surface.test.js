@@ -3,12 +3,13 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { captureGeometry } from '../../src/inputs/cache.js'
 import { cacheRaster } from '../../src/pipeline/render/raster.js'
+import { resolvePixels } from '../../src/pipeline/render/resolve.js'
 import { traceSurface } from '../../src/pipeline/render/trace.js'
 
 // Two adjacent triangles share one draw call but not a UV edge. The left
 // island projects 16 texels per pixel. The gutter and right island can be
 // repainted independently, including while the seam is moving inside a tap.
-function stripeSeam() {
+function stripeSeam(repeat = 1) {
   const scene = new T.Scene()
   const camera = new T.OrthographicCamera(0, 4, 4, 0, 0.1, 10)
   camera.position.z = 4
@@ -24,6 +25,7 @@ function stripeSeam() {
   )
   const data = new Uint8Array(128 * 4)
   const map = new T.DataTexture(data, 128, 1)
+  map.repeat.x = repeat
   const mesh = new T.Mesh(geometry, new T.MeshBasicMaterial({ map }))
   scene.add(mesh)
   function pose(t) {
@@ -32,20 +34,10 @@ function stripeSeam() {
   }
   const cache = captureGeometry({ scene, pose }, 4)
   const pass = cacheRaster(cache, null, camera, 4, 4)
-  return (frame, guard, right, highlight = false, inspect = false) => {
+  function render(frame, guard, right, highlight = false) {
     for (let i = 0; i < 128; i++) {
       const shade = i % 4 === 2 || highlight ? 255 : 0
       data.set(i < 96 ? [shade, shade, shade, 255] : i < 112 ? guard : right, 4 * i)
-    }
-    if (inspect) {
-      const [result] = traceSurface(cache, camera, {
-        size: 4,
-        loop: false,
-        anchor: 'color',
-        votes: true,
-        points: [{ frame: frame + 1, x: 0, y: 0 }],
-      })
-      return result.source
     }
     pass.project(frame)
     let whites
@@ -56,10 +48,11 @@ function stripeSeam() {
     })
     return { ...result, whites }
   }
+  return { render, cache, camera }
 }
 
 test('a moving UV seam isolates paint while coarse taps miss or overcount a quarter-white texture', () => {
-  const render = stripeSeam()
+  const { render } = stripeSeam()
   const red = [255, 0, 0, 255],
     green = [0, 255, 0, 255],
     blue = [0, 0, 255, 255]
@@ -88,18 +81,88 @@ test('a moving UV seam isolates paint while coarse taps miss or overcount a quar
   assert.equal(pulse[0].color[0], pulse[2].color[0])
 })
 
-test('a minified texture retains each color’s visible area even after a unanimous coarse vote', () => {
-  const source = stripeSeam()(0, [0, 255, 0, 255], [255, 0, 0, 255], false, true)
+test('minification preserves the visible area of each color even after a unanimous coarse vote', () => {
+  const { render, cache, camera } = stripeSeam()
+  render(0, [0, 255, 0, 255], [255, 0, 0, 255])
+  const [{ source }] = traceSurface(cache, camera, {
+    size: 4,
+    loop: false,
+    anchor: 'color',
+    votes: true,
+    points: [{ frame: 1, x: 0, y: 0 }],
+  })
   const { votes, color } = source.pixel
   assert.equal(votes.base.ranking[0].exact, 16)
   assert.equal(votes.base.ranking[0].color, '#ffffff')
   assert.equal(votes.used, 'fine')
+  assert.equal(votes.base.minified, true)
+  assert.deepEqual(votes.base.bands, [2])
+  assert.deepEqual(
+    votes.reference.map((round) => round.grid),
+    [32, 64],
+  )
   assert.equal(source.density, 16)
   assert.equal(source.pointColor, color)
-  assert.deepEqual(votes.fine.ranking.map(c => [c.color, c.exact, c.support]), [
-    ['#000000', 192, 9216],
-    ['#ffffff', 64, 3072],
-  ])
+  assert.deepEqual(
+    votes.fine.ranking.map((c) => [c.color, c.exact, c.support]),
+    [
+      ['#000000', 192, 9216],
+      ['#ffffff', 64, 3072],
+    ],
+  )
+})
+
+test('the footprint follows the UV transform and uses the two-texel boundary per coarse tap', () => {
+  for (const [repeat, expected] of [
+    [0.49, 4],
+    [0.5, 16],
+  ]) {
+    const { render, cache, camera } = stripeSeam(repeat)
+    const white = [255, 255, 255, 255]
+    render(0, white, white, true)
+    const [{ source }] = traceSurface(cache, camera, {
+      size: 4,
+      loop: false,
+      anchor: 'color',
+      votes: true,
+      points: [{ frame: 1, x: 0, y: 0 }],
+    })
+    assert.equal(source.density, expected)
+    assert.equal(source.pixel.votes.base.minified, expected === 16)
+    assert.equal(source.pointColor, '#ffffff')
+  }
+})
+
+test('mixed light keeps the original ballot even when the displayed shades coincide', () => {
+  const resolve = resolvePixels(1, 4, { primitive: [0, 1, 2], textured: [false, true, true] })
+  const white = 0xffffffff,
+    black = 0xff000000
+  const faces = new Uint32Array(16).fill(1)
+  const rgba = new Uint32Array(16).fill(white)
+  const bands = new Uint8Array(16).fill(2)
+  bands[0] = 3
+  const grid = { faces, rgba, bands, minified: [0, 1, 1] }
+  const resample = (expected) => (mask, density) => {
+    assert.equal(density, expected)
+    assert.equal(mask[0], expected)
+    return { faces: new Uint32Array(density ** 2).fill(1), rgba: new Uint32Array(density ** 2).fill(black) }
+  }
+  assert.equal(resolve(grid, () => assert.fail('unnecessary resampling')).color[0], white)
+  rgba.fill(black, 8)
+  assert.equal(resolve(grid, resample(8)).color[0], black)
+  // A different primitive in the corner cannot veto the winner's texture footprint.
+  faces[0] = 2
+  assert.equal(resolve(grid, resample(16)).color[0], black)
+  // Dense samples can all hit the occluder. Never replace the original
+  // primitive's white majority with another primitive's black.
+  rgba.fill(white)
+  const miss = resolve(grid, (mask, density) => {
+    const detail = resample(16)(mask, density)
+    detail.faces.fill(2)
+    return detail
+  })
+  assert.equal(miss.color[0], white)
+  assert.equal(miss.face[0], 1)
 })
 
 // One triangle spans the pixel. Its second barycentric weight is x / 3.

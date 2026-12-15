@@ -81,7 +81,7 @@ export function resolvePixels(n, S, { primitive, textured }, motion, reference) 
   const area = S * S
   const order = centerFirst(n, S)
   const densities = [2 * S, 4 * S]
-  const orders = densities.map(density => centerFirst(n, density))
+  const orders = densities.map((density) => centerFirst(n, density))
   const visible = new Uint32Array(16 * area)
   const mask = new Uint8Array(n * n)
   const counts = new Uint32Array(textured.length)
@@ -126,18 +126,26 @@ export function resolvePixels(n, S, { primitive, textured }, motion, reference) 
         owner[q] = motion ? motion[anchor - 1] + 1 : 1
         if (reference) regions[q] = reference[anchor - 1] + 1
         const id = primitive[anchor]
-        let used = 0, minified = false
+        let used = 0,
+          minified = false,
+          bands = 0
         for (let i = 0; i < hits; i++) {
           const k = visible[i]
           if (primitive[faces[k]] !== id) continue
           visible[used++] = k
-          if (grid.minified?.[faces[k]]) minified = true
+          if (grid.minified) {
+            if (grid.minified[faces[k]]) minified = true
+            bands |= 1 << grid.bands[k]
+          }
         }
         color[q] = choose(rgba, visible, used, textured[id])
         // Even unanimous centers may cover only the bright quarter of a texture.
         // Keep each depth-tested color as an equal-area sample until the vote.
-        if (!color[q] || (textured[id] && minified)) {
-          const level = minified ? 1 : 0
+        // At a lighting boundary a real highlight can occupy only a small
+        // fraction of the pixel. Preserve its original 4x4 / 8x8 decision.
+        const areaVote = textured[id] && minified && (bands & (bands - 1)) === 0
+        if (!color[q] || areaVote) {
+          const level = areaVote ? 1 : 0
           mask[q] = densities[level]
           requested |= 1 << level
           if (!color[q]) color[q] = choose(rgba, visible, used)

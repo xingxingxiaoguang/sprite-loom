@@ -1,0 +1,12 @@
+{
+  "clips": [
+    { "id": "striker", "source": "library:shipsgl-striker", "clip": "Roll" },
+    { "id": "challenger", "source": "library:shipsgl-challenger", "clip": "Roll" },
+    { "id": "zenith", "source": "library:shipsgl-zenith", "clip": "Roll" },
+    { "id": "bob", "source": "library:shipsgl-bob", "clip": "Roll" },
+    { "id": "pancake", "source": "library:shipsgl-pancake", "clip": "Roll" },
+    { "id": "dispatcher", "source": "library:shipsgl-dispatcher", "clip": "Roll" },
+    { "id": "rogue", "source": "library:adventurers-rogue-hooded", "clip": "Jump_Full_Short" },
+    { "id": "skeleton", "source": "library:skeletons-skeleton-mage", "clip": "Cheer" }
+  ]
+}

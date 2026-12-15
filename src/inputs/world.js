@@ -37,7 +37,6 @@ export function createWorld(obj, action) {
     clips: obj.clips,
     duration: obj.duration,
     timeline: obj.timeline,
-    bindings: obj.bindings,
     auto: obj.auto,
   }
 }

@@ -20,7 +20,6 @@ export async function produce(project, plan, file, onClip = () => {}) {
           size: plan.size,
           outline: plan.outline,
           framing: view.framing,
-          palette: project.palette,
           review,
         })
         bundle.append(result, view, action)

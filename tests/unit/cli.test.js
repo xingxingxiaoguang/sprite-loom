@@ -199,6 +199,12 @@ test('file tasks, traces and ZIP share authored times including one-pose actions
     new Uint8Array(read('actor.glb')).buffer,
   )
   assert.deepEqual(trace.framing, reference.views[0].framing)
+  const locked = { ...input, points, framing: reference.framing }
+  assert.deepEqual(run(['trace', '-'], 0, locked).traces, trace.traces)
+  for (const patch of [{ size: 32 }, { sourceHash: 'changed' }]) {
+    const framing = { ...reference.framing, ...patch }
+    assert.match(run(['trace', '-'], 1, { ...locked, framing }).error, /sourceHash.*size/)
+  }
   assert.equal(trace.traces[0].source.status, 'visible')
   assert.deepEqual(trace.sourceSeconds, settings.sourceSeconds)
   assert.deepEqual(

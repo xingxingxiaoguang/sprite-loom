@@ -14,6 +14,7 @@ export async function traceJob(file) {
     'source',
     'action',
     'clip',
+    'framing',
     'size',
     'frames',
     'space',
@@ -30,6 +31,14 @@ export async function traceJob(file) {
   checkSheet(size, frames)
   if (typeof loop !== 'boolean') throw Error('loop 必须显式指定 true 或 false')
   const { options, source } = await resolveInput(job, base)
+  const asset = options.file
+    ? createHash('sha256').update(new Uint8Array(options.file)).digest('hex')
+    : undefined
+  if (job.framing !== undefined) {
+    if (!asset || job.framing?.sourceHash !== asset || job.framing.size !== size)
+      throw Error('追踪取景需匹配 GLB 的 sourceHash 与画布尺寸 size')
+    options.framing = job.framing
+  }
   if (options.model !== 'glb' && (job.sourceSeconds !== undefined || job.includeEnd !== undefined))
     throw Error('自定源时刻仅适用于 GLB 内置动画')
   const world = await makeScene({
@@ -42,9 +51,6 @@ export async function traceJob(file) {
   })
   const cache = captureGeometry(world, frames)
   const traces = traceSurface(cache, world.camera, { size, loop, points, space, anchor, votes: job.votes })
-  const asset = options.file
-    ? createHash('sha256').update(new Uint8Array(options.file)).digest('hex')
-    : undefined
   return {
     ok: true,
     source,

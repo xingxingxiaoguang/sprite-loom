@@ -1,5 +1,5 @@
 import { cacheRaster, depthEpsilon, snap, toneBand } from './raster.js'
-import { centerFirst, colorAnchor, colorDistance, primitiveMap } from './resolve.js'
+import { centerFirst, colorDistance, primitiveMap } from './resolve.js'
 import { hex, voteInspector } from './votes.js'
 import { fitRegions } from '../motion/rigid.js'
 
@@ -103,11 +103,48 @@ function observeFrame(cache, n, primitive, orders, frame, views, explain) {
     const i = (face - 1) * 3
     return [4 * topology[i], 4 * topology[i + 1], 4 * topology[i + 2]]
   }
-  function bandAt(face, density, x, y) {
+  function materialAt(face) {
+    const mesh = cache.layouts.findLast((l) => l.faceStart < face)
+    const local = (face - 1 - mesh.faceStart) * 3
+    const batch = mesh.batches.find((p) => local >= p.start && local < p.start + p.count)
+    const uv = vertices(face).map((i) => i / 2 - 2 * mesh.start)
+    return { batch, uv }
+  }
+  function sampleAt(face, density, x, y) {
     const v = verticesOn(density)
     const [a, b, c] = vertices(face)
-    const [r, u, w] = barycentric(v, a, b, c, x + 0.5, y + 0.5)
-    return toneBand(v[a + 3] * r + v[b + 3] * u + v[c + 3] * w)
+    const weights = barycentric(v, a, b, c, x + 0.5, y + 0.5)
+    const [r, u, w] = weights
+    const band = toneBand(v[a + 3] * r + v[b + 3] * u + v[c + 3] * w)
+    return { band, weights }
+  }
+  const bandAt = (face, density, x, y) => sampleAt(face, density, x, y).band
+  // The first exact sample is a valid tracking point. Other exact samples
+  // may have a different source even on the same face and lighting band.
+  function winnerSources(x, y, density) {
+    const q = y * n + x
+    const id = primitive[sample.face[q]]
+    const buffer = density === S ? grid : details[density]
+    const width = n * density
+    const start = (y * width + x) * density
+    const groups = new Map()
+    for (const offset of orders[density]) {
+      const k = start + offset
+      const face = buffer.faces[k]
+      if (!face || primitive[face] !== id || buffer.rgba[k] !== sample.color[q]) continue
+      const { band, weights } = sampleAt(face, density, k % width, Math.floor(k / width))
+      const { batch, uv } = materialAt(face)
+      const texel = batch.sample ? batch.sample.source?.(...uv, ...weights) : null
+      const key = texel + '/' + band
+      if (!groups.has(key)) {
+        const nearest = [offset % width, Math.floor(offset / width)]
+        groups.set(key, { texel, band, nearest, exact: 0, faces: new Set() })
+      }
+      const group = groups.get(key)
+      group.exact++
+      group.faces.add(face)
+    }
+    return Array.from(groups.values(), ({ faces, ...group }) => ({ ...group, faces: [...faces] }))
   }
   function pixel(x, y, tracked, inspect = true) {
     const k = y * n + x
@@ -148,7 +185,10 @@ function observeFrame(cache, n, primitive, orders, frame, views, explain) {
     let stats = density && votes(details[density], density)
     if (!stats?.hits) stats = votes(grid, S)
     const result = { x, y, face, coverage, color: coverage >= 0.5 ? hex(sample.color[k]) : null, ...stats }
-    if (inspect && explain) result.votes = explain(views, x, y, bandAt)
+    if (inspect && explain) {
+      result.votes = explain(views, x, y, bandAt)
+      result.votes.sources = winnerSources(x, y, stats.grid)
+    }
     return result
   }
   function origin(x, y, anchor) {
@@ -163,10 +203,14 @@ function observeFrame(cache, n, primitive, orders, frame, views, explain) {
     const buffer = density === S ? grid : details[density]
     const width = n * density
     const start = (y * width + x) * density
-    const k =
-      anchor === 'geometry'
-        ? start + orders[S].find((d) => buffer.faces[start + d] === representative)
-        : colorAnchor(buffer, start, orders[density], primitive, primitive[representative], sample.color[q])
+    const offset = orders[density].find((d) => {
+      const f = buffer.faces[start + d]
+      return anchor === 'geometry'
+        ? f === representative
+        : primitive[f] === primitive[representative] && buffer.rgba[start + d] === sample.color[q]
+    })
+    if (offset === undefined) throw Error('结果颜色没有对应到当前帧可见样本')
+    const k = start + offset
     const face = buffer.faces[k]
     const sx = (k % width) + 0.5,
       sy = Math.floor(k / width) + 0.5
@@ -190,12 +234,9 @@ function observeFrame(cache, n, primitive, orders, frame, views, explain) {
     if (Math.min(...weights) <= 1e-9) return { ...result, status: 'uncertain', reason: 'edge' }
     const test = visibility(v, topology, primitive, face, x, y, mix(2))
     if (test.status !== 'visible') return { ...result, ...test }
-    const mesh = cache.layouts.findLast((l) => l.faceStart < face)
-    const local = (face - 1 - mesh.faceStart) * 3
-    const batch = mesh.batches.find((p) => local >= p.start && local < p.start + p.count)
-    const uv = (i) => i / 2 - 2 * mesh.start
+    const { batch, uv } = materialAt(face)
     const band = toneBand(mix(3))
-    const color = batch.sample ? batch.sample(uv(a), uv(b), uv(c), ...weights, band) : batch.ramp[band]
+    const color = batch.sample ? batch.sample(...uv, ...weights, band) : batch.ramp[band]
     return { ...result, ...test, band, pointColor: hex(color) }
   }
   return { origin, project }

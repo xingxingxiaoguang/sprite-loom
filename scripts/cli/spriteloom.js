@@ -23,10 +23,8 @@ const help = {
     layout: ['grid', 'rows', 'trim'],
     preflight: '省略输出目录只做预检',
     output: 'game/ 可独立分发，author/ 保存本机工程与复核证据',
-    palette: '预检查 materials。按材质序号换显示色，贴图须指定精确源色 texel。entries 为空可清除整张色表',
     edits: [
       { type: 'lock' },
-      { type: 'palette', entries: [{ material: 0, texel: '#544f7e', color: '#f26a35' }] },
       { type: 'hold', id: 'punch', frame: 15, addUs: 120000 },
       { type: 'poses', id: 'pose', sourceSeconds: [0] },
       { type: 'choice', id: 'bend', direction: 'main', event: 1, choice: 'base' },

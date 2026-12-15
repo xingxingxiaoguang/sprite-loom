@@ -82,16 +82,26 @@ export function textureSampler(geometry, material) {
     v.fromBufferAttribute(uv, i)
       .applyMatrix3(map.matrix)
       .toArray(coords, 2 * i)
-  function sample(a, b, c, r, u, w, tone, sources, index) {
+  function address(a, b, c, r, u, w) {
     const x = texel(coords[a] * r + coords[b] * u + coords[c] * w, map.wrapS, width)
     const y = texel(coords[a + 1] * r + coords[b + 1] * u + coords[c + 1] * w, map.wrapT, height)
-    const k = (y * width + x) * stride,
+    return (y * width + x) * stride
+  }
+  function sample(a, b, c, r, u, w, tone) {
+    const k = address(a, b, c, r, u, w),
       p = tone * 768
-    const red = data[k]
-    const green = data[stride < 3 ? k : k + 1]
-    const blue = data[stride < 3 ? k : k + 2]
-    if (sources) sources[index] = (red << 16) | (green << 8) | blue
-    return table[p + red] | table[p + 256 + green] | table[p + 512 + blue]
+    return (
+      table[p + data[k]] |
+      table[p + 256 + data[stride < 3 ? k : k + 1]] |
+      table[p + 512 + data[stride < 3 ? k : k + 2]]
+    )
+  }
+  // Only read by local traces. Never infer the source by inverting the
+  // quantized, lit color. Grayscale and gray-alpha use the first channel.
+  sample.source = (a, b, c, r, u, w) => {
+    const k = address(a, b, c, r, u, w)
+    const rgb = stride < 3 ? data[k] * 0x010101 : (data[k] << 16) | (data[k + 1] << 8) | data[k + 2]
+    return '#' + rgb.toString(16).padStart(6, '0')
   }
   // The inverse screen transform maps a single shading slot to two
   // texture-space vectors. Only integrate if a slot spans >= 2 texels.

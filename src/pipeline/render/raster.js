@@ -18,10 +18,9 @@ export const depthEpsilon = 1e-10
 export const snap = (coordinate, S) => Math.round(coordinate * S * 4096) / 4096
 export const toneBand = (tone) => (tone < -0.14 ? 0 : tone < 0.22 ? 1 : tone < 0.68 ? 2 : 3)
 
-function createPass(n, S, meshes, inner, minified = null, captureSources = false) {
+function createPass(n, S, meshes, inner, minified = null) {
   const H = n * S
-  const bands = minified || captureSources ? new Uint8Array(H * H) : null
-  const sources = captureSources ? new Uint32Array(H * H) : null
+  const bands = minified ? new Uint8Array(H * H) : null
   const surface = inner?.innerCrease ? new Float32Array(H * H * 3) : null
   const depth = new Float64Array(H * H),
     faces = new Uint32Array(H * H),
@@ -96,7 +95,7 @@ function createPass(n, S, meshes, inner, minified = null, captureSources = false
                     faces[k] = faceStart + i / 3 + 1
                     const band = toneBand(tone)
                     if (bands) bands[k] = band
-                    rgba[k] = sample ? sample(a >> 1, b >> 1, c >> 1, r, u, w, band, sources, k) : ramp[band]
+                    rgba[k] = sample ? sample(a >> 1, b >> 1, c >> 1, r, u, w, band) : ramp[band]
                   }
               }
               x = right + 1
@@ -106,7 +105,7 @@ function createPass(n, S, meshes, inner, minified = null, captureSources = false
         }
       }
     }
-    return { faces, rgba, depth, surface, minified, bands, sources }
+    return { faces, rgba, depth, surface, minified, bands }
   }
   return raster
 }
@@ -123,49 +122,21 @@ export function cacheRaster(cache, fit, camera, n, S, referenceFaces = null, inn
   }))
   // Convert orthographic NDC depth gaps to a common 64 px reference scale.
   const depthScale = ((camera.far - camera.near) * 32 * camera.zoom) / (camera.right - camera.left)
-  const map = primitiveMap(cache)
-  const resolve = resolvePixels(n, S, map, fit?.faces, referenceFaces)
-  const hasPalette = map.palettes.size > 0
-  function recolor({ faces, rgba, sources, bands }, k, density, start, offsets) {
-    const id = map.primitive[faces[k]]
-    const table = map.palettes.get(id)
-    if (!table) return rgba[k]
-    const textured = map.textured[id]
-    const key = textured ? sources[k] : null
-    const ramp = table.get(key)
-    // Quantization can collapse different source colors into one exact
-    // winner. A diagnostic point alone cannot disambiguate a group edit.
-    if (textured) {
-      for (const offset of offsets) {
-        const other = start + offset
-        if (rgba[other] !== rgba[k] || map.primitive[faces[other]] !== id) continue
-        if (sources[other] !== key && (ramp || table.has(sources[other]))) {
-          const x = Math.floor((k % (n * density)) / density)
-          const y = Math.floor(k / (n * density * density))
-          throw Error('配色来源冲突，像素 (' + x + ', ' + y + ') 的胜出色来自多个源色')
-        }
-      }
-    }
-    return ramp?.[bands[k]] ?? rgba[k]
-  }
+  const resolve = resolvePixels(n, S, primitiveMap(cache), fit?.faces, referenceFaces)
   const minified = new Uint8Array(cache.triangles + 1)
-  const pass = createPass(n, S, meshes, inner, minified, hasPalette)
+  const pass = createPass(n, S, meshes, inner, minified)
   const passes = {}
   let normals, tiles
   function raster(aligned, inspect) {
     let refined
     const details = {}
     const grid = pass(aligned, normals)
-    const sample = resolve(
-      grid,
-      (mask, density) => {
-        refined = mask
-        passes[density] ??= createPass(n, density, meshes, null, null, hasPalette)
-        details[density] = passes[density](aligned, normals, mask)
-        return details[density]
-      },
-      aligned && hasPalette ? recolor : undefined,
-    )
+    const sample = resolve(grid, (mask, density) => {
+      refined = mask
+      passes[density] ??= createPass(n, density, meshes, null)
+      details[density] = passes[density](aligned, normals, mask)
+      return details[density]
+    })
     if (aligned && inner) sample.edges = innerEdges(grid.depth, grid.surface, n, S, depthScale, inner)
     // Borrowed scratch views are valid only during this synchronous call.
     if (inspect) {

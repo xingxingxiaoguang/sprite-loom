@@ -2,7 +2,6 @@ import { frameDuration, startUs } from '../timing.js'
 
 const fields = {
   lock: [],
-  palette: ['entries'],
   hold: ['id', 'frame', 'addUs'],
   poses: ['id', 'sourceSeconds'],
   choice: ['id', 'event', 'choice', 'direction'],
@@ -12,13 +11,6 @@ const fields = {
 
 function change(project, previous, edit) {
   const { type, id, frame, addUs, sourceSeconds, event, choice } = edit
-  if (type === 'palette') {
-    if (!Array.isArray(edit.entries)) throw Error('配色需要 entries 数组')
-    if (edit.entries.length)
-      project.palette = { sourceHash: previous.framing.sourceHash, entries: edit.entries }
-    else delete project.palette
-    return
-  }
   if (type === 'lock') {
     if (project.framing) throw Error('取景已锁定')
     project.framing = previous.framing
@@ -101,7 +93,6 @@ function impactView(plan, previous, edit, direction) {
     if (moved && edit.id !== id)
       return [{ id, direction, reason: 'framing', check: ['fit', 'review', 'pixels'] }]
     if (edit.type === 'lock') return [{ id, direction, reason: 'lock' }]
-    if (edit.type === 'palette') return [{ id, direction, reason: 'palette', check: ['review', 'pixels'] }]
     if (edit.id !== id) return []
     if (edit.type === 'hold') {
       const i = edit.frame - 1

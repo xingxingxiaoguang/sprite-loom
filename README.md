@@ -4,6 +4,8 @@
 
 用 Three.js 在本地把三维动作烘焙成像素动画。**默认用 JSON 任务和命令行完成选材、烘焙、复核和交付。** AI 可以直接读取结构化结果、查看少量关键图页、提交选择并重放。工作台用于人工预览和复核。
 
+**接手开发**先看[当前进度](PLAN.md#当前进度)，按[迭代节奏](PLAN.md#迭代节奏)推进。到[裁决节点](PLAN.md#路线与裁决节点)再决定继续、撤回或改序。各项验收详见[实施手册](docs/production-roadmap.md)。无本机资产也能运行核心测试。
+
 ## 首次运行
 
 使用 Node.js 22.12+，在本目录执行。内置示例不依赖外部角色库。
@@ -82,7 +84,7 @@ npm run -s loom -- decide assets/runs/first assets/runs/selected expression:2=ca
 - [运动分组](src/pipeline/motion/rigid.js)与[形变保护](src/pipeline/motion/recovery.js)读取顶点缓存。[复核](src/pipeline/review.js)在边缘处理前应用决定。[像素输出](src/pipeline/render/output.js)重新计算完整的差异图与指标。可传入 `options.review` 重放，或在已烘焙的结果上调用 `applyReview(result, recipe)`。检测帧号从 0 开始，复核和导出帧号从 1 开始。
 - 普通输入显示补偿整像素位移后的相邻剪影变化，含首尾，排除描边。小芽的形变样例用已知躯干位移对齐面罩，统计 RGBA 变化。正常帧均值只统计两端都无注入形变的切换。两种指标都可能包含真实动作。详见[稳定性实测](docs/measurements/stability.md)。
 - `npm run benchmark` 查看画面指标、耗时和几何缓存。可选 `-- --frames 60` 或 `-- --edge 60`。用 `npm run benchmark -- --full` 验证默认参数的尺寸、帧数和不同循环起点。真实模型验证见[角色库制作记录](docs/library.md)。
-- `npm run build` 只构建工作台。`npm run build:library` 附带已初始化的角色库。开发续接先读[当前进度与执行规则](PLAN.md)，再看[实施手册](docs/production-roadmap.md)。
+- `npm run build` 只构建工作台。`npm run build:library` 附带已初始化的角色库。
 
 ## 适用边界
 

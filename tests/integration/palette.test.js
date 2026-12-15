@@ -4,6 +4,7 @@ import { traceJob } from '../../scripts/cli/trace.js'
 import { resolveInput } from '../../scripts/cli/sources.js'
 import { planProject } from '../../src/inputs/project.js'
 import job from '../../jobs/palette-trace.json' with { type: 'json' }
+import { auditPair } from '../fixtures/mage-groups.js'
 
 test('a shared mage view has mixed exact contributors at every production density', async () => {
   const { options } = await resolveInput(job, process.cwd())
@@ -48,4 +49,31 @@ test('a shared mage view has mixed exact contributors at every production densit
       winner.exact,
     )
   }
+})
+
+test('one partition across six actions agrees with UV faces and independent game readback', async () => {
+  const scan = await traceJob('jobs/group-trace.json')
+  assert.equal(scan.selection, 'groups')
+  assert.equal(scan.count, 24)
+  const rows = []
+  for (let pair = 0; pair < 3; pair++) {
+    const result = await auditPair(pair, ({ frames, result }) => {
+      if (result.name === 'Running_A') assert.deepEqual(frames, scan.traces)
+    })
+    rows.push(...result)
+  }
+  for (const r of rows) {
+    assert.ok(r.robe && r.hat && r.unassigned && r.shared, r.name)
+    assert.equal(r.mixed + r.partial + r.ambiguous, 0, r.name)
+  }
+  // In the last two unused motions, the head uses the same purple strip
+  // as the hat. The original 361 mixed-color cells stay in the regression.
+  assert.deepEqual(
+    rows.map((r) => r.collisions),
+    [0, 0, 225, 136, 353, 438],
+  )
+  assert.deepEqual(
+    rows.map((r) => r.head),
+    [0, 0, 0, 12, 103, 61],
+  )
 })

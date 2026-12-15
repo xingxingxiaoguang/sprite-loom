@@ -1,0 +1,16 @@
+{
+  "source": "library:adventurers-mage",
+  "clip": "Running_A",
+  "loop": true,
+  "framing": {
+    "extent": 3.115782655216541,
+    "offset": [-0.00675975651601754, -1.364643955238312, -0.17930919651515664],
+    "yaw": 0.8007963267948965,
+    "pitch": 0.09,
+    "size": 64,
+    "sourceHash": "1764a9b8f4e24ef8865e0cf31b32be3e2ba6b0b1d90d0e87a0f8258d177f4de1"
+  },
+  "space": "aligned",
+  "colorGroups": "mage-groups.json",
+  "points": "groups"
+}

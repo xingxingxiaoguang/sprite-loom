@@ -3,7 +3,7 @@ import { resolve, basename } from 'node:path'
 import { createHash } from 'node:crypto'
 import { library } from '../library/paths.js'
 import { samples, actionsFor } from '../../src/samples/catalog.js'
-import { readGLB } from '../../src/inputs/glb.js'
+import { readGLB, surfaceRef } from '../../src/inputs/glb.js'
 
 let entries
 function libraryEntries() {
@@ -35,12 +35,24 @@ export function glbBytes(file) {
     throw Error('请使用不超过 24 MiB 的自包含 GLB')
   return new Uint8Array(readFileSync(file)).buffer
 }
-async function clipsIn(file) {
-  const data = await readGLB(file)
+function clipsIn(data) {
   return data.animations.map((c, i) => ({ name: c.name || '动画 ' + (i + 1), duration: c.duration }))
 }
 export async function inspect(file) {
-  return { source: resolve(file), clips: await clipsIn(glbBytes(file)) }
+  const bytes = glbBytes(file)
+  const data = await readGLB(bytes)
+  const sourceHash = createHash('sha256').update(new Uint8Array(bytes)).digest('hex')
+  const surfaces = []
+  data.scene.traverseVisible((obj) => {
+    if (!obj.isMesh) return
+    for (const material of [obj.material].flat()) {
+      const { mesh, material: id } = surfaceRef(data.parser, obj, material)
+      if (id === undefined || !material.map?.isDataTexture) continue
+      const { width, height } = material.map.image
+      surfaces.push({ mesh, name: obj.name, material: id, size: [width, height] })
+    }
+  })
+  return { source: resolve(file), sourceHash, surfaces, clips: clipsIn(data) }
 }
 
 export async function resolveInput({ source, clip, action = 'motion' }, base) {
@@ -65,7 +77,7 @@ export async function resolveInput({ source, clip, action = 'motion' }, base) {
     throw Error('模型与角色索引不匹配')
   let clipIndex = clip ?? 0
   if (typeof clipIndex === 'string') {
-    const clips = entry?.clips ?? (await clipsIn(file))
+    const clips = entry?.clips ?? clipsIn(await readGLB(file))
     const matches = clips.flatMap((c, i) => (c.name === clipIndex ? [i] : []))
     if (matches.length !== 1) throw Error('动作名不存在或不唯一，请核对名称或改用从 0 开始的序号')
     clipIndex = matches[0]

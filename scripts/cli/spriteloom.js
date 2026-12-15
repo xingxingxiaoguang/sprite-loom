@@ -33,6 +33,10 @@ const help = {
     ],
     timing: 'loop 必填，可指定 sourceSeconds、durationsUs 或单次 includeEnd',
   },
+  trace: {
+    groups: 'jobs/group-trace.json 按帧统计色组。colorGroups 可用相对路径或含 sourceHash、regions 的对象',
+    detail: '用 points 指定局部位置并开启 votes，查看精确票的源网格、贴图坐标和色组',
+  },
   defaults: { ...format, ...defaults },
   sizes,
   frames: '正整数',

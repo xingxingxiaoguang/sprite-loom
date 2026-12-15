@@ -7,6 +7,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 // Scenes supply ordinary Three.js geometry, materials, transforms and one orthographic camera.
 const tau = 2 * Math.PI
+// Use the original GLB indices, never traversal order or a runtime UUID.
+export function surfaceRef(parser, obj, material) {
+  return {
+    mesh: parser.associations.get(obj)?.meshes,
+    material: parser.associations.get(material)?.materials,
+  }
+}
+
 export async function readGLB(bytes) {
   // GLBs must be self-contained. Neither external textures nor remote buffers are fetched.
   const manager = new THREE.LoadingManager()
@@ -64,6 +72,7 @@ export async function fromGLB(bytes, tag, index, framing, options = format) {
   offset.add(data.scene)
   return {
     root,
+    surfaceRef: options.traceSources ? (obj, m) => surfaceRef(data.parser, obj, m) : undefined,
     animate,
     center: 0,
     yaw: view.yaw,

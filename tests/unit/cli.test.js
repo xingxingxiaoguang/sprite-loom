@@ -163,6 +163,15 @@ test('surface tracing works without the library, respects file paths and rejects
   assert.equal(out.clip, 'test')
   assert.equal(out.anchor, 'color')
   assert.match(out.asset, /^[0-9a-f]{64}$/)
+  const inspected = run(['inspect', 'model.glb'])
+  assert.equal(inspected.sourceHash, out.asset)
+  assert.deepEqual(inspected.surfaces, [])
+  const scan = { source: 'model.glb', clip: 'test', loop: true, frames: 1, points: 'groups' }
+  const regions = [{ id: 'shirt', material: 0, rect: [0, 0, 1, 1] }]
+  const stale = { ...scan, colorGroups: { sourceHash: 'old', regions } }
+  assert.match(run(['trace', '-'], 1, stale).error, /sourceHash/)
+  writeFileSync(join(dir, 'groups.json'), JSON.stringify({ sourceHash: out.asset, regions }))
+  assert.match(run(['trace', '-'], 1, { ...scan, colorGroups: 'groups.json' }).error, /贴图/)
   assert.deepEqual(
     out.traces[0].targets.map((t) => t.frame),
     [24, 2],

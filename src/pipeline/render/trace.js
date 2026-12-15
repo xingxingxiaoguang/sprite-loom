@@ -1,6 +1,7 @@
 import { cacheRaster, depthEpsilon, snap, toneBand } from './raster.js'
 import { centerFirst, colorDistance, primitiveMap } from './resolve.js'
 import { hex, voteInspector } from './votes.js'
+import { bindColorGroups, groupVotes, summarizeGroups } from './color-groups.js'
 import { fitRegions } from '../motion/rigid.js'
 
 import { neighbor } from '../../timing.js'
@@ -83,7 +84,7 @@ function visibility(v, topology, primitive, face, x, y, z) {
   return { status: 'visible' }
 }
 
-function observeFrame(cache, n, primitive, orders, frame, views, explain) {
+function observeFrame(cache, n, primitive, orders, frame, views, explain, classify) {
   const { sample, grid, details, refined, data, delta } = views
   // Keep only one pose's projected vertices, on exactly the production grid.
   const projections = new Map()
@@ -99,16 +100,20 @@ function observeFrame(cache, n, primitive, orders, frame, views, explain) {
     return projections.get(density)
   }
   const { topology } = cache
+  const materials = new Map()
   const vertices = (face) => {
     const i = (face - 1) * 3
     return [4 * topology[i], 4 * topology[i + 1], 4 * topology[i + 2]]
   }
   function materialAt(face) {
+    if (materials.has(face)) return materials.get(face)
     const mesh = cache.layouts.findLast((l) => l.faceStart < face)
     const local = (face - 1 - mesh.faceStart) * 3
     const batch = mesh.batches.find((p) => local >= p.start && local < p.start + p.count)
     const uv = vertices(face).map((i) => i / 2 - 2 * mesh.start)
-    return { batch, uv }
+    const material = { batch, uv }
+    materials.set(face, material)
+    return material
   }
   function sampleAt(face, density, x, y) {
     const v = verticesOn(density)
@@ -134,11 +139,16 @@ function observeFrame(cache, n, primitive, orders, frame, views, explain) {
       if (!face || primitive[face] !== id || buffer.rgba[k] !== sample.color[q]) continue
       const { band, weights } = sampleAt(face, density, k % width, Math.floor(k / width))
       const { batch, uv } = materialAt(face)
-      const texel = batch.sample ? batch.sample.source?.(...uv, ...weights) : null
-      const key = texel + '/' + band
+      const point = batch.sample?.source?.(...uv, ...weights)
+      const texel = batch.sample ? point?.color : null
+      const groupId = classify?.(batch, point)
+      const key = texel + '/' + band + '/' + (groupId ?? '')
       if (!groups.has(key)) {
         const nearest = [offset % width, Math.floor(offset / width)]
-        groups.set(key, { texel, band, nearest, exact: 0, faces: new Set() })
+        const group = { ...batch.source, texel, band, nearest, exact: 0, faces: new Set() }
+        if (point) group.at = [point.x, point.y]
+        if (classify) group.group = groupId
+        groups.set(key, group)
       }
       const group = groups.get(key)
       group.exact++
@@ -188,6 +198,7 @@ function observeFrame(cache, n, primitive, orders, frame, views, explain) {
     if (inspect && explain) {
       result.votes = explain(views, x, y, bandAt)
       result.votes.sources = winnerSources(x, y, stats.grid)
+      if (classify) result.votes.grouping = groupVotes(result.votes.sources)
     }
     return result
   }
@@ -239,7 +250,23 @@ function observeFrame(cache, n, primitive, orders, frame, views, explain) {
     const color = batch.sample ? batch.sample(...uv, ...weights, band) : batch.ramp[band]
     return { ...result, ...test, band, pointColor: hex(color) }
   }
-  return { origin, project }
+  function scan(onCell) {
+    return summarizeGroups(
+      frame,
+      n,
+      sample,
+      (x, y) => {
+        const density = refined?.[y * n + x]
+        if (density) {
+          const sources = winnerSources(x, y, density)
+          if (sources.length) return sources
+        }
+        return winnerSources(x, y, S)
+      },
+      onCell,
+    )
+  }
+  return { origin, project, scan }
 }
 
 // The earlier hover benchmark compensates only whole-pixel translation.
@@ -284,13 +311,18 @@ function flashPoints(pass, fit, n, loop) {
 export function traceSurface(
   cache,
   camera,
-  { size: n, points, loop, space = 'raw', anchor = 'geometry', votes = false },
+  { size: n, points, loop, space = 'raw', anchor = 'geometry', votes = false, colorGroups, onCell },
 ) {
   if (!Number.isInteger(n) || n < 1) throw Error('size 必须是正整数')
   if (typeof loop !== 'boolean') throw Error('loop 必须显式指定 true 或 false')
   if (typeof votes !== 'boolean') throw Error('votes 应为 true 或 false')
   if (!['raw', 'aligned'].includes(space)) throw Error('space 只能是 raw 或 aligned')
   if (!['geometry', 'color'].includes(anchor)) throw Error('anchor 只能是 geometry 或 color')
+  const classify = colorGroups === undefined ? null : bindColorGroups(cache, colorGroups)
+  if (points === 'groups') {
+    if (!classify) throw Error('整段色组查询需要 colorGroups')
+    if (votes) throw Error('整段色组查询不需要 votes，请按返回的位置单独查票')
+  } else if (classify && !votes) throw Error('局部色组查询需要 votes: true')
   const aligned = space === 'aligned'
   const fit = aligned ? fitRegions(cache, camera, n) : null
   const pass = cacheRaster(cache, fit, camera, n, S)
@@ -298,16 +330,27 @@ export function traceSurface(
     points = flashPoints(pass, fit, n, loop)
     if (!points.length) return []
   }
-  const tasks = requests(points, n, cache.positions.length, loop)
   const { primitive } = primitiveMap(cache)
   const orders = { [S]: centerFirst(n, S), [2 * S]: centerFirst(n, 2 * S), [4 * S]: centerFirst(n, 4 * S) }
   const explain = votes ? voteInspector(n, S, primitive, orders) : null
+  if (points === 'groups') {
+    const frames = []
+    for (let t = 0; t < cache.positions.length; t++) {
+      pass.project(t)
+      pass.raster(aligned, (views) => {
+        const view = observeFrame(cache, n, primitive, orders, t + 1, views, null, classify)
+        frames.push(view.scan(onCell))
+      })
+    }
+    return frames
+  }
+  const tasks = requests(points, n, cache.positions.length, loop)
   const results = tasks.map(() => ({ targets: [] }))
   function visit(groups, fn) {
     for (const [frame, group] of groups) {
       pass.project(frame - 1)
       pass.raster(aligned, (views) =>
-        fn(observeFrame(cache, n, primitive, orders, frame, views, explain), group),
+        fn(observeFrame(cache, n, primitive, orders, frame, views, explain, classify), group),
       )
     }
   }

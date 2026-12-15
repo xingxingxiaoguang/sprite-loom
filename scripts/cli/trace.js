@@ -20,6 +20,7 @@ export async function traceJob(file) {
     'space',
     'anchor',
     'votes',
+    'colorGroups',
     'points',
     'loop',
     'includeEnd',
@@ -39,6 +40,20 @@ export async function traceJob(file) {
       throw Error('追踪取景需匹配 GLB 的 sourceHash 与画布尺寸 size')
     options.framing = job.framing
   }
+  let colorGroups
+  if (job.colorGroups !== undefined) {
+    colorGroups =
+      typeof job.colorGroups === 'string'
+        ? JSON.parse(readFileSync(resolve(base, job.colorGroups), 'utf8'))
+        : job.colorGroups
+    if (!asset || colorGroups?.sourceHash !== asset)
+      throw Error('色组需匹配 GLB 的 sourceHash，换源后请重新确认')
+    if (
+      !Array.isArray(colorGroups.regions) ||
+      Object.keys(colorGroups).some((k) => !['sourceHash', 'regions'].includes(k))
+    )
+      throw Error('colorGroups 需要 sourceHash 与 regions')
+  }
   if (options.model !== 'glb' && (job.sourceSeconds !== undefined || job.includeEnd !== undefined))
     throw Error('自定源时刻仅适用于 GLB 内置动画')
   const world = await makeScene({
@@ -46,11 +61,20 @@ export async function traceJob(file) {
     frames,
     size,
     loop,
+    traceSources: !!colorGroups || job.votes === true,
     includeEnd: job.includeEnd,
     sourceSeconds: job.sourceSeconds,
   })
   const cache = captureGeometry(world, frames)
-  const traces = traceSurface(cache, world.camera, { size, loop, points, space, anchor, votes: job.votes })
+  const traces = traceSurface(cache, world.camera, {
+    size,
+    loop,
+    points,
+    space,
+    anchor,
+    votes: job.votes,
+    colorGroups: colorGroups?.regions,
+  })
   return {
     ok: true,
     source,
@@ -66,7 +90,8 @@ export async function traceJob(file) {
     space,
     anchor,
     ...(job.votes && { votes: true }),
-    selection: points === 'flashes' ? 'flashes' : 'manual',
+    ...(colorGroups && { colorGroups }),
+    selection: typeof points === 'string' ? points : 'manual',
     count: traces.length,
     traces,
   }

@@ -31,6 +31,7 @@ export function createWorld(obj, action) {
   return {
     scene,
     root,
+    surfaceRef: obj.surfaceRef,
     camera,
     pose,
     clip: obj.clip,

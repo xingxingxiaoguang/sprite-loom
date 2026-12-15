@@ -98,10 +98,12 @@ export function textureSampler(geometry, material) {
   }
   // Only read by local traces. Never infer the source by inverting the
   // quantized, lit color. Grayscale and gray-alpha use the first channel.
+  sample.size = [width, height]
   sample.source = (a, b, c, r, u, w) => {
     const k = address(a, b, c, r, u, w)
     const rgb = stride < 3 ? data[k] * 0x010101 : (data[k] << 16) | (data[k + 1] << 8) | data[k + 2]
-    return '#' + rgb.toString(16).padStart(6, '0')
+    const index = k / stride
+    return { color: '#' + rgb.toString(16).padStart(6, '0'), x: index % width, y: Math.floor(index / width) }
   }
   // The inverse screen transform maps a single shading slot to two
   // texture-space vectors. Only integrate if a slot spans >= 2 texels.

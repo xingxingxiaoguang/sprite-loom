@@ -7,7 +7,7 @@ function palette(material) {
   const c = material.color || new T.Color(0xe6e6e6)
   return [0.24, 0.56, 1, 1.45].map((f) => pack(c.clone().multiplyScalar(f).getHex()))
 }
-export function batchesFor(obj) {
+export function batchesFor(obj, surfaceRef) {
   const geo = obj.geometry,
     count = geo.attributes.position.count,
     index = geo.index?.array
@@ -17,7 +17,9 @@ export function batchesFor(obj) {
   const batches = parts.map((p) => {
     const m = materials[p.materialIndex] || materials[0]
     const sample = textureSampler(geo, m)
-    return { ...p, ramp: palette(m), ...(sample ? { sample } : {}) }
+    const batch = { ...p, ramp: palette(m), ...(sample ? { sample } : {}) }
+    if (surfaceRef) batch.source = surfaceRef(obj, m)
+    return batch
   })
   return batches
 }

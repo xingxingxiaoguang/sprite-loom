@@ -1,0 +1,11 @@
+{
+  "source": "library:shipsgl-striker",
+  "size": 64,
+  "direction": { "ids": ["A", "B", "C", "D"], "yaw": -0.74, "pitch": 0.56 },
+  "pivot": [0, 0.25, 1],
+  "layout": "trim",
+  "actions": [
+    { "id": "hover", "clip": "Hover", "loop": true },
+    { "id": "roll", "clip": "Roll", "loop": true }
+  ]
+}

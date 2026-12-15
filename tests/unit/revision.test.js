@@ -50,12 +50,14 @@ test('a decision is scoped to the action, direction, poses and candidate, indepe
       assert.deepEqual(get(e), get(b))
     }
   const input = JSON.parse(readFileSync(saved.project))
-  const review = input.actions[1].review
+  const [review] = input.actions[1].reviews
   const invalid = (patch) => run(['-', 'bad'], { ...input, ...patch }, 1)
   assert.match(invalid({ direction: { id: 'side', yaw: -0.25, pitch: 0.12 } }).errors[0].error, /方向/)
-  assert.match(invalid({ actions: [{ ...bend, id: 'other', review }] }).errors[0].error, /动作/)
-  const stale = invalid({ actions: [job.actions[0], { ...bend, review: { ...review, signature: 'stale' } }] })
-  assert.deepEqual(stale.recomputed, ['other'])
+  assert.match(invalid({ actions: [{ ...bend, id: 'other', reviews: [review] }] }).errors[0].error, /动作/)
+  const stale = invalid({
+    actions: [job.actions[0], { ...bend, reviews: [{ ...review, signature: 'stale' }] }],
+  })
+  assert.deepEqual(stale.recomputed, [{ id: 'other', direction: 'main' }])
   assert.deepEqual(stale.incomplete, ['other', 'bend'])
   assert.match(stale.error, /bend.*复核/)
   const seconds = auto.actions[1].plan.sourceSeconds.slice()

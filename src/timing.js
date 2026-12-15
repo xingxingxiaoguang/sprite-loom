@@ -131,3 +131,14 @@ export function playhead(plan, repeat = plan.loop === true) {
     },
   }
 }
+
+// Read the published integer delays verbatim. The source clip can be absent.
+export function playbackTimeline({ loop, durationUs, frames }) {
+  const times = display(
+    frames.length,
+    0,
+    frames.map((f) => f.durationUs),
+  )
+  if (typeof loop !== 'boolean' || times.durationUs !== durationUs) throw Error('交付时间表无效')
+  return { loop, ...times }
+}

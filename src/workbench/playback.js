@@ -11,7 +11,7 @@ export function createPlayback(showAt) {
     count = 0
   const speed = $('fps')
   function sync() {
-    clock?.run(playing && !document.hidden && !$('guide').open && !$('library').open, performance.now())
+    clock?.run(playing && !document.hidden && !document.querySelector('dialog[open]'), performance.now())
   }
   function playback(v) {
     playing = v
@@ -62,10 +62,10 @@ export function createPlayback(showAt) {
   }
   document.addEventListener('visibilitychange', sync)
   const observer = new MutationObserver(sync)
-  for (const id of ['guide', 'library'])
+  for (const id of ['guide', 'library', 'viewer'])
     observer.observe($(id), { attributes: true, attributeFilter: ['open'] })
   document.addEventListener('keydown', (e) => {
-    if ($('library').open || $('guide').open || e.altKey || e.ctrlKey || e.metaKey) return
+    if (document.querySelector('dialog[open]') || e.altKey || e.ctrlKey || e.metaKey) return
     if (e.key === 'Escape') {
       if (!$('menu').hidden) $('save').click()
       else if (document.body.classList.contains('focus')) $('full').click()

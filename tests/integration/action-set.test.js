@@ -28,8 +28,9 @@ test('renamed ordinary GLB delivers both actions without library lookup or a per
   const [pack, other] = dirs.map(readActionSet)
   const { manifest } = pack
   for (const m of [manifest, other.manifest]) {
-    assert.deepEqual(m.direction, job.direction)
-    assert.deepEqual(m.origin, manifest.origin)
+    const { origin, ...direction } = m.directions[0]
+    assert.deepEqual(direction, job.direction)
+    assert.deepEqual(origin, manifest.directions[0].origin)
     assert.equal(m.pixelsPerUnit, manifest.pixelsPerUnit)
     assert.equal(m.actions.length, 2)
   }
@@ -56,15 +57,15 @@ test('renamed ordinary GLB delivers both actions without library lookup or a per
     const world = await makeScene(config)
     const point = new Vector3(...config.framing.offset).project(world.camera)
     const projected = [32 * (1 + point.x), 32 * (1 - point.y)]
-    for (let i = 0; i < 2; i++) assert.ok(Math.abs(projected[i] - manifest.origin[i]) < 1e-8)
+    for (let i = 0; i < 2; i++) assert.ok(Math.abs(projected[i] - manifest.directions[0].origin[i]) < 1e-8)
     assert.equal(manifest.pixelsPerUnit, 64 / (world.camera.right - world.camera.left))
     const bodyY = [],
       centers = []
     let us = 0
     for (const [i, frame] of a.frames.entries()) {
-      assert.deepEqual(frame.rect.slice(2), [64, 64])
-      assert.ok(!occupied.has(frame.rect.join(',')))
-      occupied.add(frame.rect.join(','))
+      assert.deepEqual(frame.cells[0].rect.slice(2), [64, 64])
+      assert.ok(!occupied.has(frame.cells[0].rect.join(',')))
+      occupied.add(frame.cells[0].rect.join(','))
       assert.ok(Math.abs(frame.sourceSeconds - (reference.duration * i) / 24) < 1e-10)
       assert.ok(Number.isSafeInteger(frame.durationUs) && frame.durationUs > 0)
       assert.equal(pack.at(id, us), frame)

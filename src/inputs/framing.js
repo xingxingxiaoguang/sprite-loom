@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { timeline } from '../timing.js'
+
+export const defaultDirection = Object.freeze({ id: 'main', yaw: -0.25, pitch: 0.12 })
 
 // Three's default repeating action maps an exact end time to zero.
 // Clamp once and allow a new seek even after a completed action.
@@ -35,7 +36,7 @@ export function canvasReference({ offset, extent, yaw, pitch }, size, point = [0
 }
 
 // Measure only the selected poses, including each clip's own sample count.
-export function frameAnimations(scene, [yaw, pitch], selections, { locked, size, outline = false } = {}) {
+function measure(scene, { yaw, pitch, id: direction }, selections, { locked, size, outline }) {
   const camera = orientation(yaw, pitch)
   const local = camera.clone().invert()
   const box = new T.Box3(),
@@ -45,7 +46,7 @@ export function frameAnimations(scene, [yaw, pitch], selections, { locked, size,
   const border = outline ? 2 : 1
   const shift = locked && new T.Vector3().fromArray(locked.offset).applyMatrix4(local)
   const pose = new T.Box3()
-  for (const { clip, frames, plan = timeline(clip.duration, { frames }), id = clip.name } of selections) {
+  for (const { clip, frames, plan, id } of selections) {
     const action = poseSampler(scene, clip),
       sample = new T.Box3()
     for (let i = 0; i < frames; i++) {
@@ -75,7 +76,9 @@ export function frameAnimations(scene, [yaw, pitch], selections, { locked, size,
           max.z >= 4 * locked.extent - 0.001 ||
           min.z <= -8 * locked.extent
         )
-          throw Error(id + ' 第 ' + (i + 1) + ' 帧超出锁定取景，请扩大范围或移除 framing 重新构图')
+          throw Error(
+            direction + ' ' + id + ' 第 ' + (i + 1) + ' 帧超出锁定取景，请扩大范围或移除 framing 重新构图',
+          )
       }
     }
     action.stop()
@@ -83,11 +86,42 @@ export function frameAnimations(scene, [yaw, pitch], selections, { locked, size,
     spans.push(Math.max(s.x, s.y))
     box.union(sample)
   }
-  const span = box.getSize(new T.Vector3())
-  if (locked) return { framing: locked, spans }
-  const margin = size ? Math.max(1.12, size / (size - 2 * border)) : 1.12
-  const extent = Math.max(span.x, span.y) * margin
+  return { box, camera, spans }
+}
+
+// Express each view in screen axes relative to the SAME model-space pivot.
+// Their union gives a single scale and a single on-screen pivot. The original
+// GLB origin may legitimately move on screen when the pivot is off axis.
+export function frameAnimations(scene, directions, selections, { locked, size, outline, pivot }) {
+  const anchor = new T.Vector3().fromArray(pivot)
+  const union = new T.Box3()
+  const centerOf = (offset, { yaw, pitch }) =>
+    new T.Vector3().fromArray(offset).add(anchor).applyMatrix4(orientation(yaw, pitch).invert()).negate()
+  const center = locked && centerOf(locked.offset, locked)
+  const offsets = (camera, point) => point.clone().applyMatrix4(camera).add(anchor).negate().toArray()
+  const shots = directions.map((direction, index) => {
+    const { yaw, pitch } = direction
+    const offset = locked && (index === 0 ? locked.offset : offsets(orientation(yaw, pitch), center))
+    const shot = measure(scene, direction, selections, {
+      locked: locked && { extent: locked.extent, offset },
+      size,
+      outline,
+    })
+    const localPivot = anchor.clone().applyMatrix4(shot.camera.clone().invert())
+    union.union(shot.box.translate(localPivot.negate()))
+    return { direction, ...shot }
+  })
+  const span = union.getSize(new T.Vector3())
+  const border = outline ? 2 : 1
+  const margin = Math.max(1.12, size / (size - 2 * border))
+  const extent = locked?.extent ?? Math.max(span.x, span.y) * margin
   if (!Number.isFinite(extent) || extent <= 0) throw Error('动作的投影范围无效')
-  const offset = box.getCenter(new T.Vector3()).applyMatrix4(camera).negate().toArray()
-  return { framing: { extent, offset, yaw, pitch }, spans }
+  // Derive the other views from the serialized first offset in both paths.
+  // Otherwise a lock can change the last bit and invalidate a genuine decision.
+  const first = locked?.offset ?? offsets(shots[0].camera, union.getCenter(new T.Vector3()))
+  const common = center ?? centerOf(first, directions[0])
+  return shots.map(({ direction: { id, yaw, pitch }, camera, spans }, i) => {
+    const framing = { extent, offset: i === 0 ? first : offsets(camera, common), yaw, pitch }
+    return { id, framing, spans, origin: canvasReference(framing, size).origin }
+  })
 }

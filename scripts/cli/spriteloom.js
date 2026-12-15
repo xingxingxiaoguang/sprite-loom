@@ -18,14 +18,16 @@ const help = {
   example: 'npm run -s loom -- bake jobs/demo.json assets/runs/demo',
   project: {
     example: 'jobs/action-set.json',
-    source: 'file.glb',
+    source: 'file.glb 或 library:<id>',
+    fourViews: 'jobs/fox.json 或 jobs/flight.json，direction.ids 按 yaw 递增 90°',
+    layout: ['grid', 'rows', 'trim'],
     preflight: '省略输出目录只做预检',
     output: 'game/ 可独立分发，author/ 保存本机工程与复核证据',
     edits: [
       { type: 'lock' },
       { type: 'hold', id: 'punch', frame: 15, addUs: 120000 },
       { type: 'poses', id: 'pose', sourceSeconds: [0] },
-      { type: 'choice', id: 'bend', event: 1, choice: 'base' },
+      { type: 'choice', id: 'bend', direction: 'main', event: 1, choice: 'base' },
       { type: 'undo' },
       { type: 'redo' },
     ],

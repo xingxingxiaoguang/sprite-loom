@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { bake } from '../../src/bake.js'
 import { resolveInput } from '../../scripts/cli/sources.js'
 import { reviewPages } from '../../src/delivery/review.js'
-import { atlasSpec } from '../../src/delivery/atlas.js'
+import { readFileSync } from 'node:fs'
 import { frameAt, previewRate, timingFields } from '../../src/timing.js'
 import { projectRun } from '../fixtures/project-run.js'
 import { readActionSet } from '../fixtures/read-action-set.js'
@@ -13,7 +13,17 @@ import { library } from '../../scripts/library/paths.js'
 
 async function motion(id, clip) {
   const { options, entry } = await resolveInput({ source: 'library:' + id, clip }, process.cwd())
-  return { result: await bake(options), card: atlasSpec(entry).clips[options.clipIndex] }
+  const game = JSON.parse(readFileSync(join(library, entry.id + '.json')))
+  const card = game.actions[options.clipIndex]
+  return {
+    result: await bake(options),
+    card: {
+      loop: card.loop,
+      durationUs: card.durationUs,
+      sourceSeconds: card.frames.map((f) => f.sourceSeconds),
+      durationsUs: card.frames.map((f) => f.durationUs),
+    },
+  }
 }
 
 test('card, workbench and delivered timings agree at low and high native frame rates', async () => {

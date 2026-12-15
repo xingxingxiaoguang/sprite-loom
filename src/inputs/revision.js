@@ -4,7 +4,7 @@ const fields = {
   lock: [],
   hold: ['id', 'frame', 'addUs'],
   poses: ['id', 'sourceSeconds'],
-  choice: ['id', 'event', 'choice'],
+  choice: ['id', 'event', 'choice', 'direction'],
   undo: [],
   redo: [],
 }
@@ -30,19 +30,26 @@ function change(project, previous, edit) {
     delete item.includeEnd
     item.sourceSeconds = sourceSeconds
   } else {
-    const review = previous.reviews.find((r) => r.id === id)
+    const target =
+      edit.direction === undefined && previous.views.length === 1 ? previous.views[0].id : edit.direction
+    if (!target) throw Error('四方向复核需要 direction')
+    const review = previous.reviews.find((r) => r.id === id && r.direction === target)
     const e = review?.events[event - 1]
     if (!Number.isInteger(event) || !e || !['base', 'candidate', 'auto'].includes(choice))
       throw Error('动作 ' + id + ' 的复核事件或选择无效')
     if (choice === 'candidate' && e.status === 'unavailable') throw Error(id + ' 的候选不可用')
+    if (e.choice === choice) throw Error('本次选择没有改变工程')
     const { schema, scope, direction, signature } = review
     const events = review.events.map(({ frames, runs, choice: old }, i) => ({
       frames,
       runs,
       choice: i + 1 === event ? choice : old,
     }))
-    if (events.every((e) => e.choice === 'auto')) delete item.review
-    else item.review = { id, direction, signature, schema, scope, events }
+    const reviews = (item.reviews ?? []).filter((r) => r.direction !== direction)
+    if (events.some((e) => e.choice !== 'auto'))
+      reviews.push({ id, direction, signature, schema, scope, events })
+    if (reviews.length) item.reviews = reviews
+    else delete item.reviews
   }
 }
 
@@ -74,7 +81,10 @@ export function revise(previous, project, history, edit) {
 // Compare logical dependencies before rendering. A new auto-fit affects
 // every action, even if only one source pose was edited.
 export function impact(plan, previous, edit) {
-  const direction = plan.direction.id
+  return plan.views.flatMap(({ id }) => impactView(plan, previous, edit, id))
+}
+function impactView(plan, previous, edit, direction) {
+  if (edit?.type === 'choice' && edit.direction !== undefined && edit.direction !== direction) return []
   const moved = previous && JSON.stringify(plan.framing) !== JSON.stringify(previous.framing)
   return plan.actions.flatMap((action) => {
     const { id, plan: clock } = action
@@ -113,7 +123,7 @@ export function impact(plan, previous, edit) {
         },
       ]
     }
-    const r = previous.reviews.find((r) => r.id === id)
+    const r = previous.reviews.find((r) => r.id === id && r.direction === direction)
     const e = r.events[edit.event - 1]
     const frames = r.scope === 'clip' ? clock.endsUs.map((_, i) => i + 1) : e.frames
     return [{ id, direction, reason: 'choice', event: edit.event, scope: r.scope, frames }]

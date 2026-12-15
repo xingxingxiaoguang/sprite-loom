@@ -53,9 +53,10 @@ test('a standalone action set preserves the origin, every RGBA cell and playback
   assert.deepEqual(result.queue, [])
   assert.deepEqual(readdirSync(join(dir, 'out', 'game')).sort(), ['actions.json', 'atlas.png'])
   const pack = readActionSet(detach('out'))
-  assert.deepEqual(pack.manifest.direction, project.direction)
+  const { origin, ...direction } = pack.manifest.directions[0]
+  assert.deepEqual(direction, project.direction)
   assert.ok(Math.abs(pack.manifest.pixelsPerUnit - 64 / 5.6) < 1e-9)
-  assert.deepEqual(pack.manifest.origin.map(Math.round), [27, 32])
+  assert.deepEqual(origin.map(Math.round), [27, 32])
   assert.doesNotMatch(JSON.stringify(pack.manifest), /private|\.glb|author|Bob|Slide/)
   assert.equal(pack.manifest.actions.length, 2)
   for (const [id, loop, starts] of [
@@ -70,7 +71,7 @@ test('a standalone action set preserves the origin, every RGBA cell and playback
       const f = action.frames[i]
       assert.equal(f.sourceSeconds, [0, 0.25, 0.5, 0.75][i])
       assert.equal(f.durationUs, 250000)
-      assert.deepEqual(f.rect.slice(2), [64, 64])
+      assert.deepEqual(f.cells[0].rect.slice(2), [64, 64])
       const expected = Buffer.alloc(64 * 64 * 4)
       for (let y = 22; y < 42; y++)
         for (let x = x0; x < x0 + 28; x++) expected.writeUInt32LE(0xff0000ff, 4 * (64 * y + x))
@@ -140,6 +141,7 @@ test('the action atlas rejects missing, mismatched, clipped and empty frames', (
   const clock = { loop: false, durationUs: 1000000, sourceSeconds: [0], endsUs: [1000000] }
   const plan = {
     size: 32,
+    views: [{ id: 'main', framing: { yaw: 0, pitch: 0 } }],
     actions: [
       { id: 'roll', name: 'Slide', loop: false, frames: 1, duration: 1, durationUs: 1000000, plan: clock },
     ],
@@ -152,14 +154,15 @@ test('the action atlas rejects missing, mismatched, clipped and empty frames', (
     timeline: clock,
     stable: { frames: [{ pixels, clipped: false }] },
   }
+  const append = (clip) => actionSet(plan).append(clip, plan.views[0], plan.actions[0])
   assert.throws(() => actionSet(plan).finish(), /缺帧/)
-  assert.throws(() => actionSet(plan).append({ ...clip, clip: 'Other' }), /不匹配/)
+  assert.throws(() => append({ ...clip, clip: 'Other' }), /不匹配/)
   for (const timeline of [undefined, { ...clock, sourceSeconds: [1] }, { ...clock, loop: true }])
-    assert.throws(() => actionSet(plan).append({ ...clip, timeline }), /时间不匹配/)
-  assert.throws(() => actionSet(plan).append(clip), /roll 第 1 帧为空/)
+    assert.throws(() => append({ ...clip, timeline }), /时间不匹配/)
+  assert.throws(() => append(clip), /roll 第 1 帧为空/)
   pixels[0] = 0xffffffff
   clip.stable.frames[0].clipped = true
-  assert.throws(() => actionSet(plan).append(clip), /roll 第 1 帧触边/)
+  assert.throws(() => append(clip), /roll 第 1 帧触边/)
 })
 
 test('authored stops reuse exact poses, single endpoints and a locked camera', async (t) => {
@@ -181,7 +184,7 @@ test('authored stops reuse exact poses, single endpoints and a locked camera', a
   const action = pack.action('roll')
   assert.equal(action.durationUs, 1250000)
   assert.deepEqual(pack.manifest.pivot.point, [1, 0, 0])
-  assert.ok(Math.abs(pack.manifest.pivot.canvas[0] - pack.manifest.origin[0] - 64 / 5.6) < 1e-8)
+  assert.ok(Math.abs(pack.manifest.pivot.canvas[0] - pack.manifest.directions[0].origin[0] - 64 / 5.6) < 1e-8)
   assert.equal(pack.at('roll', 1062499), action.frames[2])
   assert.equal(pack.at('roll', 1062500), action.frames[3])
   const left = []

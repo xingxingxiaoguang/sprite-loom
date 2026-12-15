@@ -25,7 +25,10 @@ test('a confirmed shot and a single punch hold survive moving the five-action pr
   const held = revise('approved', edit, 'held')
   const ids = ['idle', 'walk', 'run', 'punch', 'roll']
   assert.deepEqual(held.affected, preview.affected)
-  assert.deepEqual(held.recomputed, ids)
+  assert.deepEqual(
+    held.recomputed,
+    ids.map((id) => ({ id, direction: 'main' })),
+  )
   assert.deepEqual(held.queue, [])
   assert.deepEqual(held.warnings, [])
   const original = detach('approved')
@@ -50,7 +53,7 @@ test('a confirmed shot and a single punch hold survive moving the five-action pr
     b.manifest.actions.map((a) => a.id),
     ids,
   )
-  assert.deepEqual(a.manifest.origin, b.manifest.origin)
+  assert.deepEqual(a.manifest.directions, b.manifest.directions)
   assert.deepEqual(a.manifest.pivot, b.manifest.pivot)
   assert.equal(a.manifest.pixelsPerUnit, b.manifest.pixelsPerUnit)
   assert.equal(b.action('punch').durationUs, 1161667)

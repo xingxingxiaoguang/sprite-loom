@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { decode } from 'fast-png'
 import { strFromU8, unzipSync } from 'fflate'
 import { skinFixture } from '../fixtures/skin-fixture.js'
+import { planProject } from '../../src/inputs/project.js'
 import { bake } from '../../src/bake.js'
 import { reviewBundle } from '../../src/delivery/review.js'
 
@@ -190,13 +191,21 @@ test('file tasks, traces and ZIP share authored times including one-pose actions
   assert.deepEqual(settings.durationsUs, durationsUs)
   assert.equal(settings.durationUs, 1075000)
   assert.deepEqual(settings.sourceSeconds, [0, settings.duration / 2, settings.duration])
-  const trace = run(['trace', '-'], 0, { ...input, points: [{ frame: 1, x: 32, y: 32 }] })
+  // Aim at the upper skinned sphere, above the gap between the two parts.
+  const points = [{ frame: 1, x: 32, y: 21 }]
+  const trace = run(['trace', '-'], 0, { ...input, points })
+  const reference = await planProject(
+    { actions: [{ id: 'held', clip: 0, loop: false, includeEnd: true, frames: 3, durationsUs }] },
+    new Uint8Array(read('actor.glb')).buffer,
+  )
+  assert.deepEqual(trace.framing, reference.views[0].framing)
+  assert.equal(trace.traces[0].source.status, 'visible')
   assert.deepEqual(trace.sourceSeconds, settings.sourceSeconds)
   assert.deepEqual(
     trace.traces[0].targets.map((t) => t.frame),
     [2],
   )
-  const solo = run(['trace', '-'], 0, { ...input, frames: 1, points: [{ frame: 1, x: 32, y: 32 }] })
+  const solo = run(['trace', '-'], 0, { ...input, frames: 1, points })
   assert.deepEqual(solo.traces[0].targets, [])
   run(['bake', result.replay, 'again'])
   assert.deepEqual(read('out/held/sequence.zip'), read('again/held/sequence.zip'))

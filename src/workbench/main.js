@@ -1,5 +1,6 @@
 import { createBakeClient } from './bake-client.js'
 import { createControls } from './controls.js'
+import { createViewer } from './viewer.js'
 import { createPlayback } from './playback.js'
 import { createPreview } from './preview.js'
 import { createReviewPanel } from './review-panel.js'
@@ -32,6 +33,7 @@ const client = createBakeClient({
   },
 })
 const controls = createControls({
+  openGame: createViewer(),
   request: client.request,
   resetView: preview.reset,
   clearReview: review.clear,

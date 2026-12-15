@@ -2,7 +2,8 @@ import { decode } from 'fast-png'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { bakeJobs } from '../../scripts/cli/jobs.js'
-import { atlasSpec } from '../../src/delivery/atlas.js'
+import { readActionData } from '../fixtures/read-action-set.js'
+import { createHash } from 'node:crypto'
 import { unzipSync, strFromU8 } from 'fflate'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -56,17 +57,34 @@ test('shipped catalogs cover movement families with real GLBs and matching atlas
   }
 })
 
-test('delivered ZIP uses the same render settings and atlas rows as the workbench', () => {
+test('every shipped frame decodes in manifest order to the original prepack RGBA digest', () => {
   const index = JSON.parse(fs.readFileSync(dir + 'index.json'))
+  const reports = JSON.parse(fs.readFileSync(reportDir + '/production.json'))
   const files = unzipSync(fs.readFileSync(reportDir + '/spriteloom-64.zip'))
-  assert.deepEqual(JSON.parse(strFromU8(files['index.json'])), index.map(atlasSpec))
-  for (const entry of index) {
-    const spec = JSON.parse(strFromU8(files[entry.id + '/clips.json']))
-    assert.deepEqual(spec, atlasSpec(entry))
-    assert.equal(spec.method, 'stable')
-    assert.equal(spec.protect, true)
-    assert.equal(spec.edgeStrength, 0)
-    assert.deepEqual(Buffer.from(files[entry.id + '/atlas.png']), fs.readFileSync(dir + entry.id + '.png'))
+  assert.deepEqual(JSON.parse(strFromU8(files['index.json'])), index)
+  for (const [i, entry] of index.entries()) {
+    const png = files[entry.id + '/atlas.png']
+    const bytes = files[entry.id + '/actions.json']
+    assert.deepEqual(Buffer.from(png), fs.readFileSync(dir + entry.id + '.png'))
+    assert.deepEqual(Buffer.from(bytes), fs.readFileSync(dir + entry.id + '.json'))
+    const pack = readActionData(JSON.parse(strFromU8(bytes)), png)
+    const { manifest } = pack
+    assert.equal(manifest.actions.length, entry.clips.length)
+    assert.deepEqual(manifest.pivot.canvas, manifest.directions[0].origin)
+    assert.equal(manifest.pixelsPerUnit, 64 / entry.framing.extent)
+    for (const [j, c] of entry.clips.entries()) {
+      const a = pack.action(c.name)
+      assert.equal(a.loop, c.loop)
+      assert.equal(a.durationUs, Math.round(c.duration * 1e6))
+      assert.equal(a.frames.length, 24)
+      const digest = createHash('sha256')
+      for (const [k, frame] of a.frames.entries()) {
+        assert.equal(pack.at(c.name, Math.round((k * a.durationUs) / 24)), frame)
+        assert.equal(frame.sourceSeconds, (c.duration * k) / 24)
+        digest.update(pack.pixels(frame))
+      }
+      assert.equal(digest.digest('hex'), reports[i].metrics[j].frameHash, entry.id + '/' + c.name)
+    }
   }
 })
 

@@ -1,0 +1,140 @@
+#viewer {
+  width: 530px;
+  max-width: 94vw;
+}
+#viewerEmpty {
+  display: grid;
+  justify-items: center;
+  padding: 46px 20px;
+  gap: 12px;
+  text-align: center;
+}
+#viewerEmpty svg {
+  width: 40px;
+  height: 40px;
+  color: var(--accent);
+}
+#viewerEmpty b {
+  font-size: 16px;
+}
+#viewerEmpty span,
+.viewerControls label,
+#viewerDuration {
+  color: var(--muted);
+  font-size: 13px;
+}
+#viewerOpen {
+  margin-top: 8px;
+}
+#viewerError {
+  color: #ffb49c;
+  padding: 0 18px 16px;
+}
+.viewerStage {
+  background: conic-gradient(#24282f 25%, #20242b 0 50%, #24282f 0 75%, #20242b 0) 0 0 /32px 32px;
+  display: grid;
+  justify-items: center;
+  overflow: hidden;
+  position: relative;
+}
+#viewer.light .viewerStage {
+  background: #d4dbe1;
+}
+#viewerSurface {
+  position: relative;
+  width: min(384px, 82vw, 54dvh);
+  aspect-ratio: 1;
+}
+#viewerSprite {
+  width: 100%;
+  height: 100%;
+}
+#pivotMark {
+  position: absolute;
+  width: 17px;
+  height: 17px;
+  transform: translate(-50%, -50%);
+  background:
+    linear-gradient(#ff7797, #ff7797) center/100% 1px no-repeat,
+    linear-gradient(#ff7797, #ff7797) center/1px 100% no-repeat;
+  filter: drop-shadow(0 1px 1px #251014);
+}
+#viewerBg,
+#viewerPivot {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  background: #191d24ed;
+}
+#viewerPivot {
+  right: 50px;
+}
+.viewerControls {
+  padding: 16px 20px;
+}
+#viewerAction {
+  flex: 1;
+  min-width: 0;
+}
+#viewerViews {
+  display: flex;
+  max-width: 59%;
+  gap: 3px;
+}
+#viewerViews button {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#viewerSeek {
+  width: 100%;
+  margin: 14px 0 10px;
+}
+#viewerFrame,
+#viewerDuration {
+  font-variant-numeric: tabular-nums;
+}
+#viewerPlay {
+  background: var(--accent);
+  color: #0a2922;
+  height: 34px;
+  width: 42px;
+  padding: 0;
+  border: 0;
+}
+@media (max-width: 520px) {
+  .viewerControls {
+    padding: 12px;
+  }
+  .viewerControls .row {
+    gap: 4px;
+  }
+  .viewerControls label {
+    display: none;
+  }
+  #viewerDuration,
+  #viewerFrame {
+    font-size: 12px;
+  }
+  #watch {
+    margin: 0;
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 390px) {
+  #load:after {
+    display: none;
+  }
+  header .brand {
+    font-size: 15px;
+  }
+  header .brand svg {
+    width: 21px;
+  }
+}
+@media (max-width: 355px) {
+  header .brand svg {
+    display: none;
+  }
+}

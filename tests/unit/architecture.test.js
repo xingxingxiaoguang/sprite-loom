@@ -14,6 +14,7 @@ test('runtime modules have one-way dependencies and no import cycles', () => {
     pipeline: [],
     'bake.js': ['inputs', 'samples', 'pipeline'],
     delivery: ['pipeline'],
+    'produce.js': ['bake.js', 'delivery'],
     workbench: ['bake.js', 'delivery', 'pipeline', 'samples'],
   }
   const graph = new Map()
@@ -42,4 +43,15 @@ test('runtime modules have one-way dependencies and no import cycles', () => {
     done.add(file)
   }
   for (const file of graph.keys()) visit(file)
+})
+
+test('library and project share camera planning, rendering and atlas assembly', () => {
+  for (const file of ['scripts/library/bake.js', 'scripts/cli/project.js']) {
+    const tree = parseAst(readFileSync(file, 'utf8'))
+    const imports = tree.body.map((node) => node.source?.value)
+    for (const entry of ['inputs/project', 'produce'])
+      assert.ok(imports.includes('../../src/' + entry + '.js'), file)
+    for (const entry of ['bake', 'delivery/action-set'])
+      assert.ok(!imports.includes('../../src/' + entry + '.js'), file)
+  }
 })

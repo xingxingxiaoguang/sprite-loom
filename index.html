@@ -26,6 +26,7 @@
       </div>
       <span class="subtitle">像素动画烘焙台</span>
       <div class="grow"></div>
+      <button id="watch" class="ghost" aria-label="成品预览" title="预览动作集"><i data-lucide="film"></i><span>成品预览</span></button>
       <button id="openLibrary" aria-label="角色动作库" title="角色动作库">
         <i data-lucide="library"></i><span>角色动作库</span>
       </button>
@@ -157,9 +158,6 @@
               </span>
             </label>
             <label id="clipField" hidden>动作片段<select id="take"></select></label>
-            <label id="viewField" class="switch" hidden
-              >统一角色取景<input id="sharedView" type="checkbox" role="switch" checked
-            /></label>
             <div class="two">
               <label>动画<select id="action"></select></label>
               <label>总帧数<select id="frames"></select></label>
@@ -267,6 +265,47 @@
         </div>
       </aside>
     </main>
+    <dialog id="viewer" aria-labelledby="viewerTitle">
+      <div class="toolbar">
+        <h2 id="viewerTitle"><i data-lucide="film"></i>成品预览</h2>
+        <div class="grow"></div>
+        <button class="tool" id="viewerImport" hidden>更换成品</button>
+        <button class="icon" id="viewerClose" aria-label="关闭预览"><i data-lucide="x"></i></button>
+      </div>
+      <input hidden multiple type="file" id="viewerFiles" accept=".zip,.json,.png" />
+      <div id="viewerEmpty">
+        <i data-lucide="folder-archive"></i>
+        <b>将动作集拖到这里</b>
+        <span>同时选择 atlas.png 和 actions.json<br />或打开单个角色的 ZIP</span>
+        <button id="viewerOpen" class="primary">选择文件</button>
+      </div>
+      <div id="viewerLoaded" hidden>
+        <div class="viewerStage grid-bg">
+          <div id="viewerSurface">
+            <canvas id="viewerSprite" aria-label="动作成品"></canvas>
+            <span id="pivotMark" hidden></span>
+          </div>
+          <button class="tool" id="viewerPivot" aria-pressed="false">枢轴</button>
+          <button class="icon" id="viewerBg" title="切换底色" aria-label="切换底色"><i data-lucide="blend"></i></button>
+        </div>
+        <div class="viewerControls">
+          <div class="row">
+            <label for="viewerAction">动作</label>
+            <select id="viewerAction"></select>
+            <div id="viewerViews" role="group" aria-label="方向"></div>
+          </div>
+          <input id="viewerSeek" type="range" min="1" value="1" step="1" aria-label="跳转到帧" />
+          <div class="row">
+            <button id="viewerPrev" class="icon" aria-label="上一格"><i data-lucide="skip-back"></i></button>
+            <button id="viewerPlay" aria-label="播放成品"><i data-lucide="play"></i></button>
+            <button id="viewerNext" class="icon" aria-label="下一格"><i data-lucide="skip-forward"></i></button>
+            <output id="viewerFrame"></output><div class="grow"></div>
+            <span id="viewerDuration"></span>
+          </div>
+        </div>
+      </div>
+      <p id="viewerError" role="alert" hidden></p>
+    </dialog>
     <dialog id="guide">
       <div class="toolbar">
         <h2>怎么看烘焙结果</h2>
@@ -309,8 +348,10 @@
         <h3>角色动作库</h3>
         <p>
           按类别或动作筛选，点击角色进入工作台。卡片下拉框可切换动作，右下按钮可下载该角色全部动作的 64 px
-          图集和时长清单。默认统一角色取景，关闭后恢复按动作取景。对照真实位移时请关闭「固定位置」。
+          图集和动作清单。库内动作共用同一取景。对照真实位移时请关闭「固定位置」。
         </p>
+        <h3>成品预览</h3>
+        <p>打开单个角色 ZIP，或同时拖入 atlas.png 和 actions.json。方向键上下换向，左右逐格，换向保持相位。打开「枢轴」核对落点。预览只读成品，无需 GLB。</p>
         <h3>导入和导出</h3>
         <p>
           可选择或拖入自包含 GLB，建议使用无贴图的低面数刚体模型。可切换内置动作，静态模型默认平移。支持内嵌 8

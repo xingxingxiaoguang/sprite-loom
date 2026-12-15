@@ -1,18 +1,29 @@
 import { format } from '../../settings.js'
-import { playhead, timeline } from '../../timing.js'
+import { playhead } from '../../timing.js'
 import { $ } from '../dom.js'
-import { atlasSpec } from '../../delivery/atlas.js'
-import { zipSync, strToU8 } from 'fflate'
+import { decodeGame, drawGame } from '../game.js'
+import { zipSync } from 'fflate'
 import './library.css'
 
-const { size, frames } = format
+const { size } = format
 const title = (entry) => entry.label + (entry.ratio ? ' · ' + entry.ratio + ' 头身' : '')
-const asset = (entry, ext) => '/library/' + entry.id + '.' + ext + '?v=' + entry.assetHash.slice(0, 12)
-async function read(url) {
-  const res = await fetch(url)
+async function read(entry, ext) {
+  const hash = { png: entry.atlasHash, json: entry.manifestHash, glb: entry.assetHash }[ext]
+  if (!hash) throw Error('请重新生成角色库')
+  const res = await fetch('/library/' + entry.id + '.' + ext + '?v=' + hash.slice(0, 12))
   if (!res.ok) throw Error('读取资源失败')
-  return res.arrayBuffer()
+  const bytes = await res.arrayBuffer()
+  const sha = await crypto.subtle.digest('SHA-256', bytes)
+  if (Array.from(new Uint8Array(sha), (n) => n.toString(16).padStart(2, '0')).join('') !== hash)
+    throw Error('角色版本不一致，请刷新')
+  return bytes
 }
+
+async function assets(entry) {
+  const [json, png] = await Promise.all([read(entry, 'json'), read(entry, 'png')])
+  return [new Uint8Array(json), new Uint8Array(png)]
+}
+
 export function libraryPanel({ install, save }) {
   const panel = $('library'),
     grid = $('libGrid')
@@ -29,26 +40,49 @@ export function libraryPanel({ install, save }) {
         const card = e.target.card
         if (!card) continue
         card.visible = e.isIntersecting
-        if (card.visible && !card.image.src) card.image.src = asset(card.entry, 'png')
+        if (card.visible) load(card)
+        else release(card)
       }
     },
     { root: grid, rootMargin: '128px' },
   )
+  function release(card) {
+    card.game?.image.close()
+    card.game = null
+    card.clock = null
+  }
+  async function load(card) {
+    if (card.game || card.pending) return
+    card.pending = true
+    try {
+      const game = await decodeGame(...(await assets(card.entry)))
+      if (!cards.has(card) || !card.visible || !panel.open) {
+        game.image.close()
+        return
+      }
+      card.game = game
+      card.update()
+    } catch {
+      release(card)
+      card.badge.textContent = '图集读取失败'
+    } finally {
+      card.pending = false
+    }
+  }
   function sync() {
     const now = performance.now()
-    for (const card of cards) card.clock.run(running && panel.open && !document.hidden, now)
+    for (const card of cards) card.clock?.run(running && panel.open && !document.hidden, now)
   }
   document.addEventListener('visibilitychange', sync)
   function animate(now) {
     if (!panel.open) return
     for (const card of cards) {
-      if (!card.visible || !card.image.complete || !card.image.naturalWidth) continue
-      const { image, ctx, index } = card
+      if (!card.visible || !card.game) continue
+      const { game, ctx, index } = card
       const { frame } = card.clock.read(now)
       if (card.prev === frame) continue
       card.prev = frame
-      ctx.clearRect(0, 0, size, size)
-      ctx.drawImage(image, frame * size, index * size, size, 64, 0, 0, size, size)
+      drawGame(ctx, game, index, frame, 0)
     }
     animation = requestAnimationFrame(animate)
   }
@@ -59,12 +93,7 @@ export function libraryPanel({ install, save }) {
     const { entry, index } = card
     card.button.disabled = true
     try {
-      const file = await read(asset(entry, 'glb'))
-      const sha = await crypto.subtle.digest('SHA-256', file)
-      if (
-        Array.from(new Uint8Array(sha), (x) => x.toString(16).padStart(2, '0')).join('') !== entry.assetHash
-      )
-        throw Error('角色版本不一致，请刷新')
+      const file = await read(entry, 'glb')
       if (panel.open && ticket === revision) {
         install(file, title(entry), entry, index)
         panel.close()
@@ -79,18 +108,11 @@ export function libraryPanel({ install, save }) {
   async function pack(entry, button) {
     button.disabled = true
     try {
-      const atlas = await read(asset(entry, 'png'))
-      const spec = atlasSpec(entry)
+      const [json, atlas] = await assets(entry)
       save(
-        new Blob(
-          [
-            zipSync(
-              { 'atlas.png': new Uint8Array(atlas), 'clips.json': strToU8(JSON.stringify(spec, null, 2)) },
-              { level: 0 },
-            ),
-          ],
-          { type: 'application/zip' },
-        ),
+        new Blob([zipSync({ 'atlas.png': atlas, 'actions.json': json }, { level: 0 })], {
+          type: 'application/zip',
+        }),
         entry.id + '-' + size + '-stable.zip',
       )
     } catch {
@@ -104,6 +126,7 @@ export function libraryPanel({ install, save }) {
     const tag = $('motionFilter').value,
       q = $('searchLibrary').value.trim().toLowerCase()
     observer.disconnect()
+    for (const card of cards) release(card)
     cards.clear()
     grid.replaceChildren()
     grid.scrollTop = 0
@@ -124,12 +147,14 @@ export function libraryPanel({ install, save }) {
       const button = item.querySelector('.portrait'),
         select = item.querySelector('select'),
         download = item.querySelector('.packAsset')
-      const card = { entry, button, image: new Image(), ctx: item.querySelector('canvas').getContext('2d') }
+      const card = {
+        entry,
+        button,
+        badge: item.querySelector('.badge'),
+        ctx: item.querySelector('canvas').getContext('2d'),
+      }
       card.ctx.canvas.width = card.ctx.canvas.height = size
       item.card = card
-      card.image.onerror = () => {
-        item.querySelector('.badge').textContent = '图集读取失败'
-      }
       item.querySelector('.badge').textContent = entry.ratio ? entry.ratio + ' 头身' : entry.theme
       item.querySelector('strong').textContent = entry.label
       item.querySelector('small').textContent = entry.clips.length + ' 段'
@@ -144,8 +169,10 @@ export function libraryPanel({ install, save }) {
         card.prev = -1
         const c = entry.clips[card.index]
         // Cards repeat for browsing regardless of the authored seam.
-        card.clock = playhead(timeline(c.duration, { frames, loop: c.loop }), true)
-        card.clock.run(running && panel.open && !document.hidden, performance.now())
+        if (card.game) {
+          card.clock = playhead(card.game.clocks[card.index], true)
+          card.clock.run(running && panel.open && !document.hidden, performance.now())
+        }
         select.title = c.name + ' · ' + c.duration.toFixed(2) + ' 秒 · ' + (c.loop ? '循环' : '单次')
         button.title = '在工作台打开 ' + name + ' · ' + c.label
       }
@@ -153,6 +180,7 @@ export function libraryPanel({ install, save }) {
         update()
         choices.set(entry.id, card.index)
       }
+      card.update = update
       update()
       button.onclick = () => openEntry(card)
       download.title = '下载' + name + '全部 ' + entry.clips.length + ' 段的图集和清单'
@@ -205,6 +233,7 @@ export function libraryPanel({ install, save }) {
       }
       if (!panel.open) return
       if (!cards.size) render()
+      else for (const card of cards) if (card.visible) load(card)
       sync()
       cancelAnimationFrame(animation)
       animation = requestAnimationFrame(animate)
@@ -219,6 +248,7 @@ export function libraryPanel({ install, save }) {
   }
   panel.onclose = () => {
     revision++
+    for (const card of cards) release(card)
     cancelAnimationFrame(animation)
     sync()
     if (location.hash === '#library') history.replaceState(null, '', location.pathname + location.search)

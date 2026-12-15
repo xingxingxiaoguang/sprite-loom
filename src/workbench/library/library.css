@@ -174,9 +174,6 @@
   font-size: 12px;
   border-top: 1px solid #303742;
 }
-#viewField {
-  justify-content: space-between;
-}
 @media (max-width: 740px) {
   #openLibrary span,
   .libFoot span:last-child {

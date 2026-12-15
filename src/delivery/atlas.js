@@ -1,26 +1,6 @@
-import { frameRate, timeline, timingFields } from '../timing.js'
+import { frameRate, timingFields } from '../timing.js'
 import { outputStats } from '../pipeline/review.js'
-import { format, defaults, innerStyle } from '../settings.js'
-// Same convention for a workbench download and a full-library batch.
-export function atlasSpec(entry) {
-  return {
-    ...entry,
-    method: 'stable',
-    ...defaults,
-    frameWidth: format.size,
-    frameHeight: format.size,
-    framesPerClip: format.frames,
-    layout: 'row = clip index, column = frame index, zero based',
-    sourceLicense: 'CC0-1.0',
-    clips: entry.clips.map((c, row) => ({
-      ...c,
-      row,
-      ...timingFields(timeline(c.duration, { frames: format.frames, loop: c.loop })),
-      fps: frameRate(format.frames, c.duration),
-    })),
-  }
-}
-
+import { innerStyle } from '../settings.js'
 // Keep automatic framing implicit. Supplying a view explicitly changes
 // the review identity, even when the two cameras happen to coincide.
 export function sequenceSpec(clip, config, asset, entry) {

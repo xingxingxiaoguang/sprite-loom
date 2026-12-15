@@ -43,22 +43,21 @@ export async function inspect(file) {
   return { source: resolve(file), clips: await clipsIn(glbBytes(file)) }
 }
 
-export async function resolveInput({ source, clip, action = 'motion', sharedView }, base) {
+export async function resolveInput({ source, clip, action = 'motion' }, base) {
   if (typeof source !== 'string' || !source) throw Error('需要 source。用 list 查看可用输入')
   if (typeof action !== 'string') throw Error('action 请填写样例动作名')
   if (source.startsWith('sample:')) {
     const model = source.slice(7)
     if (!Object.hasOwn(samples, model) || !Object.hasOwn(actionsFor(model), action))
       throw Error('未找到该样例或动作')
-    if (clip !== undefined || sharedView !== undefined)
-      throw Error('样例请使用 action，移除 clip 和 sharedView')
+    if (clip !== undefined) throw Error('样例请使用 action，移除 clip')
     return { options: { model, action }, source }
   }
   let entry
   if (source.startsWith('library:')) {
     entry = libraryEntries().find((e) => 'library:' + e.id === source)
     if (!entry) throw Error('未找到库内角色，请用 list 核对 ID 和初始化状态')
-  } else if (sharedView !== undefined) throw Error('sharedView 仅供库内角色使用')
+  }
   if (action !== 'motion') throw Error('GLB 通过 clip 选择内置动作')
   const path = entry ? library + entry.id + '.glb' : resolve(base, source)
   const file = glbBytes(path)
@@ -82,7 +81,7 @@ export async function resolveInput({ source, clip, action = 'motion', sharedView
       file,
       clipIndex,
       loop: entry?.clips[clipIndex]?.loop,
-      ...(entry && sharedView !== false ? { framing: entry.framing } : {}),
+      ...(entry ? { framing: entry.framing } : {}),
     },
   }
 }

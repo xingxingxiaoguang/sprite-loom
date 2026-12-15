@@ -1,0 +1,10 @@
+{
+  "source": "library:animals-fox",
+  "size": 64,
+  "direction": { "ids": ["右前", "左前", "左后", "右后"], "yaw": -1.07, "pitch": 0.14 },
+  "layout": "trim",
+  "actions": [
+    { "id": "idle", "clip": "Idle", "loop": true },
+    { "id": "walk", "clip": "Walk", "loop": true }
+  ]
+}

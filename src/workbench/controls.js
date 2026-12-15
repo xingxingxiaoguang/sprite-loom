@@ -2,7 +2,7 @@ import { defaults, format, sizes, frameCounts } from '../settings.js'
 import { samples, actionsFor } from '../samples/catalog.js'
 import { $, toast } from './dom.js'
 
-export function createControls({ request, resetView, clearReview }) {
+export function createControls({ request, resetView, clearReview, openGame }) {
   let file,
     size = format.size,
     libraryEntry = null,
@@ -36,7 +36,7 @@ export function createControls({ request, resetView, clearReview }) {
         ? {
             clipIndex: requestedTake,
             loop: libraryEntry?.clips[requestedTake]?.loop,
-            ...(libraryEntry && $('sharedView').checked ? { framing: libraryEntry.framing } : {}),
+            ...(libraryEntry ? { framing: libraryEntry.framing } : {}),
           }
         : {}),
       model: $('model').value,
@@ -60,7 +60,6 @@ export function createControls({ request, resetView, clearReview }) {
   function updateControls() {
     const inMotion = $('model').value === 'glb' && $('action').value === 'motion'
     $('clipField').hidden = !inMotion || $('take').options.length < 2
-    $('viewField').hidden = !inMotion || !libraryEntry
     $('innerFields').hidden = !$('inner').checked
     $('inkSwatch').hidden = $('innerMode').value === 'auto'
     for (const input of sliders) {
@@ -103,7 +102,7 @@ export function createControls({ request, resetView, clearReview }) {
     requestedTake = Number($('take').value)
     schedule()
   }
-  for (const id of ['action', 'frames', 'protect', 'outline', 'sharedView', 'innerMode', 'innerAdaptive']) {
+  for (const id of ['action', 'frames', 'protect', 'outline', 'innerMode', 'innerAdaptive']) {
     $(id).onchange = () => schedule()
   }
   const sliders = document.querySelectorAll('.weight input[type=range]')
@@ -162,7 +161,6 @@ export function createControls({ request, resetView, clearReview }) {
     libraryEntry = entry
     requestedTake = index
     $('take').replaceChildren()
-    $('sharedView').checked = true
     document.querySelector('option[value="glb"]')?.remove()
     $('model').add(new Option(name, 'glb'))
     $('model').value = 'glb'
@@ -193,7 +191,10 @@ export function createControls({ request, resetView, clearReview }) {
   document.ondragover = (e) => e.preventDefault()
   document.ondrop = (e) => {
     e.preventDefault()
-    load(e.dataTransfer.files[0])
+    const files = e.dataTransfer.files
+    if (!files.length || $('library').open || $('guide').open) return
+    if ($('viewer').open || files.length > 1 || /\.(zip|json|png)$/i.test(files[0].name)) openGame(files)
+    else load(files[0])
   }
 
   return {

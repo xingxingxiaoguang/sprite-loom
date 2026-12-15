@@ -144,7 +144,8 @@ const clips = {
 }
 
 export function describeClip(entry, name, duration) {
-  if (!Object.hasOwn(clips, name) || !(duration > 0)) throw Error(entry.id + ' invalid clip ' + name)
+  if (!Object.hasOwn(clips, name) || (duration !== undefined && !(duration > 0)))
+    throw Error(entry.id + ' invalid clip ' + name)
   const [label, tag, loop] = clips[name]
   // Flight Roll returns to its initial pose. The humanoid roll is a one-shot.
   const flight = entry.kind === '飞船'

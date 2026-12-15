@@ -1,13 +1,23 @@
 import { sequenceSpec } from '../../src/delivery/atlas.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { bake } from '../../src/bake.js'
-import { makeScene } from '../../src/bake.js'
+import { bake, makeScene } from '../../src/bake.js'
+import { planProject } from '../../src/inputs/project.js'
 import { skinFixture } from '../fixtures/skin-fixture.js'
 const options = { model: 'glb', action: 'motion', frames: 24, size: 64, outline: false }
 test('same pose: share zoom and origin together, without changing the authored translation', async () => {
   const file = await skinFixture()
-  const m = await bake({ ...options, file })
+  const motion = await bake({ ...options, file })
+  const project = await planProject({ actions: [{ id: 'bend', loop: false, clip: 0 }] }, file)
+  const framing = project.views[0].framing
+  assert.deepEqual(motion.auto, framing)
+  const shot = await bake({ ...options, file, framing })
+  for (const [i, frame] of motion.stable.frames.entries())
+    assert.deepEqual(frame.pixels, shot.stable.frames[i].pixels)
+  assert.equal(Boolean(motion.stable.clipped), false)
+  // Drift is procedural and goes beyond the authored poses. Preserve the
+  // original swept-volume control to leave room for both trajectories.
+  const m = await bake({ ...options, file, framing: shot.auto })
   const args = { ...options, file, action: 'drift' }
   const d = await bake(args)
   for (const [kind, view, rgba, alpha] of [

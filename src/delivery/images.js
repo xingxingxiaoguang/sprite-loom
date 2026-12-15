@@ -15,23 +15,56 @@ export function framePng(frame, size) {
   return png(frame.pixels, size, size)
 }
 
-export function frameSheet(n, count) {
-  const { columns, rows } = sheetLayout(count)
-  const width = n * columns,
-    height = n * rows
-  const sheet = new Uint32Array(width * height)
-  let index = 0
+function bounds(pixels, n) {
+  let left = n,
+    top = n,
+    right = -1,
+    bottom = -1
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      if (!(pixels[y * n + x] >>> 24)) continue
+      left = Math.min(left, x)
+      right = Math.max(right, x)
+      top = Math.min(top, y)
+      bottom = Math.max(bottom, y)
+    }
+  if (right < 0) throw Error('无法裁切空帧')
+  return [left, top, right - left + 1, bottom - top + 1]
+}
+
+// Keep the same number of cells per shelf even when cropped. Thus the
+// full-grid estimate remains an upper bound for the working buffer.
+export function frameSheet(n, count, { columns = sheetLayout(count).columns, trim = false } = {}) {
+  const stride = n * columns
+  const sheet = new Uint32Array(stride * n * Math.ceil(count / columns))
+  let index = 0,
+    x = 0,
+    y = 0,
+    width = 0,
+    height = 0
   function add({ pixels }) {
     if (index >= count || pixels.length !== n * n) throw Error('图集帧数或尺寸不符')
-    const x = (index % columns) * n,
-      y = Math.floor(index / columns) * n
-    for (let j = 0; j < n; j++) sheet.set(pixels.subarray(j * n, (j + 1) * n), (y + j) * width + x)
+    if (index % columns === 0) {
+      x = 0
+      y = height
+    }
+    const [left, top, w, h] = trim ? bounds(pixels, n) : [0, 0, n, n]
+    for (let j = 0; j < h; j++) {
+      const start = (top + j) * n + left
+      sheet.set(pixels.subarray(start, start + w), (y + j) * stride + x)
+    }
+    const rect = [x, y, w, h]
+    x += w
+    width = Math.max(width, x)
+    height = Math.max(height, y + h)
     index++
-    return [x, y, n, n]
+    return { rect, offset: [left, top] }
   }
   function encodeSheet() {
     if (index !== count) throw Error('图集缺帧')
-    return png(sheet, width, height)
+    if (width !== stride)
+      for (let j = 1; j < height; j++) sheet.copyWithin(j * width, j * stride, j * stride + width)
+    return png(sheet.subarray(0, width * height), width, height)
   }
   return { add, encodeSheet }
 }

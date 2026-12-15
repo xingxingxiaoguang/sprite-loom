@@ -4,7 +4,6 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { decode } from 'fast-png'
 import { strToU8, zipSync } from 'fflate'
-import { atlasSpec } from '../../src/delivery/atlas.js'
 import { readGLB } from '../../src/inputs/glb.js'
 import { bake } from '../../src/bake.js'
 import { catalog, library, reports as reportDir } from './paths.js'
@@ -35,6 +34,16 @@ for (const [i, e] of entries.entries()) {
   const png = readFileSync(base + '.png'),
     file = new Uint8Array(readFileSync(base + '.glb')).buffer
   assert.equal(hash(new Uint8Array(file)), e.assetHash)
+  const json = readFileSync(base + '.json')
+  assert.equal(hash(json), e.manifestHash)
+  assert.equal(hash(png), e.atlasHash)
+  const game = JSON.parse(json)
+  assert.equal(game.size, n)
+  assert.equal(game.image, 'atlas.png')
+  assert.equal(game.actions.length, e.clips.length)
+  assert.equal(game.directions.length, 1)
+  assert.equal(game.pixelsPerUnit, n / e.framing.extent)
+  assert.deepEqual(game.directions[0].origin, game.pivot.canvas)
   const img = decode(png)
   assert.deepEqual([img.width, img.height, img.channels], [T * n, e.clips.length * n, 4])
   assert.equal(hash(img.data), r.rgba)
@@ -68,6 +77,32 @@ for (const [i, e] of entries.entries()) {
     assert.ok(m.min > 0 && m.margin > 0 && m.unique > 1, e.id + ' invalid frames in ' + c.name)
     assert.equal(m.pairs, e.clips[index].loop ? T : T - 1, e.id + ' 请重新初始化动作库')
     assert.equal(e.clips[index].duration, c.duration)
+    // Reconstruct in reader order from published rectangles, independently
+    // of sheet packing. The bake digest was computed before packing.
+    const action = game.actions[index]
+    assert.equal(action.id, c.name)
+    assert.equal(action.loop, e.clips[index].loop)
+    assert.equal(action.durationUs, Math.round(c.duration * 1e6))
+    assert.equal(action.frames.length, T)
+    const pixels = createHash('sha256')
+    let us = 0
+    for (const [t, frame] of action.frames.entries()) {
+      assert.equal(frame.sourceSeconds, (c.duration * t) / T)
+      us += frame.durationUs
+      assert.equal(us, Math.round((action.durationUs * (t + 1)) / T))
+      const [
+        {
+          rect: [x, y, w, h],
+          offset,
+        },
+      ] = frame.cells
+      assert.deepEqual([x, y, w, h, offset], [t * n, index * n, n, n, [0, 0]])
+      for (let j = 0; j < h; j++) {
+        const k = 4 * ((y + j) * img.width + x)
+        pixels.update(img.data.subarray(k, k + w * 4))
+      }
+    }
+    assert.equal(pixels.digest('hex'), m.frameHash, e.id + '/' + c.name)
     category.clips++
     category.lowCoverage += Number(m.coverage < 0.25)
     category.meanCoverage += m.coverage
@@ -96,7 +131,7 @@ for (const [i, e] of entries.entries()) {
     }
   }
   files[e.id + '/atlas.png'] = new Uint8Array(png)
-  files[e.id + '/clips.json'] = strToU8(JSON.stringify(atlasSpec(e), null, 2))
+  files[e.id + '/actions.json'] = new Uint8Array(json)
 }
 for (const c of Object.values(counts)) c.meanCoverage = ((c.meanCoverage / c.clips) * 100).toFixed(1) + '%'
 console.table(counts)
@@ -121,9 +156,9 @@ console.log({
   moreChanges: all.filter((m) => m.stable > m.raw).length,
 })
 if (process.argv.includes('--zip')) {
-  files['index.json'] = strToU8(JSON.stringify(entries.map(atlasSpec)))
+  files['index.json'] = strToU8(JSON.stringify(entries))
   files['README.txt'] = strToU8(
-    `SpriteLoom · ${n} × ${n} px\n每个目录为一套角色动作。atlas.png 每行对应一个动作，${T} 列从左向右播放。clips.json 记录动作、行号、源采样秒数、逐帧显示微秒数、循环方式、取景和素材来源。坐标和行号从 0 开始。每帧原点相同，无需逐帧裁切。\n原始模型由 Kay Lousberg 和 Quaternius 以 CC0 提供。远行者有两个额外的比例变体。飞船运动由 SpriteLoom 编排。`,
+    `SpriteLoom · ${n} × ${n} px\n每个目录为一套角色动作。atlas.png 每行对应一个动作，${T} 列从左向右播放。actions.json 记录帧矩形、源采样秒数、逐帧显示微秒数、循环、方向、尺度与枢轴。index.json 保留素材来源。坐标和行号从 0 开始。每帧原点相同，无需逐帧裁切。\n原始模型由 Kay Lousberg 和 Quaternius 以 CC0 提供。远行者有两个额外的比例变体。飞船运动由 SpriteLoom 编排。`,
   )
   writeFileSync(reportDir + `/spriteloom-${n}.zip`, zipSync(files, { level: 1, mtime: new Date(2000, 0, 1) }))
 }

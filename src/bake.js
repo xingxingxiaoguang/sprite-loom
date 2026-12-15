@@ -11,7 +11,7 @@ import { format } from './settings.js'
 export async function makeScene(options) {
   const { model, action, file, frames = format.frames, size = format.size, clipIndex = 0, framing } = options
   if (model === 'glb')
-    return createWorld(await fromGLB(file, action, clipIndex, framing, { ...options, frames }), action)
+    return createWorld(await fromGLB(file, action, clipIndex, framing, { ...options, frames, size }), action)
   const pulse = model === 'sprout' && demoActions.includes(action)
   const input = demoScene(model, action, frames)
   const world = createWorld(input, pulse || action === 'squash' ? 'motion' : action)

@@ -14,7 +14,6 @@ export async function traceJob(file) {
     'source',
     'action',
     'clip',
-    'sharedView',
     'size',
     'frames',
     'space',
@@ -27,11 +26,9 @@ export async function traceJob(file) {
   ]
   if (!job || typeof job !== 'object' || Array.isArray(job)) throw Error('跟踪任务必须为 JSON 对象')
   for (const key of Object.keys(job)) if (!fields.includes(key)) throw Error('未知字段 ' + key)
-  const { size, frames, loop, points, space = 'raw', anchor = 'geometry', sharedView } = { ...format, ...job }
+  const { size, frames, loop, points, space = 'raw', anchor = 'geometry' } = { ...format, ...job }
   checkSheet(size, frames)
   if (typeof loop !== 'boolean') throw Error('loop 必须显式指定 true 或 false')
-  if (sharedView !== undefined && typeof sharedView !== 'boolean')
-    throw Error('sharedView 应为 true 或 false')
   const { options, source } = await resolveInput(job, base)
   if (options.model !== 'glb' && (job.sourceSeconds !== undefined || job.includeEnd !== undefined))
     throw Error('自定源时刻仅适用于 GLB 内置动画')

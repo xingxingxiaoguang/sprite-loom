@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { poseSampler } from './framing.js'
+import { poseSampler, frameAnimations, defaultDirection } from './framing.js'
 import { timeline } from '../timing.js'
 import { format } from '../settings.js'
 import { cpuTextures } from './texture.js'
@@ -37,22 +37,19 @@ export async function fromGLB(bytes, tag, index, framing, options = format) {
   const animate = (t, seconds) => {
     if (clip) sampler.seek(seconds ?? (clip.duration * t) / tau)
   }
-  const boxAll = new THREE.Box3()
-  for (const seconds of plan?.sourceSeconds ?? [0]) {
-    animate(0, seconds)
-    boxAll.union(new THREE.Box3().setFromObject(data.scene, true))
-  }
-  animate(0)
-  const center = boxAll.getCenter(new THREE.Vector3())
-  const size = boxAll.getSize(new THREE.Vector3())
-  if (!Number.isFinite(center.x) || !(size.length() > 0)) throw new Error('模型范围无效')
+  // Animated previews use the same projected bounds as a one-action project.
+  // For a supplied view the box is only a historical diagnostic. Static
+  // turntables need the swept radius since they have no authored poses.
+  const auto =
+    plan && !framing
+      ? frameAnimations(
+          data.scene,
+          [defaultDirection],
+          [{ id: clip.name, clip, frames: options.frames, plan }],
+          { size: options.size, outline: options.outline, pivot: [0, 0, 0] },
+        )[0].framing
+      : rotationBounds(data, plan, animate)
   data.scene.removeFromParent()
-  const auto = {
-    offset: [-center.x, -center.y, -center.z],
-    yaw: -0.25,
-    pitch: 0.12,
-    extent: Math.max(size.y + Math.hypot(size.x, size.z) * 0.14, Math.hypot(size.x, size.z)) * 1.22,
-  }
   const view = framing ?? auto
   if (
     !Array.isArray(view.offset) ||
@@ -77,5 +74,23 @@ export async function fromGLB(bytes, tag, index, framing, options = format) {
     timeline: plan,
     clips: data.animations.map((a, i) => a.name || '动画 ' + (i + 1)),
     clip: clip?.name || Boolean(clip),
+  }
+}
+
+function rotationBounds(data, plan, animate) {
+  const boxAll = new THREE.Box3()
+  for (const seconds of plan?.sourceSeconds ?? [0]) {
+    animate(0, seconds)
+    boxAll.union(new THREE.Box3().setFromObject(data.scene, true))
+  }
+  animate(0)
+  const center = boxAll.getCenter(new THREE.Vector3())
+  const size = boxAll.getSize(new THREE.Vector3())
+  if (!Number.isFinite(center.x) || !(size.length() > 0)) throw new Error('模型范围无效')
+  return {
+    offset: [-center.x, -center.y, -center.z],
+    yaw: defaultDirection.yaw,
+    pitch: defaultDirection.pitch,
+    extent: Math.max(size.y + Math.hypot(size.x, size.z) * 0.14, Math.hypot(size.x, size.z)) * 1.22,
   }
 }

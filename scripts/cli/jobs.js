@@ -11,7 +11,6 @@ const fields = [
   'source',
   'clip',
   'action',
-  'sharedView',
   'loop',
   'includeEnd',
   'sourceSeconds',
@@ -45,13 +44,12 @@ function validateBatch(job) {
 
 async function render(task, base, out, choices) {
   checkFields(task, ['id', ...fields])
-  const { id, size, frames, protect, edgeStrength, outline, review, sharedView } = task
+  const { id, size, frames, protect, edgeStrength, outline, review } = task
   checkSheet(size, frames)
   if (
     (task.loop !== undefined && typeof task.loop !== 'boolean') ||
     typeof protect !== 'boolean' ||
-    typeof outline !== 'boolean' ||
-    (sharedView !== undefined && typeof sharedView !== 'boolean')
+    typeof outline !== 'boolean'
   )
     throw Error('开关使用 true 或 false')
   if (review !== undefined && (typeof review !== 'string' || !review)) throw Error('review 应指向决定文件')

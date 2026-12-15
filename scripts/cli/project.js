@@ -1,12 +1,11 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { dirname, join, resolve } from 'node:path'
-import { bake } from '../../src/bake.js'
+import { produce } from '../../src/produce.js'
 import { planProject } from '../../src/inputs/project.js'
 import { impact, revise } from '../../src/inputs/revision.js'
-import { actionSet } from '../../src/delivery/action-set.js'
 import { reviewEvidence } from '../../src/delivery/review.js'
-import { glbBytes } from './sources.js'
+import { resolveInput } from './sources.js'
 
 const read = (path) => JSON.parse(readFileSync(path === '-' ? 0 : path, 'utf8'))
 const write = (path, value) => writeFileSync(path, JSON.stringify(value, null, 2) + '\n')
@@ -16,7 +15,7 @@ export async function runProject(path, destination) {
   const base = path === '-' ? process.cwd() : dirname(resolve(path))
   const project = read(path)
   if (typeof project?.source !== 'string' || !project.source) throw Error('source 需要自包含的 GLB 文件路径')
-  project.source = resolve(base, project.source)
+  if (!project.source.startsWith('library:')) project.source = resolve(base, project.source)
   return build(project, destination, { undo: [], redo: [] })
 }
 
@@ -31,13 +30,12 @@ export async function reviseProject(directory, path, destination) {
   return build(next.project, destination, history, previous, next.edit)
 }
 
-function recordReview(clip, id, report, stage) {
+function recordReview(clip, id, direction, report, stage) {
   if (!clip.review) return
-  const direction = report.direction.id
   const { schema, scope, signature } = clip.review
   const { events, pages } = reviewEvidence(clip)
-  const folder = 'author/' + id + '/'
-  mkdirSync(join(stage, folder))
+  const folder = 'author/' + id + '/' + direction + '/'
+  mkdirSync(join(stage, folder), { recursive: true })
   write(join(stage, folder, 'review.json'), clip.review)
   for (const [name, data] of Object.entries(pages)) writeFileSync(join(stage, folder, name), data)
   for (const [i, e] of events.entries()) {
@@ -69,7 +67,7 @@ async function build(project, destination, history, previous, edit) {
   const failed = { ok: false, incomplete: ids, recomputed: [] }
   let file, plan
   try {
-    file = glbBytes(project.source)
+    file = (await resolveInput({ source: project.source }, process.cwd())).options.file
     plan = await planProject(project, file)
     if (!plan.ok) return { ...plan, ...failed }
     if (previous && previous.framing.sourceHash !== plan.framing.sourceHash)
@@ -81,7 +79,9 @@ async function build(project, destination, history, previous, edit) {
     ...plan,
     affected: impact(plan, previous, edit),
     recomputed: [],
-    pendingReviews: project.actions.filter((a) => a.review).map((a) => a.id),
+    pendingReviews: project.actions.flatMap(
+      (a) => a.reviews?.map((r) => ({ id: a.id, direction: r.direction })) ?? [],
+    ),
   }
   if (destination === undefined) return report
   const out = resolve(destination)
@@ -91,38 +91,12 @@ async function build(project, destination, history, previous, edit) {
   try {
     mkdirSync(join(stage, 'author'))
     Object.assign(report, { warnings: [], queue: [], reviews: [] })
-    const bundle = actionSet(plan)
-    for (const [i, { id, clipIndex, frames, plan: clock }] of plan.actions.entries()) {
-      const { review } = project.actions[i]
-      try {
-        const result = await bake({
-          model: 'glb',
-          action: 'motion',
-          file,
-          clipIndex,
-          frames,
-          timeline: clock,
-          size: plan.size,
-          outline: plan.outline,
-          framing: plan.framing,
-          review,
-        })
-        report.recomputed.push(id)
-        bundle.append(result)
-        if (['unsupported', 'insufficient', 'unfitted'].includes(result.recovery.reason))
-          report.warnings.push({ id, reason: result.recovery.reason })
-        recordReview(result, id, report, stage)
-      } catch (error) {
-        const detail = review ? '复核未能应用，请清除该动作 review 后重新判断。' : ''
-        return {
-          ...failed,
-          recomputed: report.recomputed,
-          error: id + ' ' + detail + error.message,
-          errors: [{ id, error: error.message }],
-        }
-      }
-    }
-    const { manifest, png } = bundle.finish()
+    const { manifest, png } = await produce(project, plan, file, (result, { id }, { id: direction }) => {
+      report.recomputed.push({ id, direction })
+      if (['unsupported', 'insufficient', 'unfitted'].includes(result.recovery.reason))
+        report.warnings.push({ id, direction, reason: result.recovery.reason })
+      recordReview(result, id, direction, report, stage)
+    })
     mkdirSync(join(stage, 'game'))
     writeFileSync(join(stage, 'game', manifest.image), png)
     write(join(stage, 'game', 'actions.json'), manifest)
@@ -135,6 +109,14 @@ async function build(project, destination, history, previous, edit) {
       ...report,
       manifest: join(out, 'game', 'actions.json'),
       project: join(out, 'author', 'project.json'),
+    }
+  } catch (error) {
+    const { id, direction, message } = error
+    return {
+      ...failed,
+      recomputed: report.recomputed,
+      error: message,
+      errors: [{ id, direction, error: message }],
     }
   } finally {
     rmSync(stage, { recursive: true, force: true })

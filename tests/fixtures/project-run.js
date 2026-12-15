@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const cli = fileURLToPath(new URL('../../scripts/cli/spriteloom.js', import.meta.url))
-export function projectRun(t) {
+export function projectRun(t, libraryRoot) {
   const temp = () => {
     const dir = mkdtempSync(join(tmpdir(), 'spriteloom-set-'))
     t.after(() => rmSync(dir, { recursive: true, force: true }))
@@ -16,7 +16,7 @@ export function projectRun(t) {
   function run(args, job, code = 0, command = 'project') {
     const result = spawnSync(process.execPath, [cli, command, ...args], {
       cwd: dir,
-      env: { ...process.env, SPRITELOOM_OUTPUT: join(dir, 'no-library') },
+      env: { ...process.env, SPRITELOOM_OUTPUT: libraryRoot ?? join(dir, 'no-library') },
       encoding: 'utf8',
       input: JSON.stringify(job),
     })

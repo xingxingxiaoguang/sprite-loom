@@ -2,9 +2,11 @@
 
 ## 当前进度
 
-2026-12-15 · **P4 改序，先验正装女士的可见眼睛。唯一下一步是按库镜头读回正装女士 Idle、Walk 的 64 px 图集并核对同姿态的源表面。**
+2026-12-15 · **P4 细节权重已提供实验入口，主题换色暂停。唯一下一步是在 [细节集成测试](tests/integration/details.test.js) 加入正装女士 Wave 第 9–17 帧的固定姿态微移对照。**
 
-基线 `98fafc0`。用户指出人形关键细节消失。先比较保持原样、同镜头 96 px 与 64 px 保留可见小部件。开发只看正装女士 Idle、Walk。冻结后再看 Wave、Roll、正面和独立角色远行者原头身 Walk。固定时间、落点和覆盖，核对原速、目标尺寸和局部。遮挡、闭眼、侧转、发梢、轮廓和非目标不可损失。须减少可见眼睛的缺失且不增加假眼、粘连或原速抖动。每角色最多一次准备，无逐帧修订。两动作三次 CLI 中位耗时不超过原来 1.5 倍，峰值 RSS 增量不超过 64 MiB。误伤或无明确收益就退回原图，保留反例。
+以 `48dc128`、[扫描工程](jobs/details.json)和[同一份双项 16 倍标注](docs/measurements/details.md#复验)为基线。第 10–16 帧权重不足。保持姿态、实际遮挡和照明，比较原位与横纵各 ±1/8 像素的九种采样起点，记录可见面积、可用格、投票差和原速变化。若同姿态会反复过线且能与真正遮挡分开，才试同源可见范围内的稳定落点。若源可见性确实变化、需跨遮挡借色或没有可辨收益，保留本轮工具，不加时序修补。保护已表达的点、表情和薄结构，其他角色另选新留出。
+
+用户要求在自动管线上允许人工或 AI 指定细节的重要性。已交付[可选扫描、局部加权与重放](docs/ai-workflow.md#细节权重)，不自动把候选升为标注。[实测](docs/measurements/details.md)含源身份、同形噪点、贴图和误判。开发样本与留出均已开放。未重建发布库。
 
 主题配色停在[分组只读验证](docs/measurements/color-groups.md)，待细节裁决后重判。恢复时从 `tests/unit/palette.test.js` 的同组显示色票序独立性开始。P2 保持收束，[P3 已验收](docs/measurements/directions.md)。
 
@@ -13,11 +15,11 @@
 | 接手时要确认的事 | 当前答案 |
 | --- | --- |
 | 最终交付 | 一份可编辑的角色工程生成可直接切换动作和方向的游戏动画。取景、落点、时间、配色可复用，改一次能重新交回整套。 |
-| 今天能交付什么 | [角色工程](docs/ai-workflow.md#从一个-glb-交付动作集)支持单向或四向、多动作、枢轴、时间编排、锁定取景、定向复核和撤销重做。库和普通 GLB 共用交付入口。工作台可直接读 `game/` 的 PNG 与 JSON 或单角色 ZIP。`author/` 留本机。 |
-| 可信起点 | 分支 `codex/sprite-loom`。`3049347` 收束 P2，`9b3478a` 统一四向交付，`d068fcb` 支持局部与整段只读分组复核。无待合入候选或需保留的未提交代码。核对 Git 与[库标识](docs/init.md#本批离线复现标识)。 |
-| 关键发现 | [单样本换色](docs/measurements/palette-sources.md)已撤回。[一次划区与网格限定](docs/measurements/color-groups.md)在法师六段正确区分组内多色与共用贴图的头部。原 361 个混合来源格次和两个新动作的 791 个同类格次均属各自单组。模拟在投票前改源还影响头部 176 格次和未指派区域 495 格次。尚未提供主题换色。 |
+| 今天能交付什么 | [角色工程](docs/ai-workflow.md#从一个-glb-交付动作集)支持单向或四向、多动作、枢轴、时间编排、锁定取景、细节标注、定向复核和撤销重做。库和普通 GLB 共用交付入口。工作台可直接读 `game/` 的 PNG 与 JSON 或单角色 ZIP。`author/` 留本机。 |
+| 可信起点 | 分支 `codex/sprite-loom`。`3049347` 收束 P2，`9b3478a` 统一四向交付，`d068fcb` 支持局部与整段只读分组复核，`48dc128` 交付可选细节权重。无待合入候选或需保留的未提交代码。核对 Git 与[库标识](docs/init.md#本批离线复现标识)。 |
+| 关键发现 | 正装女士待机与行走在 64 px 按 4 × 4 和 8 × 8 投票均无眼部颜色贡献。96 px 有 44/48 帧，64 px 经指定权重后 48/48 帧至少一格取到眼部颜色。第二点仍会间歇出现。贴图候选过多，不能自动全选。 |
 | 恢复条件 | [流星号接缝左邻格仍闪动，挑战者号与信使号翻滚候选略增](docs/measurements/area.md#日常回归)。若能在新增位置区分欠采样与真实变化，并保住转光、金色、遮挡和成本，才重开 P2。原留出两段未触发面积采样，补测八段均触发。未做整库盲评或引擎测速。 |
-| 下一裁决 | 源可见的眼睛在 64 px 是否有可复用的保留办法？若源端缺失或被遮挡，不凭空加点。 |
+| 下一裁决 | 局部权重的断续来源于采样位置还是实际退场？先看固定姿态与遮挡反例，再判是否值得做跨帧落点。 |
 
 ### 接手检查
 
@@ -27,10 +29,11 @@
 git status --short --branch
 git log -3 --oneline
 npm run -s loom -- help
-node --test tests/unit/palette.test.js tests/unit/surface.test.js tests/unit/directions.test.js
+node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/surface.test.js tests/unit/directions.test.js
 ```
 
 - **无资产库**可做核心夹具。上面检查表面归属、换色基础与四向交付。复验[投票反例](docs/measurements/palette.md#复验)也可从无库开始。完整无库检查用 `npm test` 和 `npm run build`。
+- **细节复验**用 `node --test tests/integration/details.test.js` 与[七个资产的核对记录](docs/measurements/details.md)。按[命令](docs/measurements/details.md#复验)生成扫描页和标注成品。
 - **分组复验**用 `npm run -s loom -- trace jobs/group-trace.json`。首帧 1,043 个可见格，其中单组 556 格、同组多色 83 格。六段独立读回、留出与改源对照见[复验命令](docs/measurements/color-groups.md#复验)。
 - **有资产库**先用 `npm run -s loom -- trace jobs/palette-trace.json` 核对首格的 5 / 3 张精确票，详见[复验](docs/measurements/palette-sources.md#复验)。用 `npm run test:library` 复验真实动作与交付，再用 `npm run -s loom -- trace jobs/trace.json`。当前版本的流星号应得到 `ok=true`、`count=25`，取点方式为 `color`。若读数不同，先查提交、源哈希、镜头、动作和参数，记录差异后再比较。详细口径见[追踪命令](docs/ai-workflow.md#追踪实际表面点)。
 - **P2 复验**见[十九段与全库对照](docs/measurements/area.md#复验)。运行 `npm run -s loom -- trace jobs/votes.json` 核对接缝、转光、遮挡与金色。1.4 已统一整库交付清单，图集像素仍与 P2 一致。`npm run test:library` 包含六艘飞船两种动作的逐帧图集核对。整库按条目抽烘用 `npm run library:check -- --render`。
@@ -66,7 +69,7 @@ node --test tests/unit/palette.test.js tests/unit/surface.test.js tests/unit/dir
 | P1 表面追踪 | 已完成。[几何点与胜出色样本回投](docs/measurements/trace.md)，只读 | 若出现跨遮挡借色、错误邻接或失去来源的样本，先查对应关系。几何代表面、颜色贡献面与语义部件应分开。 |
 | P2 局部稳定性 | 已收束。[取证](docs/measurements/votes.md)通过，[同面平均](docs/measurements/footprint.md)撤回，[单档离散面积选色](docs/measurements/area.md)保留 | 新增闪回有可分离的成因且不损失真实转光时再判。 |
 | P3 角色工程 | **已验收。** [1.1 双动作包](docs/measurements/action-set.md)、[1.2 时间与取景](docs/measurements/timing.md)、[1.3 改稿](docs/measurements/revision.md)、[1.4 四向与整库](docs/measurements/directions.md) | 新能力仍按真实交付包独立读回，保护同相位换向和改稿边界。 |
-| P4 角色级创作 | [一次划区](docs/measurements/color-groups.md)通过只读验证，按用户反馈暂停换色，先验正装女士眼睛。[像素结构重建](docs/production-roadmap.md#像素结构重建的研究触发条件与参考)保留条件 | 先核对细节可见性与真实表情，恢复换色时核对明暗、色组隔离与冲突处理。首次跨角色复用后再裁决推广范围。 |
+| P4 角色级创作 | [一次划区](docs/measurements/color-groups.md)通过只读验证，暂停换色。[细节权重](docs/measurements/details.md)保留为可选工具。[像素结构重建](docs/production-roadmap.md#像素结构重建的研究触发条件与参考)保留条件 | 先核对细节可见性与真实表情，恢复换色时核对明暗、色组隔离与冲突处理。首次跨角色复用后再裁决推广范围。 |
 
 原 2.1 的独立对照与局部可见性已进入 P0、P1。原 2.2 的换色隔离有基础夹具，跨动作表面引用、语义色组与完整改色验收仍保留在[手册](docs/production-roadmap.md#表面与配色边界)。单次追踪的面号不能直接作为长期角色标识。
 
@@ -127,3 +130,5 @@ node --test tests/unit/palette.test.js tests/unit/surface.test.js tests/unit/dir
 | 2026-12-15 | P4 [胜出色来源](docs/measurements/palette-sources.md)。`1d1f002` 开发组耗时 1.05 倍、峰值 RSS 增量 13.625 MiB，留出方向出现同面同档等距冲突。`a878112` 撤回换色并保留只读查询。旧库缺逐角色清单，按 `9b3478a` 离线重建与整库重放，索引及 ZIP 哈希吻合。撤回后四段默认图集不变，无库副本 95 项、带库 24 项、140 组规格与形变、48 组起点、148 段抽烘与两种构建通过。未做整套主题与跨角色复用。 |
 | 2026-12-15 | P4 [贴图区与源网格分组](docs/measurements/color-groups.md)。`d068fcb` 只读验收通过。法师六段 144 帧与独立成品一致，前闪与收线未逐帧修订。跑步诊断中位 0.90 s、最高 RSS 152.06 MiB。保留分组查询，未测跨角色与正式主题交付。无库副本 98 项、带库 25 项、140 组规格与形变、48 组起点、148 段抽烘和两种构建通过，未重建整库。 |
 | 2026-12-15 | 用户以正装女士指出低分辨率五官消失。主题色可复用仍依赖基础成品可辨，暂停换色，先查眼睛的源、遮挡与像素取舍。 |
+| 2026-12-15 | 用户明确要求探究通用管线。撤掉未完成的逐资产几何块选择试写。保留正装女士作开发反例，扩大到不同来源、非人形、贴图与噪点对照。 |
+| 2026-12-15 | 用户提出允许 AI 或人工分配局部权重。`48dc128` 交付[扫描、标注、重烘与撤销](docs/measurements/details.md)，放弃自动全选和特定模型修补。七个资产共十段 240 帧扫描匹配库图，报告外像素不变，另验正面 24 帧。挥手七帧权重不足，贴图候选多。无库 101 项、带库 27 项、两种构建、140 组规格和形变、48 组起点及 148 段抽烘通过，未全量重建。 |

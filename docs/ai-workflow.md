@@ -31,6 +31,7 @@ npm run -s loom -- project jobs/flight.json assets/runs/flight
 | `size`、`direction` | 方格边长可选 32、48、64、96，默认 64。单向省略时使用 `{"id":"main","yaw":-0.25,"pitch":0.12}`。四向将 `id` 换成按顺序命名的 `ids` 数组，见[赤狐](../jobs/fox.json)。两角均用弧度。 |
 | `layout` | 默认 `grid` 整格排布。`trim` 去掉逐帧空白并记录偏移。`rows` 按方向和动作分行，要求各段格数相等。 |
 | `framing`、`outline` | 可把预检返回的 `framing` 整个写回工程来锁定构图。源文件哈希、方向和尺寸须匹配。`outline` 默认 false。四向锁还需保持原顺序和枢轴。锁定后越界会指出方向、动作与帧号，可扩大 `extent` 或移除 `framing` 重新确认。 |
+| `details` | [细节权重](#细节权重)支持 `"scan"` 只读扫描，或按源版本传入标注。默认关闭。 |
 | `pivot` | 可选的模型空间坐标数组，默认 `[0,0,0]`。清单同时给出 `pivot.point` 与未裁切画布上的 `pivot.canvas`，可用于落点或飞行枢轴。 |
 | `actions[]` | 每项明确写 `id`、`clip`、`loop`。`clip` 为唯一源动作名或从 0 开始的序号。`loop` 为布尔值。`frames` 为正整数，默认 24，可逐动作指定。 |
 | `id` | 方向和动作使用 1–80 个字母、汉字、数字、横线或下划线。动作内、方向内的 ID 各自忽略大小写后仍须唯一。 |
@@ -47,6 +48,44 @@ npm run -s loom -- project jobs/flight.json assets/runs/flight
 4. 在工作台「成品预览」同时打开这两个文件，或选择顶层含两者的单角色 ZIP。上下换方向，左右逐格，打开「枢轴」核对落点。旧版清单请从源工程重建。
 
 换方向保持动作及已过时间。切入新动作时从零计时，累计边界左闭右开。循环按总时长取余，单次到时停在最后一格。只有循环动作把首尾当作相邻姿态。见[独立读回示例](../tests/fixtures/read-action-set.js)与[四向验收](measurements/directions.md)。
+
+### 细节权重
+
+角色工程的实验入口。默认省略 `details`。适用于**本来可见、在缩小后整块消失**的小几何或单色贴图细节。扫描不替人决定眼睛、纽扣或反光哪一个更重要。
+
+1. 复制[扫描样例](../jobs/details.json)，或给已有工程加 `"details":"scan"`。锁定取景可按原工程保留。扫描页在输出目录的 `author/details.html`，请保留旁边的文件与 `game/`。
+2. 点角色或列表查看候选。白框是目标格，青色标出这块细节的可见样本。拖动权重试算示例帧，查看同组多少帧达到票数要求。点「加入标注」后可以切换动作继续选。同一源块只存一条规则，更新时会替换它的允许覆盖列表。检查这一列表，避免选中头发和手等遮挡物。
+3. 下载改稿 JSON，交给 `revise`。改稿页可以原速播放本次加权前后的画面，按帧查看哪些格改变，哪些标注未生效。检查 `warnings`、`queue`、眼神、转向与闪动。修改权重会清除工程内旧的形变复核决定。选择尚未确定时保留两版。
+4. 如果已有一版普通工程，传 `{"type":"details","details":"scan"}` 给 `revise` 即可生成扫描页。关闭用 `{"type":"details","details":null}`，也支持撤销和重做。换 GLB 后重新扫描。
+
+```sh
+mkdir -p assets/runs
+run=$(mktemp -d "$PWD/assets/runs/details-XXXXXX")
+npm run -s loom -- project jobs/details.json "$run/scan" > "$run/report.json"
+# 打开 $run/scan/author/details.html 选择标注。下面用下载目录举例。
+npm run -s loom -- revise "$run/scan" "$HOME/Downloads/details.json" "$run/weighted"
+echo '{"type":"undo"}' | npm run -s loom -- revise "$run/weighted" - "$run/back"
+```
+
+**AI 共用相同数据。** 读取 `report.json` 的 `framing.sourceHash` 和逐动作、方向的 `details[].suggestions[]`。每项的 `preview.file` 相对输出根目录，`marked` 是图中从 0 开始的行优先采样下标。坐标、`before`、`after`、`hits` 和 `visible` 对应示例首帧。`frames` 从 1 开始，与 `locations` 和 `minimums` 一一对应。最多展示每帧前 12 项、每段前 32 组，`omitted` 计被截去的帧内项，`extraGroups` 计之后被截去的组。候选少不能证明没有损伤。
+
+选中可信的 `pin`，按需求调整 `weight`，将完整的 `{sourceHash,pins}` 放进改稿指令的 `details`。也可直接存入工程。下面是示例源的一条可重放选择，不能照抄到其他模型。
+
+```json
+{
+  "type": "details",
+  "details": {
+    "sourceHash": "2b608986111df6abb3ad513e7c855131d13196d608362f184cb38ab95e0a3285",
+    "pins": [
+      { "detail": "0/1/1", "over": ["0/0/0", "0/0/3"], "weight": 16 }
+    ]
+  }
+}
+```
+
+`detail` 是扫描得到的源块，`over` 列出允许让出颜色的全部源块。存在未允许的精确贡献者时跳过该格。多组共同授权时可以显式合并允许列表。每个细节每帧最多改变一个有自身可见样本的前景格，沿用当帧光照。权重取整数 1–64，1 保持原图。以示例的 6 / 64 票为例，9 倍只有 54 票，10 倍得到 60 票，才超过其余 58 票。高权重不能绕开遮挡和位置检查。
+
+重烘报告 `details[].status` 按帧再按标注顺序列出 `changed` 改色、`kept` 已有表达、`unseen` 未采到、`size` 面积不符、`spread` 分布过散、`blocked` 无合适位置、`weight` 票数不足、`conflict` 相邻冲突。`edits` 记录实际修改。扫描页的单格试算不处理多标注竞争。读回以重烘结果为准。当前限制见[验证记录](measurements/details.md)。
 
 ### 按动作编排
 
@@ -79,7 +118,7 @@ echo '{"type":"redo"}' | npm run -s loom -- revise "$run/back" - "$run/again"
 - `revise` 读取前一版的根目录。省略新目录可预检影响范围。`affected` 给出涉及的动作、方向、变更原因与帧号。`hold` 还列出源时刻、开始微秒、修改前后停留时间和新总长。`recomputed` 按 `{id,direction}` 列出实际重烘项。`hold` 和 `poses` 作用于该动作全部方向。预检时为空，正式生成时全量重算。`pendingReviews` 需等实际渲染才能核对候选。
 - 改源姿态用 `{"type":"poses","id":"pose","sourceSeconds":[0,0.25]}`，数组长度须等于该动作格数。未锁镜头时，构图变化会影响所有动作。若已有选择失效，先在上次成功工程中恢复自动，再改姿态。
 - `reviews` 给出证据，`queue` 只列待判断项。按目录内的 `pages` 路径检查上排原样和下排候选。例如 `{"type":"choice","id":"bend","event":1,"choice":"base"}` 只决定单向 bend 的第一个事件。四向必须再填 `direction`，如 `"direction":"右前"`。同号事件在不同方向独立，决定按方向存入工程的 `actions[].reviews`。帧号与事件号从 1 开始。`candidate` 采用候选，`auto` 清除覆盖。作用范围为 `clip` 时，查看整个动作。只改停顿可保留相同证据的决定。
-- 每版都可独立改稿。撤销和重做只用本版 `author/` 与原 GLB，新选择会清除重做分支。手改时复制 `author/project.json`，用 `project` 从文件重建并开始新历史。迁移机器时更新 `source`。若换了源文件内容，移除 `framing` 和各动作的 `reviews`，重新检查动作引用与构图。
+- 每版都可独立改稿。撤销和重做只用本版 `author/` 与原 GLB，新选择会清除重做分支。手改时复制 `author/project.json`，用 `project` 从文件重建并开始新历史。迁移机器时更新 `source`。若换了源文件内容，移除 `framing`、`details` 和各动作的 `reviews`，重新检查动作引用、构图与标注。
 - 失败时看 `error`、`errors` 与 `incomplete`。不会把部分结果发布为整套。完整复验见[五动作改稿记录](measurements/revision.md)。
 
 `bake` 和 `trace` 使用库引用时复用该角色的入库镜头。要单独取景可直接指定 GLB 文件路径。动态 GLB 按所选姿态的投影取景，与只含这一动作的默认方向工程一致。

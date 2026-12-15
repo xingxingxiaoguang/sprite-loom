@@ -1,6 +1,6 @@
 # 初始化 SpriteLoom 和角色动作库
 
-命令从 SpriteLoom 仓库根目录运行，也就是含有 `package.json` 的文件夹。使用 Node.js 22.12+ 和 npm，本次复现使用 Node.js 22.23.5。只有直接下载源素材时需要系统 `curl`。建议预留 2 GB 工作空间，便于保留上一批成品和临时文件。
+命令从 SpriteLoom 仓库根目录运行，也就是含有 `package.json` 的文件夹。使用 Node.js 22.12+ 和 npm，本次复现使用 Node.js 24.13.0。只有直接下载源素材时需要系统 `curl`。建议预留 2 GB 工作空间，便于保留上一批成品和临时文件。
 
 ## 直接运行管线
 
@@ -72,10 +72,10 @@ npm run dev
 
 ## 本批离线复现标识
 
-2026-12-15，Node.js 22.23.5。表面选色更新后用 `npm run init -- --offline` 从已校验的 147 份缓存重建全库。此前另在空缓存核对了同一源包。源包包含完整的 KayKit Free 1.1 ZIP，无需手工解压其内部文件。
+2026-12-15，Node.js 24.13.0。[离散面积选色](measurements/area.md)更新后用 `npm run init -- --offline` 从已校验的 147 份缓存重建全库。此前另在空缓存核对了同一源包。源包包含完整的 KayKit Free 1.1 ZIP，无需手工解压其内部文件。
 
 | 文件 | SHA-256 |
 | --- | --- |
 | `assets/spriteloom-sources.zip` | `93ad575a58a35ecc541604aedfb5391a43569400bb83fa5c21550fb181a2d8ba` |
 | `assets/generated/public/library/index.json` | `9ad1f48ec63071dc392fedf458a1c96bb9610c7ea96d0db69efde0aa2cef8fcd` |
-| `assets/generated/reports/spriteloom-64.zip` | `545f88fc4dde48ed324f297af30492216a643b17d823687ef5d2b5013ec61a5e` |
+| `assets/generated/reports/spriteloom-64.zip` | `4e4c0b71806048b49269cde419b7db9fb67d862813b523862593800dc0fca2bd` |

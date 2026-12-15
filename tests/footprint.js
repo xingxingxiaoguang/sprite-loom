@@ -10,7 +10,13 @@ import { resolveInput } from '../scripts/cli/sources.js'
 import { captureGeometry } from '../src/inputs/cache.js'
 import { fitRegions } from '../src/pipeline/motion/rigid.js'
 import { cacheRaster } from '../src/pipeline/render/raster.js'
-import { colorDistance, primitiveMap, resolvePixels } from '../src/pipeline/render/resolve.js'
+import {
+  centerFirst,
+  colorDistance,
+  colorVote,
+  primitiveMap,
+  resolvePixels,
+} from '../src/pipeline/render/resolve.js'
 
 const [before, after, mode] = process.argv.slice(2)
 if (!after || (mode && mode !== '--probe'))
@@ -33,6 +39,10 @@ function atlas(dir, { id, settings: { size: n, frames }, layout: { columns } }) 
     }
     return pixels
   })
+}
+
+function flash(a, c, b) {
+  return a && c && b && colorDistance(a, b) <= 8 && Math.min(colorDistance(a, c), colorDistance(b, c)) >= 48
 }
 
 function inspect(frames, n, loop, shift) {
@@ -58,8 +68,7 @@ function inspect(frames, n, loop, shift) {
       if (!adjacent) continue
       const a = at(-1, x, y),
         b = at(1, x, y)
-      if (a && b && colorDistance(a, b) <= 8 && Math.min(colorDistance(a, c), colorDistance(b, c)) >= 48)
-        flashes.add([t + 1, x, y].join(','))
+      if (flash(a, c, b)) flashes.add([t + 1, x, y].join(','))
     }
   }
   return {
@@ -89,13 +98,53 @@ function drift(cache, camera, n) {
   return { ...cache, positions }
 }
 
+// Only revisit the observed difference set. Use the same screen positions
+// and integer translations as the atlas test, not a new surface anchor.
+function referenceProbe(n, shifts, primitive, keys) {
+  const frames = shifts.length
+  const requests = Array.from({ length: frames }, () => new Set())
+  const triples = keys.map((key) => {
+    const [frame, x, y] = key.split(',').map(Number)
+    const t = frame - 1
+    return [-1, 0, 1].map((step) => {
+      const i = (t + step + frames) % frames
+      const u = x + shifts[i].x - shifts[t].x,
+        v = y + shifts[i].y - shifts[t].y
+      assert.ok(u >= 0 && v >= 0 && u < n && v < n)
+      const q = v * n + u
+      requests[i].add(q)
+      return i * n * n + q
+    })
+  })
+  const grids = [32, 64].map((size) => ({ size, order: centerFirst(1, size), colors: new Map() }))
+  const choose = colorVote(64 ** 2)
+  function collect(t, sample, tile) {
+    for (const q of requests[t]) {
+      const batch = primitive[sample.face[q]]
+      for (const { size, order, colors } of grids) {
+        const { faces, rgba } = tile(q % n, Math.floor(q / n), size)
+        const hits = order.filter((k) => primitive[faces[k]] === batch)
+        if (hits.length) colors.set(t * n * n + q, choose(rgba, hits, hits.length))
+      }
+    }
+  }
+  function classify(i) {
+    const votes = grids.map(({ colors }) => triples[i].map((k) => colors.get(k)))
+    if (votes.some((row) => row.some((c) => !c))) return 'miss'
+    const matches = votes.map((row) => flash(...row))
+    return matches[0] === matches[1] ? (matches[0] ? 'both' : 'neither') : 'split'
+  }
+  return { collect, results: () => Object.fromEntries(keys.map((k, i) => [k, classify(i)])) }
+}
+
 // Run from each archived renderer. Reject a replay that cannot reproduce the
 // exact atlas. The diagnostic excludes outlines, temporal masks and refitting.
-function probe(cache, camera, settings, shifts, expected, added) {
+function probe(cache, camera, settings, shifts, expected, added, removed) {
   const { size: n, frames, loop, outline, edgeStrength, innerStrength, refit } = settings
   assert.ok(!outline && !edgeStrength && !innerStrength && !refit)
   const geometry = createHash('sha256')
   const { primitive, textured } = primitiveMap(cache)
+  const reference = referenceProbe(n, shifts, primitive, [...removed, ...added])
   const coarse = resolvePixels(n, 4, { primitive, textured: textured.map(() => false) })
   const pixels = (sample) => sample.color.map((c, k) => (sample.cover[k] >= 0.5 ? c : 0))
   const base = []
@@ -108,8 +157,9 @@ function probe(cache, camera, settings, shifts, expected, added) {
     for (let t = 0; t < frames; t++) {
       pass.project(t)
       const raw = pass.raster(false)
-      const aligned = pass.raster(true, ({ grid, refined, sample }) => {
+      const aligned = pass.raster(true, ({ grid, refined, sample, tile }) => {
         if (pose !== cache) return
+        reference.collect(t, sample, tile)
         base.push(pixels(coarse(grid)))
         if (refined)
           for (let q = 0; q < refined.length; q++)
@@ -131,6 +181,7 @@ function probe(cache, camera, settings, shifts, expected, added) {
   return {
     geometry: geometry.digest('hex'),
     areaPixels,
+    reference: reference.results(),
     alpha,
     strong,
     coarse: flashes.size,
@@ -178,7 +229,7 @@ for (const clip of original.clips) {
     flashes: [p.flashes.size, q.flashes.size],
     removed,
     added,
-    probe: mode && probe(cache, world.camera, clip.settings, shifts, b, added),
+    probe: mode && probe(cache, world.camera, clip.settings, shifts, b, added, removed),
   })
 }
 console.log(JSON.stringify(results))

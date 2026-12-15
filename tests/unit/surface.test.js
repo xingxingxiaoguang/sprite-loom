@@ -32,10 +32,20 @@ function stripeSeam() {
   }
   const cache = captureGeometry({ scene, pose }, 4)
   const pass = cacheRaster(cache, null, camera, 4, 4)
-  return (frame, guard, right, highlight = false) => {
+  return (frame, guard, right, highlight = false, inspect = false) => {
     for (let i = 0; i < 128; i++) {
       const shade = i % 4 === 2 || highlight ? 255 : 0
       data.set(i < 96 ? [shade, shade, shade, 255] : i < 112 ? guard : right, 4 * i)
+    }
+    if (inspect) {
+      const [result] = traceSurface(cache, camera, {
+        size: 4,
+        loop: false,
+        anchor: 'color',
+        votes: true,
+        points: [{ frame: frame + 1, x: 0, y: 0 }],
+      })
+      return result.source
     }
     pass.project(frame)
     let whites
@@ -57,6 +67,7 @@ test('a moving UV seam isolates paint while coarse taps miss or overcount a quar
     const frame = render(t, green, red)
     const changed = render(t, red, blue)
     assert.deepEqual(frame.whites, [t === 0 ? 16 : 0, 64])
+    assert.equal(frame.color[0], 0xff000000, 'three quarters black at phase ' + t)
     for (let y = 0; y < 4; y++) {
       const i = y * 4
       assert.equal(frame.color[i], changed.color[i])
@@ -75,6 +86,20 @@ test('a moving UV seam isolates paint while coarse taps miss or overcount a quar
   assert.equal(pulse[1].color[0], 0xffffffff)
   assert.notEqual(pulse[0].color[0], pulse[1].color[0])
   assert.equal(pulse[0].color[0], pulse[2].color[0])
+})
+
+test('a minified texture retains each color’s visible area even after a unanimous coarse vote', () => {
+  const source = stripeSeam()(0, [0, 255, 0, 255], [255, 0, 0, 255], false, true)
+  const { votes, color } = source.pixel
+  assert.equal(votes.base.ranking[0].exact, 16)
+  assert.equal(votes.base.ranking[0].color, '#ffffff')
+  assert.equal(votes.used, 'fine')
+  assert.equal(source.density, 16)
+  assert.equal(source.pointColor, color)
+  assert.deepEqual(votes.fine.ranking.map(c => [c.color, c.exact, c.support]), [
+    ['#000000', 192, 9216],
+    ['#ffffff', 64, 3072],
+  ])
 })
 
 // One triangle spans the pixel. Its second barycentric weight is x / 3.

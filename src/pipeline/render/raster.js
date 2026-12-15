@@ -18,7 +18,7 @@ export const depthEpsilon = 1e-10
 export const snap = (coordinate, S) => Math.round(coordinate * S * 4096) / 4096
 export const toneBand = (tone) => (tone < -0.14 ? 0 : tone < 0.22 ? 1 : tone < 0.68 ? 2 : 3)
 
-function createPass(n, S, meshes, inner) {
+function createPass(n, S, meshes, inner, minified = null) {
   const H = n * S
   const surface = inner?.innerCrease ? new Float32Array(H * H * 3) : null
   const depth = new Float64Array(H * H),
@@ -55,6 +55,8 @@ function createPass(n, S, meshes, inner) {
           const y0 = Math.max(top, Math.ceil(Math.min(ay, by, cy) - 0.5)),
             y1 = Math.min(top + H - 1, Math.floor(Math.max(ay, by, cy) - 0.5))
           if (x0 > x1 || y0 > y1) continue
+          if (minified && sample?.minified)
+            minified[faceStart + i / 3 + 1] = +sample.minified(a >> 1, b >> 1, c >> 1, ux, uy, vx, vy, det)
           // The first pass scans the whole box. During refinement skip
           // unrequested cells before entering either subpixel loop.
           for (let y = y0; y <= y1; ) {
@@ -63,7 +65,7 @@ function createPass(n, S, meshes, inner) {
             for (let x = x0; x <= x1; ) {
               const col = Math.floor(x / S)
               const right = mask ? Math.min(x1, (col + 1) * S - 1) : x1
-              if (!mask || mask[row * n + col]) {
+              if (!mask || mask[row * n + col] === S) {
                 for (let sy = y; sy <= bottom; sy++)
                   for (let sx = x; sx <= right; sx++) {
                     const rx = sx + 0.5 - ax,
@@ -101,7 +103,7 @@ function createPass(n, S, meshes, inner) {
         }
       }
     }
-    return { faces, rgba, depth, surface }
+    return { faces, rgba, depth, surface, minified }
   }
   return raster
 }
@@ -119,16 +121,19 @@ export function cacheRaster(cache, fit, camera, n, S, referenceFaces = null, inn
   // Convert orthographic NDC depth gaps to a common 64 px reference scale.
   const depthScale = ((camera.far - camera.near) * 32 * camera.zoom) / (camera.right - camera.left)
   const resolve = resolvePixels(n, S, primitiveMap(cache), fit?.faces, referenceFaces)
-  const pass = createPass(n, S, meshes, inner)
-  let normals, dense, tiles
+  const minified = new Uint8Array(cache.triangles + 1)
+  const pass = createPass(n, S, meshes, inner, minified)
+  const passes = {}
+  let normals, tiles
   function raster(aligned, inspect) {
-    let fine, refined
+    let refined
+    const details = {}
     const grid = pass(aligned, normals)
-    const sample = resolve(grid, (mask) => {
+    const sample = resolve(grid, (mask, density) => {
       refined = mask
-      dense ??= createPass(n, S * 2, meshes, null)
-      fine = dense(aligned, normals, mask)
-      return fine
+      passes[density] ??= createPass(n, density, meshes, null)
+      details[density] = passes[density](aligned, normals, mask)
+      return details[density]
     })
     if (aligned && inner) sample.edges = innerEdges(grid.depth, grid.surface, n, S, depthScale, inner)
     // Borrowed scratch views are valid only during this synchronous call.
@@ -138,7 +143,7 @@ export function cacheRaster(cache, fit, camera, n, S, referenceFaces = null, inn
         if (!tiles.has(density)) tiles.set(density, createPass(1, density, meshes, null))
         return tiles.get(density)(aligned, normals, null, x * density, y * density)
       }
-      inspect({ sample, grid, fine, refined, tile, data, delta: aligned ? offsets : null })
+      inspect({ sample, grid, details, refined, tile, data, delta: aligned ? offsets : null })
     }
     return sample
   }

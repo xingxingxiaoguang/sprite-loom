@@ -80,15 +80,16 @@ export function resolvePixels(n, S, { primitive, textured }, motion, reference) 
   const width = n * S
   const area = S * S
   const order = centerFirst(n, S)
-  const fine = centerFirst(n, 2 * S)
-  const visible = new Uint32Array(4 * area)
+  const densities = [2 * S, 4 * S]
+  const orders = densities.map(density => centerFirst(n, density))
+  const visible = new Uint32Array(16 * area)
   const mask = new Uint8Array(n * n)
   const counts = new Uint32Array(textured.length)
-  const choose = colorVote(4 * area)
+  const choose = colorVote(visible.length)
 
   return function resolve(grid, resample) {
     const { faces, rgba } = grid
-    let refine = false
+    let requested = 0
     mask.fill(0)
     const pixels = n * n
     const cover = new Float32Array(pixels)
@@ -125,26 +126,34 @@ export function resolvePixels(n, S, { primitive, textured }, motion, reference) 
         owner[q] = motion ? motion[anchor - 1] + 1 : 1
         if (reference) regions[q] = reference[anchor - 1] + 1
         const id = primitive[anchor]
-        let used = 0
+        let used = 0, minified = false
         for (let i = 0; i < hits; i++) {
           const k = visible[i]
-          if (primitive[faces[k]] === id) visible[used++] = k
+          if (primitive[faces[k]] !== id) continue
+          visible[used++] = k
+          if (grid.minified?.[faces[k]]) minified = true
         }
         color[q] = choose(rgba, visible, used, textured[id])
-        if (!color[q]) {
-          mask[q] = 1
-          refine = true
-          color[q] = choose(rgba, visible, used)
+        // Even unanimous centers may cover only the bright quarter of a texture.
+        // Keep each depth-tested color as an equal-area sample until the vote.
+        if (!color[q] || (textured[id] && minified)) {
+          const level = minified ? 1 : 0
+          mask[q] = densities[level]
+          requested |= 1 << level
+          if (!color[q]) color[q] = choose(rgba, visible, used)
         }
       }
-    if (refine) {
+    for (let level = 0; level < densities.length; level++) {
+      if (!(requested & (1 << level))) continue
+      const density = densities[level]
+      const fine = orders[level]
       // Re-test depth against every occluder, then restrict shading to the
       // already selected primitive. Never change coverage or invent a fill.
-      const high = resample(mask)
+      const high = resample(mask, density)
       for (let q = 0; q < pixels; q++) {
-        if (!mask[q]) continue
+        if (mask[q] !== density) continue
         const id = primitive[face[q]]
-        const start = (Math.floor(q / n) * width * 2 + (q % n)) * S * 2
+        const start = (Math.floor(q / n) * n * density + (q % n)) * density
         let hits = 0
         for (let i = 0; i < fine.length; i++) {
           const k = start + fine[i]

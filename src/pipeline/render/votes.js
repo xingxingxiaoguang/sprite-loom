@@ -114,12 +114,14 @@ export function voteInspector(n, S, primitive, orders) {
     return { count: stride ** 2, strong, maxDelta, matched, total: stride ** 2 * slots.length }
   }
 
-  return function explain({ sample, grid, fine, refined, tile }, x, y, bandAt) {
+  return function explain({ sample, grid, details, refined, tile }, x, y, bandAt) {
     const q = y * n + x
     const batch = primitive[sample.face[q]]
     const replay = (buffer, s) => round(buffer, s, n * s, (y * n * s + x) * s, orders[s], batch)
     const base = replay(grid, S)
-    const detail = refined?.[q] ? replay(fine, 2 * S) : undefined
+    const density = refined?.[q]
+    const fine = density && details[density]
+    const detail = fine ? replay(fine, density) : undefined
     const used = detail?.hits ? 'fine' : base.hits ? 'base' : null
     const winner = used === 'fine' ? detail : base
     if (used && winner.ranking[0].color !== hex(sample.color[q])) throw Error('重放与实际选色不符')

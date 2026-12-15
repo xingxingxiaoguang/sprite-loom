@@ -83,7 +83,7 @@ function visibility(v, topology, primitive, face, x, y, z) {
 }
 
 function observeFrame(cache, n, primitive, orders, frame, views, explain) {
-  const { sample, grid, fine, data, delta } = views
+  const { sample, grid, details, refined, data, delta } = views
   // Keep only one pose's projected vertices, on exactly the production grid.
   const projections = new Map()
   function verticesOn(density) {
@@ -143,7 +143,8 @@ function observeFrame(cache, n, primitive, orders, frame, views, explain) {
         trackedWinnerHits,
       }
     }
-    let stats = fine && votes(fine, S * 2)
+    const density = refined?.[k]
+    let stats = density && votes(details[density], density)
     if (!stats?.hits) stats = votes(grid, S)
     const result = { x, y, face, coverage, color: coverage >= 0.5 ? hex(sample.color[k]) : null, ...stats }
     if (inspect && explain) result.votes = explain(views, x, y, bandAt)
@@ -158,7 +159,7 @@ function observeFrame(cache, n, primitive, orders, frame, views, explain) {
     // A representative triangle need not supply the final shade. In color
     // mode follow a real sample that supplied it, on its actual voting grid.
     const density = anchor === 'geometry' ? S : pixel(x, y, representative, false).grid
-    const buffer = density === S ? grid : fine
+    const buffer = density === S ? grid : details[density]
     const width = n * density
     const start = (y * width + x) * density
     const offset = orders[density].find((d) => {
@@ -261,7 +262,7 @@ export function traceSurface(
   }
   const tasks = requests(points, n, cache.positions.length, loop)
   const { primitive } = primitiveMap(cache)
-  const orders = { [S]: centerFirst(n, S), [2 * S]: centerFirst(n, 2 * S) }
+  const orders = { [S]: centerFirst(n, S), [2 * S]: centerFirst(n, 2 * S), [4 * S]: centerFirst(n, 4 * S) }
   const explain = votes ? voteInspector(n, S, primitive, orders) : null
   const results = tasks.map(() => ({ targets: [] }))
   function visit(groups, fn) {

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { library, output } from '../../scripts/library/paths.js'
+import { eyePositions } from '../fixtures/eye-positions.js'
 import { projectRun } from '../fixtures/project-run.js'
 import { readActionSet, readActionData } from '../fixtures/read-action-set.js'
 import example from '../../jobs/details.json' with { type: 'json' }
@@ -132,5 +133,79 @@ test('more samples alone cannot retain the visible dots at catalog size', async 
       assert.equal(visible, 24)
       assert.equal(shown, n === 64 ? 0 : 22, clip + ' ' + n + ' ' + S)
     }
+  }
+})
+
+test('a fixed Wave pose crosses the weight threshold without losing visible eye samples', async () => {
+  const probe = await eyePositions('womgl-formal', 'Wave')
+  for (const dx of [-0.125, 0, 0.125])
+    for (const dy of [-0.125, 0, 0.125]) {
+      const render = probe(dx, dy)
+      for (let t = 8; t <= 16; t++) {
+        const { counts, low, high } = render(t)
+        const gap = t >= 9 && t <= 15
+        assert.equal(counts[0], gap ? 11 : 12)
+        assert.equal(low.status[0], dx < 0 ? 'kept' : gap && dx === 0 ? 'weight' : 'changed')
+        assert.equal(high.status[0], dx < 0 ? 'kept' : 'changed')
+        if (dx >= 0) {
+          const { x, y, hits, visible } = high.edits[0]
+          assert.deepEqual([x, y], [40, 12])
+          assert.equal(17 * hits - visible, (gap ? -13 : 4) + (dx > 0 ? 68 : 0))
+        }
+      }
+    }
+})
+
+test('view and free space limit paired marks even at maximum weight', async () => {
+  // Per actor: Idle and Walk [available pairs, actual pairs, single A, single B].
+  for (const [actor, expected, frontPairs] of [
+    [
+      'womgl-formal',
+      [
+        [0, 0, 24, 0],
+        [7, 4, 24, 4],
+      ],
+      48,
+    ],
+    [
+      'womgl-casual',
+      [
+        [0, 0, 24, 24],
+        [8, 8, 24, 9],
+      ],
+      48,
+    ],
+    [
+      'mengl-king',
+      [
+        [24, 2, 11, 24],
+        [2, 2, 2, 24],
+      ],
+      45,
+    ],
+  ]) {
+    let frontCount = 0
+    for (const [i, clip] of ['Idle', 'Walk'].entries())
+      for (const front of [false, true]) {
+        const render = (await eyePositions(actor, clip, front))()
+        const rows = Array.from({ length: 24 }, (_, t) => render(t))
+        const count = (predicate) => rows.filter(predicate).length
+        assert.ok(
+          rows.every((r) => r.counts.every(Boolean) && r.both16 === r.both64 && (!r.both64 || r.possible)),
+        )
+        if (front) frontCount += count((r) => r.both16)
+        else
+          assert.deepEqual(
+            [
+              count((r) => r.possible),
+              count((r) => r.both64),
+              count((r) => r.singles[0]),
+              count((r) => r.singles[1]),
+            ],
+            expected[i],
+            actor + ' ' + clip,
+          )
+      }
+    assert.equal(frontCount, frontPairs)
   }
 })

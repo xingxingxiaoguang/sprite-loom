@@ -1,5 +1,5 @@
 import { bakeJobs, decide } from './jobs.js'
-import { runProject } from './project.js'
+import { runProject, reviseProject } from './project.js'
 import { traceJob } from './trace.js'
 import { list, inspect } from './sources.js'
 import { defaults, format, sizes, frameCounts } from '../../src/settings.js'
@@ -10,6 +10,7 @@ const help = {
     'list [filter]',
     'inspect <file.glb>',
     'project <project.json|-> [new-directory]',
+    'revise <previous-directory> <edit.json|-> [new-directory]',
     'trace <job.json|->',
     'bake <jobs.json|-> <new-directory>',
     'decide <run-directory> <new-directory> <id:event=choice> ...',
@@ -19,7 +20,15 @@ const help = {
     example: 'jobs/action-set.json',
     source: 'file.glb',
     preflight: '省略输出目录只做预检',
-    lock: '把预检的 framing 写回工程',
+    output: 'game/ 可独立分发，author/ 保存本机工程与复核证据',
+    edits: [
+      { type: 'lock' },
+      { type: 'hold', id: 'punch', frame: 15, addUs: 120000 },
+      { type: 'poses', id: 'pose', sourceSeconds: [0] },
+      { type: 'choice', id: 'bend', event: 1, choice: 'base' },
+      { type: 'undo' },
+      { type: 'redo' },
+    ],
     timing: 'loop 必填，可指定 sourceSeconds、durationsUs 或单次 includeEnd',
   },
   defaults: { ...format, ...defaults },
@@ -36,6 +45,7 @@ async function run() {
   if (command === 'list' && args.length <= 1) return list(...args)
   if (command === 'inspect' && args.length === 1) return inspect(args[0])
   if (command === 'project' && (args.length === 1 || args.length === 2)) return runProject(...args)
+  if (command === 'revise' && (args.length === 2 || args.length === 3)) return reviseProject(...args)
   if (command === 'trace' && args.length === 1) return traceJob(args[0])
   if (command === 'bake' && args.length === 2) return bakeJobs(...args)
   if (command === 'decide' && args.length >= 3) return decide(args[0], args[1], args.slice(2))

@@ -51,7 +51,7 @@ test('a standalone action set preserves the origin, every RGBA cell and playback
   const result = run(['author/actor.json', 'out'])
   assert.deepEqual(result.framing, preview.framing)
   assert.deepEqual(result.queue, [])
-  assert.deepEqual(readdirSync(join(dir, 'out')).sort(), ['actions.json', 'atlas.png'])
+  assert.deepEqual(readdirSync(join(dir, 'out', 'game')).sort(), ['actions.json', 'atlas.png'])
   const pack = readActionSet(detach('out'))
   assert.deepEqual(pack.manifest.direction, project.direction)
   assert.ok(Math.abs(pack.manifest.pixelsPerUnit - 64 / 5.6) < 1e-9)
@@ -133,7 +133,7 @@ test('preflight lists invalid references together and never publishes a partial 
   assert.deepEqual(readdirSync(join(dir, 'existing')), [])
   const single = { ...project, actions: [{ id: 'pose', clip: 2, frames: 1, loop: false }] }
   run(['-', 'one'], single)
-  assert.equal(readActionSet(join(dir, 'one')).at('pose', 750000).durationUs, 750000)
+  assert.equal(readActionSet(join(dir, 'one', 'game')).at('pose', 750000).durationUs, 750000)
 })
 
 test('the action atlas rejects missing, mismatched, clipped and empty frames', () => {
@@ -176,8 +176,8 @@ test('authored stops reuse exact poses, single endpoints and a locked camera', a
   assert.deepEqual(held.origin, preview.origin)
   assert.equal(held.actions[0].durationUs, 1250000)
   assert.deepEqual(held.actions[0].plan.sourceSeconds, [0, 0.25, 0.5, 0.75])
-  const original = readActionSet(join(dir, 'base'))
-  const pack = readActionSet(join(dir, 'held'))
+  const original = readActionSet(join(dir, 'base', 'game'))
+  const pack = readActionSet(join(dir, 'held', 'game'))
   const action = pack.action('roll')
   assert.equal(action.durationUs, 1250000)
   assert.deepEqual(pack.manifest.pivot.point, [1, 0, 0])

@@ -14,7 +14,7 @@ function checkId(id) {
 }
 
 function select(animations, item) {
-  fields(item, ['id', 'clip', 'loop', 'frames', 'includeEnd', 'sourceSeconds', 'durationsUs'])
+  fields(item, ['id', 'clip', 'loop', 'frames', 'includeEnd', 'sourceSeconds', 'durationsUs', 'review'])
   const { id, clip, loop, frames = format.frames } = item
   checkId(id)
   if (typeof loop !== 'boolean')
@@ -46,7 +46,7 @@ export async function planProject(project, file) {
   if (!vector(pivot)) throw Error('pivot 需指定三个有限的模型空间坐标')
   if (typeof outline !== 'boolean') throw Error('outline 应为布尔值')
   if (locked !== undefined) {
-    fields(locked, ['yaw', 'pitch', 'extent', 'offset', 'size'])
+    fields(locked, ['yaw', 'pitch', 'extent', 'offset', 'size', 'sourceHash'])
     if (
       locked.yaw !== yaw ||
       locked.pitch !== pitch ||
@@ -59,6 +59,10 @@ export async function planProject(project, file) {
   }
   if (!Array.isArray(project.actions) || !project.actions.length) throw Error('actions 至少需要一个动作')
   const { scene, animations } = await readGLB(file)
+  const digest = await crypto.subtle.digest('SHA-256', file)
+  const sourceHash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
+  if (locked && sourceHash !== locked.sourceHash)
+    throw Error('源文件已变更或取景缺少源标识，锁定构图与复核失效。移除 framing 与动作 review 后重新确认')
   let vertices = 0
   scene.traverseVisible((node) => {
     if (node.isMesh) vertices += node.geometry.attributes.position.count
@@ -69,6 +73,14 @@ export async function planProject(project, file) {
   for (const item of project.actions) {
     try {
       const action = select(animations, item)
+      if (
+        item.review !== undefined &&
+        (item.review?.id !== action.id ||
+          item.review.direction !== direction.id ||
+          !item.review.signature ||
+          !Array.isArray(item.review.events))
+      )
+        throw Error('复核决定与动作或方向不匹配，请重新判断')
       captureBytes(vertices, action.frames)
       const key = action.id.normalize().toLowerCase()
       if (ids.has(key)) throw Error('重复动作 id')
@@ -98,7 +110,7 @@ export async function planProject(project, file) {
     id,
   }))
   const shot = frameAnimations(scene, [yaw, pitch], selections, { locked, size, outline })
-  const framing = { ...shot.framing, size }
+  const framing = { ...shot.framing, size, sourceHash }
   const anchor = { point: pivot, canvas: canvasReference(framing, size, pivot).origin }
   return {
     ok: true,

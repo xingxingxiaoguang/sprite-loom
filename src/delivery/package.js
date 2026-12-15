@@ -1,8 +1,7 @@
 import { sequenceSpec } from './atlas.js'
 import { comparisonColumns, comparisonPng, sheetPng, sequenceZip } from './images.js'
 import { sheetLayout } from '../settings.js'
-import { reviewPages } from './review.js'
-import { selected } from '../pipeline/review.js'
+import { reviewEvidence } from './review.js'
 
 // No filesystem or browser state. The report uses one-based display numbers.
 export function packageClip(clip, config, asset, entry) {
@@ -20,19 +19,8 @@ export function packageClip(clip, config, asset, entry) {
       clip.recovery.detected.map((t) => t + 1),
     ),
   }
-  const events =
-    review?.events.map((e, i) => ({
-      event: i + 1,
-      frames: e.frames,
-      status: e.status,
-      choice: e.choice,
-      effective: selected(e) ? 'candidate' : 'base',
-      pages: [],
-    })) ?? []
-  for (const { index, event, frames, name, base, candidate } of reviewPages(clip)) {
-    files[name] = comparisonPng(base, candidate, frames, n, event.frames)
-    events[index].pages.push({ file: name, frames })
-  }
+  const { events, pages } = reviewEvidence(clip)
+  Object.assign(files, pages)
   const report = {
     settings,
     layout: sheetLayout(T),

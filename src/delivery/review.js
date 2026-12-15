@@ -1,6 +1,6 @@
 import { neighbor } from '../timing.js'
 import { strToU8, zipSync } from 'fflate'
-import { previewChoice } from '../pipeline/review.js'
+import { previewChoice, selected } from '../pipeline/review.js'
 import { pad, comparisonPng } from './images.js'
 
 // The same ranges and decisions feed the browser's labeled sheets and
@@ -27,6 +27,25 @@ export function* reviewPages(clip) {
     }
   }
 }
+export function reviewEvidence(clip) {
+  const { review, n } = clip
+  const files = {}
+  const events =
+    review?.events.map((e, i) => ({
+      event: i + 1,
+      frames: e.frames,
+      status: e.status,
+      choice: e.choice,
+      effective: selected(e) ? 'candidate' : 'base',
+      pages: [],
+    })) ?? []
+  for (const { index, event, frames, name, base, candidate } of reviewPages(clip)) {
+    files[name] = comparisonPng(base, candidate, frames, n, event.frames)
+    events[index].pages.push({ file: name, frames })
+  }
+  return { events, pages: files }
+}
+
 const guide = `SpriteLoom · 形变复核
 每页从左向右，含前后相邻帧。上排保留原样，下排采用候选，橙色为检出的形变帧。
 请检查轮廓、表情、遮挡、细小部件和进出动作的节奏，保留真实形变。
@@ -39,8 +58,6 @@ scope 为 clip 时，查看全部图页。只有 source.loop 为 true 时才检�
 
 export function reviewBundle(clip) {
   const files = { 'review.json': strToU8(JSON.stringify(clip.review, null, 2)), 'README.txt': strToU8(guide) }
-  for (const { event, name, frames, base, candidate } of reviewPages(clip)) {
-    files[name] = comparisonPng(base, candidate, frames, clip.n, event.frames)
-  }
+  Object.assign(files, reviewEvidence(clip).pages)
   return new Blob([zipSync(files, { level: 0 })], { type: 'application/zip' })
 }

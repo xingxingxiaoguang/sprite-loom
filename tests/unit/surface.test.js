@@ -5,6 +5,65 @@ import { captureGeometry } from '../../src/inputs/cache.js'
 import { cacheRaster } from '../../src/pipeline/render/raster.js'
 import { traceSurface } from '../../src/pipeline/render/trace.js'
 
+// Two adjacent triangles share one draw call but not a UV edge. The left
+// island projects 16 texels per pixel. The gutter and right island can be
+// repainted independently, including while the seam is moving inside a tap.
+function stripeSeam() {
+  const scene = new T.Scene()
+  const camera = new T.OrthographicCamera(0, 4, 4, 0, 0.1, 10)
+  camera.position.z = 4
+  camera.updateMatrixWorld()
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute(
+    'position',
+    new T.Float32BufferAttribute([-4, -10, 0, 2, -10, 0, 2, 22, 0, 2, -10, 0, 8, -10, 0, 2, 22, 0], 3),
+  )
+  geometry.setAttribute(
+    'uv',
+    new T.Float32BufferAttribute([0, 0, 0.75, 0, 0.75, 1, 0.875, 0, 1, 0, 0.875, 1], 2),
+  )
+  const data = new Uint8Array(128 * 4)
+  const map = new T.DataTexture(data, 128, 1)
+  const mesh = new T.Mesh(geometry, new T.MeshBasicMaterial({ map }))
+  scene.add(mesh)
+  function pose(t) {
+    mesh.position.x = Math.round(t * 4) / 16
+    scene.updateMatrixWorld(true)
+  }
+  const cache = captureGeometry({ scene, pose }, 4)
+  const pass = cacheRaster(cache, null, camera, 4, 4)
+  return (frame, guard, right, highlight = false) => {
+    for (let i = 0; i < 128; i++) {
+      const shade = i % 4 === 2 || highlight ? 255 : 0
+      data.set(i < 96 ? [shade, shade, shade, 255] : i < 112 ? guard : right, 4 * i)
+    }
+    pass.project(frame)
+    return pass.raster(false)
+  }
+}
+
+test('a shrinking texture integrates the stripe area without crossing a moving UV seam', () => {
+  const render = stripeSeam()
+  const red = [255, 0, 0, 255],
+    green = [0, 255, 0, 255],
+    blue = [0, 0, 255, 255]
+  for (let t = 0; t < 4; t++) {
+    const frame = render(t, green, red)
+    const changed = render(t, red, blue)
+    for (let y = 0; y < 4; y++) {
+      const i = y * 4
+      assert.equal(frame.color[i], 0xff404040, 'one white texel out of four, phase ' + t)
+      assert.equal(frame.color[i + 1], changed.color[i + 1])
+      assert.equal(frame.color[i + 2], 0xff0000ff)
+      assert.equal(changed.color[i + 2], 0xffff0000)
+      assert.deepEqual([...frame.face.slice(i, i + 4)], [1, 1, 2, 2])
+    }
+    assert.deepEqual(frame.cover, new Float32Array(16).fill(1))
+  }
+  const pulse = [false, true, false].map((on) => render(0, green, red, on).color[0])
+  assert.deepEqual(pulse, [0xff404040, 0xffffffff, 0xff404040])
+})
+
 // One triangle spans the pixel. Its second barycentric weight is x / 3.
 // Keep the white quarter fixed and split the gold into three equal stripes.
 function paintedPixel() {

@@ -33,7 +33,7 @@ node --test tests/unit/action-set.test.js
 - **无资产库**即可开始 1.2。上面 3 项检查动作集读回、错误和交付边界。完整无库检查用 `npm test` 和 `npm run build`。
 - **有资产库**用 `node --test tests/integration/action-set.test.js` 复验改名远行者，再用 `npm run -s loom -- trace jobs/trace.json`。当前版本的流星号应得到 `ok=true`、`count=25`，取点方式为 `color`。若读数不同，先查提交、源哈希、镜头、动作和参数，记录差异后再比较。详细口径见[追踪命令](docs/ai-workflow.md#追踪实际表面点)。
 - **P2 复验**见[十九段与全库对照](docs/measurements/area.md#复验)。运行 `npm run -s loom -- trace jobs/votes.json` 核对接缝、转光、遮挡与金色。新旧索引相同。`npm run test:library` 包含六艘飞船两种动作的逐帧图集核对。整库按条目抽烘用 `npm run library:check -- --render`。
-- Git 不含模型、图集、个人任务和本机对照页。缺素材按[初始化说明](docs/init.md)重建。现有命令可重算数据，初始化不会复原历史实验页面。若只能做无库检查，交接时标记待补的真实动作验证。
+- Git 不含模型、图集、个人任务和本机对照页。缺素材按[初始化说明](docs/init.md)重建。日常检查直接用当前测试。需要重放历史实验时，按各篇测量记录里的 `git archive` 命令提取对应版本，需保留相关提交。若只能做无库检查，交接时标记待补的真实动作验证。
 
 ## 执行规则
 
@@ -118,3 +118,4 @@ node --test tests/unit/action-set.test.js
 | 2026-12-15 | [RotSprite 调研](docs/measurements/rotation.md)保留为 P4 二维部件参考。从首帧旋转时，三轮 Scale2x 使平面旋转轮廓差异从 6.46% 降到 5.67%，孤点更易丢失。真实翻滚仍差 59.60%。不重开 P2，P3 顺序不变。六艘飞船 144 帧翻滚与交付图集一致，77 项核心、16 项带库及默认构建通过。 |
 | 2026-12-15 | 用户确认 P2 保持收束，推进 P3。把[像素结构重建](docs/production-roadmap.md#像素结构重建的研究触发条件与参考)列入 P4 部件创作候选。出现可复现的二维跟随或跨尺寸损伤时评估，保护孤点、遮挡与真实表演。 |
 | 2026-12-15 | `f15ecd5` 完成 P3 · 1.1。[双动作工程](docs/measurements/action-set.md)取代普通 GLB 手拼两段。只读成品可切换，重排后像素、原点与时间一致。80 项无库、17 项带库、140 组规格和形变、48 组起点与两种构建通过。全库取景与索引一致，148 段抽烘通过，未全量重烘。转 1.2，继续检查播放时钟和单次边界。 |
+| 2026-12-15 | 清理 `c79bdb8` 之前的一次性实验脚本、专用任务和本机对照页。保留生产 CLI、日常回归及 P4 研究参考。[配对统计](docs/measurements/votes.md#六段配对结果)与 [RotSprite](docs/measurements/rotation.md#复验)按历史提交重放，结果吻合。另核对九段探针及整库自比。80 项核心、17 项带库和两种构建通过。生产实现与 P3 · 1.2 恢复点不变。 |

@@ -1,6 +1,0 @@
-{
-  "clips": [
-    { "id": "bunny", "source": "library:biggl-bunny", "clip": "Duck" },
-    { "id": "orc", "source": "library:blobgl-orc", "clip": "Dance" }
-  ]
-}

@@ -27,7 +27,7 @@ C 让六段悬停从 236 降到 137，消失 185 处，新增 86 处。上轮丢
 
 ## 看图集中的实际位置
 
-采用[九段任务](../../jobs/footprint.json)，库内取景、原速、64 × 64、24 帧。以下均为流星号 Hover，时长 2.88 秒。帧从 1 开始，画布坐标从左上角 (0, 0) 开始。
+采用[九段任务](#复验)，库内取景、原速、64 × 64、24 帧。以下均为流星号 Hover，时长 2.88 秒。帧从 1 开始，画布坐标从左上角 (0, 0) 开始。
 
 | 部位 | 帧与位置 | P0 | D |
 | --- | --- | --- | --- |
@@ -40,7 +40,7 @@ C 让六段悬停从 236 降到 137，消失 185 处，新增 86 处。上轮丢
 
 ## 整段与留出
 
-[比较脚本](../../tests/footprint.js)先核对真实交付图集的来源、取景、布局和透明度。单刚体仅抵消求解器原有的整像素平移。连续三帧都可见，前后最大通道差不超过 8，中间与两侧分别相差至少 48，记为一个候选。仅循环动作跨首尾。转光、旋转和遮挡也能入选。表中的消失和新增按动作、帧、坐标精确匹配。
+[比较脚本](#复验)先核对真实交付图集的来源、取景、布局和透明度。单刚体仅抵消求解器原有的整像素平移。连续三帧都可见，前后最大通道差不超过 8，中间与两侧分别相差至少 48，记为一个候选。仅循环动作跨首尾。转光、旋转和遮挡也能入选。表中的消失和新增按动作、帧、坐标精确匹配。
 
 | 飞船 | Hover P0 → D | 消失 / 新增 | Roll P0 → D | 消失 / 新增 |
 | --- | ---: | ---: | ---: | ---: |
@@ -54,7 +54,7 @@ C 让六段悬停从 236 降到 137，消失 185 处，新增 86 处。上轮丢
 
 开放组的六段悬停共 66,942 个前景格次，35,825 个请求 16 × 16，12,194 个改色，409 个最大通道差至少 48。同步原速复查了舱盖、薄边、金色、转光和遮挡。法师 Running_A 双眼仍可辨，16,820 个前景格次里 1,277 个改色，强色差 1 个。人偶 Sitting_Idle_Loop 和远行者 HitRecieve 逐格不变。形变角色的屏幕坐标统计单列。
 
-[预留的兔子 Duck 与兽人 Dance](../../jobs/area-holdout.json)均逐格不变，也都没有触发 16 × 16。它们只能检验未触发时的兼容性。为确认新路径确实执行，另用[冻结后的八段](../../jobs/area-motion.json)。六段 Roll 有 35,945 个前景格次触发，和悬停共用模型，无法当成六份独立新素材。兜帽游侠 Jump_Full_Short 和亡灵法师 Cheer 分别触发 4,821、3,377 个，强色差 2、5 个，各保留 24 张不同画面。没有针对新增位置继续调参。
+预留的兔子 Duck 与兽人 Dance均逐格不变，也都没有触发 16 × 16。它们只能检验未触发时的兼容性。为确认新路径确实执行，另用[冻结后的八段](../../jobs/area-motion.json)。六段 Roll 有 35,945 个前景格次触发，和悬停共用模型，无法当成六份独立新素材。兜帽游侠 Jump_Full_Short 和亡灵法师 Cheer 分别触发 4,821、3,377 个，强色差 2、5 个，各保留 24 张不同画面。没有针对新增位置继续调参。
 
 ### 同一位置换两种更密的网格
 
@@ -71,9 +71,9 @@ C 让六段悬停从 236 降到 137，消失 185 处，新增 86 处。上轮丢
 
 ## 成本与发布验收
 
-- 同机 macOS、Node.js 24.13.0，九段整批用 `/usr/bin/time -l node <版本目录>/scripts/cli/spriteloom.js bake jobs/footprint.json <新目录>` 交替三次。P0 为 5.85、5.81、5.88 秒，D 为 9.89、9.92、9.88 秒。各版三批 PNG 逐字节一致。中位数比 1.69，最高 RSS 由 293,978,112 增到 300,711,936 字节，增加 6.42 MiB，满足 2 倍和 64 MiB 的上限。无需逐段配置。没有比较其他引擎性能、创作者返修工时或做全库盲评。
+- 同机 macOS、Node.js 24.13.0，九段整批用 `/usr/bin/time -l node <版本目录>/scripts/cli/spriteloom.js bake <版本目录>/jobs/footprint.json <新目录>` 交替三次。P0 为 5.85、5.81、5.88 秒，D 为 9.89、9.92、9.88 秒。各版三批 PNG 逐字节一致。中位数比 1.69，最高 RSS 由 293,978,112 增到 300,711,936 字节，增加 6.42 MiB，满足 2 倍和 64 MiB 的上限。无需逐段配置。没有比较其他引擎性能、创作者返修工时或做全库盲评。
 - 19 段 CLI 均成功，无错误、警告和待决定项。加微移前后，两版的原始与对齐结果分别对比，覆盖、几何代表面、运动归属的哈希一致。九段人为微移的强色差 6,669 → 6,645，透明变化均为 5,976。它们衡量同一姿态的敏感度。
-- [离线重建、重放和打包](../init.md)完成。[全库对比](../../tests/compare-library.js)核对 148 条目、1,998 段、47,952 帧，索引、透明度、动作检测及复核记录相同。14 个条目中的 324 段有颜色变化，涉及 24,562,345 个前景格次中的 250,522 个，强色差 3,424 个。微移下稳定图集的 RGBA 差异从 24.19% 降至 24.18%。
+- [离线重建、重放和打包](../init.md)完成。[全库对比](#复验)核对 148 条目、1,998 段、47,952 帧，索引、透明度、动作检测及复核记录相同。14 个条目中的 324 段有颜色变化，涉及 24,562,345 个前景格次中的 250,522 个，强色差 3,424 个。微移下稳定图集的 RGBA 差异从 24.19% 降至 24.18%。
 - 6 段的不同画面数有变化，4 段增加一张，2 段减少一张。逐对核对只有一个像素相差 1 或 2 级。减少的是骷髅战士 Hammering 第 12、24 帧 (22, 19)，以及 Pancake Bank 第 16、22 帧 (37, 33)。未见明显动作冻结。
 - 无库导出副本安装依赖，77 项测试和默认构建通过。带库 15 项、140 组规格与形变、48 组起点、每条目各一段重烘和带库构建通过。`jobs/trace.json` 的流星号现为 25 处。历史测量须使用当时提交。
 
@@ -94,21 +94,20 @@ npm run -s loom -- trace jobs/votes.json
 
 ## 复验
 
-无库运行 `node --test tests/unit/surface.test.js tests/unit/trace.test.js`。有库按[初始化说明](../init.md)准备依赖和素材，从含上述三个提交的仓库根目录执行。只写入忽略目录。下面按任务输出刚体候选总数、全任务微移强色差、透明变化、逐段触发数。差集一行依次为总数和均未重现、均重现、单组重现、缺样本。
+无库运行 `node --test tests/unit/surface.test.js tests/unit/trace.test.js`。有库按[初始化说明](../init.md)准备依赖和素材，从仓库根目录执行。用 `390edb4` 中的同一套任务和测量脚本核对三个版本的渲染器。只写入忽略目录。下面按任务输出刚体候选总数、全任务微移强色差、透明变化、逐段触发数。差集一行依次为总数和均未重现、均重现、单组重现、缺样本。
 
 ```sh
 mkdir -p assets/runs
 r=$(mktemp -d assets/runs/area-replay-XXXXXX)
 echo "$r"
 for rev in 81633b7 ee444f7 bb1271f; do
-  mkdir -p "$r/$rev/tests/integration"
+  mkdir -p "$r/$rev"
   git archive "$rev" src scripts package.json | tar -xf - -C "$r/$rev"
-  cp tests/footprint.js "$r/$rev/tests/"
-  cp tests/integration/trace.test.js "$r/$rev/tests/integration/"
+  git archive 390edb4 jobs tests/footprint.js tests/integration/trace.test.js | tar -xf - -C "$r/$rev"
   for job in footprint area-holdout area-motion; do
     if [ "$rev" = ee444f7 ] && [ "$job" != footprint ]; then continue; fi
     out="$r/$rev/$job"
-    node "$r/$rev/scripts/cli/spriteloom.js" bake "jobs/$job.json" "$out" > "$out.log"
+    node "$r/$rev/scripts/cli/spriteloom.js" bake "$r/$rev/jobs/$job.json" "$out" > "$out.log"
     node "$r/$rev/tests/footprint.js" "$r/81633b7/$job" "$out" --probe > "$out.json"
   done
 done
@@ -150,7 +149,8 @@ src="$PWD/assets/spriteloom-sources.zip"
 p0=$(mktemp -d assets/runs/library-replay-XXXXXX)
 git archive 81633b7 | tar -xf - -C "$p0"
 (cd "$p0" && npm ci && npm run init -- --from "$src")
-node tests/compare-library.js "$p0/assets/generated" assets/generated > "$p0/comparison.json"
+git archive 390edb4 tests/compare-library.js | tar -xf - -C "$p0"
+node "$p0/tests/compare-library.js" "$p0/assets/generated" assets/generated > "$p0/comparison.json"
 ```
 
 用刚生成的 P0 目录运行以下负对照，两组测试均应报告流星号第 1 帧 (19, 22) 与图集不一致。命令只在当前进程切换库目录。

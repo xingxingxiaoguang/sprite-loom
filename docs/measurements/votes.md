@@ -29,7 +29,16 @@
 
 ## 六段配对结果
 
-执行 `node tests/votes.js`。按[既有阈值](surface.md)发现 236 次，沿真实点回投后的三帧落点仍有 228 次符合条件。排除点转光和遮挡后为 221 次，再按三帧批次一致及上述密度要求剩 218 次。只要三帧中任一帧存在一次强变色偏移，就标记该组敏感。
+按[初始化说明](../init.md)准备角色库和依赖。配对统计使用 `81633b7` 的渲染器、脚本与任务。从仓库根目录执行，仍读取当前本地库。
+
+```sh
+mkdir -p assets/runs
+r=$(mktemp -d assets/runs/votes-XXXXXX)
+git archive 81633b7 src scripts jobs tests/votes.js package.json | tar -xf - -C "$r"
+(cd "$r" && SPRITELOOM_OUTPUT="$OLDPWD/assets/generated" node tests/votes.js)
+```
+
+按[既有阈值](surface.md)发现 236 次，沿真实点回投后的三帧落点仍有 228 次符合条件。排除点转光和遮挡后为 221 次，再按三帧批次一致及上述密度要求剩 218 次。只要三帧中任一帧存在一次强变色偏移，就标记该组敏感。
 
 | Hover | 可比 | 偏移敏感 | 两档参照一致且均不再闪回，同时偏移敏感 | 配对数 | 配对中闪回组敏感 | 配对中对照组敏感 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

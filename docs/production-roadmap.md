@@ -176,7 +176,7 @@ AI 或创作者查看证据后修改工程或本次决定，再走同一条生�
 - **二维部件跟随。** 作者提供可复用的像素徽章、眼睛或指示灯，随角色平面旋转或缩放，在目标尺寸、原速下反复断线、丢点或需要逐帧补画。先确认投影落点与遮挡正确，保留原画与出错帧。
 - **轮廓与多尺寸交付。** 同一图案跨动作或输出尺寸反复出现斜线断裂、锐角变钝、交叉线粘连。固定取景、姿态、可见覆盖和光照，比较直接按目标尺寸重烘与最近邻。只在仍有结构损伤且能定位反例时立项。视角显露新表面、真实遮挡、受光或表情变化继续由三维数据决定。单凭闪回计数不重开 P2。
 
-优先复读 [RotSprite 实测与脚本](measurements/rotation.md#单像素反例)。[Aseprite 实现](https://github.com/aseprite/aseprite/blob/main/src/doc/algorithm/rotsprite.cpp#L109-L238)与 [Scale2x 规则](https://www.scale2x.it/algorithm)用于核对拐角和离散选色，[MMPX 论文](https://jcgt.org/published/0010/02/04/paper.pdf#page=9)用于设计细线、端点、锐角和交叉对照。核对[原算法转述](measurements/rotation.md#aseprite-做了什么)中的可选孤点恢复与偏移搜索，分别验证，不把它们当作 Aseprite 的已测能力。
+优先复读 [RotSprite 单像素反例](measurements/rotation.md#单像素反例)与[按提交复验的方法](measurements/rotation.md#复验)。[Aseprite 实现](https://github.com/aseprite/aseprite/blob/main/src/doc/algorithm/rotsprite.cpp#L109-L238)与 [Scale2x 规则](https://www.scale2x.it/algorithm)用于核对拐角和离散选色，[MMPX 论文](https://jcgt.org/published/0010/02/04/paper.pdf#page=9)用于设计细线、端点、锐角和交叉对照。核对[原算法转述](measurements/rotation.md#aseprite-做了什么)中的可选孤点恢复与偏移搜索，分别验证，不把它们当作 Aseprite 的已测能力。
 
 先用一枚有斜线和孤点的徽章，固定三维锚点、深度、方向和部件边界，每帧从同一原画采样。依次比较现有输出、最近邻、RotSprite 近似、MMPX。若研究三维选色，只在同一可见表面的当帧候选之间比较连通性，禁止跨深度补线。单列斜线八连通、孤点存活、误连、遮挡和显露、原速闪动、人工准备与返修时间。保留[单帧转光和金色](measurements/area.md#日常回归)。
 

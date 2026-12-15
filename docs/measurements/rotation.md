@@ -1,6 +1,6 @@
 # RotSprite 在 SpriteLoom 中适合用在哪里
 
-2026-12-15 · 基线 `3049347` · [主计划](../../PLAN.md) · [复验脚本](../../tests/rotation.js)
+2026-12-15 · 基线 `3049347` · [主计划](../../PLAN.md) · [按提交复验](#复验)
 
 **保留三维逐帧渲染。** RotSprite 的参考价值集中在作者提供的二维像素部件。若将来允许给角色挂一枚随动徽章，优先拿它比较斜边和细线。三维翻滚、四向切换、遮挡和转光继续从模型计算。本次只调研，不重开 P2，不改变 P3 的顺序。
 
@@ -45,10 +45,11 @@
 
 ## 复验
 
-按[初始化说明](../init.md)准备角色库。只看统计可运行 `node tests/rotation.js`。也可指定一个不存在的输出目录，生成 12 张对照图集与 `frames.json`。每张图由上至下依次为最近邻、RotSprite 近似、三维参照，横向依次为 24 帧。
+按[初始化说明](../init.md)准备角色库和依赖，在仓库根目录从 `2042a8f` 提取本次实验。省略最后的输出目录只看统计，指定新目录可生成 12 张对照图集与 `frames.json`。每张图由上至下依次为最近邻、RotSprite 近似、三维参照，横向依次为 24 帧。
 
 ```sh
 mkdir -p assets/runs
 r=$(mktemp -d assets/runs/rotation-XXXXXX)
-node tests/rotation.js "$r/sheets"
+git archive 2042a8f src scripts jobs tests/rotation.js package.json | tar -xf - -C "$r"
+node "$r/tests/rotation.js" "$r/sheets"
 ```

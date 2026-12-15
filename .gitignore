@@ -3,6 +3,7 @@
 /public/
 /examples/
 /output/
+/.playwright-cli/
 /dist/
 /node_modules/
 .env*

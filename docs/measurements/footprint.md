@@ -1,6 +1,6 @@
 # 同面预过滤为何抹掉金色
 
-2026-12-15 · P2 试验已撤回 · [主计划](../../PLAN.md) · [取证](votes.md) · [九段对照](../../jobs/footprint.json) · [后续离散面积试验](area.md)
+2026-12-15 · P2 试验已撤回 · [主计划](../../PLAN.md) · [取证](votes.md) · [九段对照复验](#复验) · [后续离散面积试验](area.md)
 
 **保留 P0。** 同面平均能减轻流星号循环接缝的明暗跳变，却也把面板上的一格金色连续三帧选成灰白。第 16 帧，保持其余 63 票不动，仅恢复被平均掉的一票金色，赢家就从灰白回到金色。深度、三角面和光照档都没有变。同一面内部仍有不同的纹理颜色，先平均再投票会改变它们的相对支持度。
 
@@ -30,7 +30,7 @@
 - [无库夹具](../../tests/unit/surface.test.js)用真实纹理表示白色占四分之一的细条纹，每像素横跨 16 个纹素。逐次移动 1/16 像素，4 × 4 白色样本为 16、0、0、0，16 × 16 恒为 64。另改相邻 UV 岛、间隔色并插入一次真实亮帧。A 和 B 都通过均值 #404040 的试验断言。撤回后保留对原始采样、接缝隔离和短亮帧的测试。
 - 只处理屏幕采样格沿任一轴映射到至少两个纹素的表面。按当帧深度重采 16 × 16，限同面、同光照档，逐通道平均已着色的 RGB，有效样本为空时沿用原色。4 × 4 基础格、8 × 8 增采、几何归属、近色计票和过半直出沿用 P0。
 - A 的积分边长随增采从 1/4 像素缩至 1/8。六段新增的 156 处中，150 处在同帧回放基础票时没有出现。仅凭此不能归因于范围变化。B 只将增采积分范围固定在所属 1/4 像素格。两版在增采前都为 252 处。B 最终新增 117 处，其中 82 处在增采前没有出现。
-- [比较脚本](../../tests/footprint.js)校验来源、设置、布局与透明度，再对实际图集按帧号和坐标取差集。六段悬停仅抵消整像素平移。连续三格均可见，首尾最大通道差不超过 8，中间分别相差至少 48 记为候选。只在循环动作上跨首尾。旋转、受光与遮挡也能触发，六艘共用悬停编排。
+- [比较脚本](#复验)校验来源、设置、布局与透明度，再对实际图集按帧号和坐标取差集。六段悬停仅抵消整像素平移。连续三格均可见，首尾最大通道差不超过 8，中间分别相差至少 48 记为候选。只在循环动作上跨首尾。旋转、受光与遮挡也能触发，六艘共用悬停编排。
 
 | Hover | P0 | A | A 消失 / 新增 | B | B 消失 / 新增 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -68,11 +68,11 @@ npm run library:check
 mkdir -p assets/runs
 r=$(mktemp -d assets/runs/replay-XXXXXX)
 for rev in ab042f4 d8a7b65 6b6087e; do
-  mkdir -p "$r/$rev/tests"
+  mkdir -p "$r/$rev"
   git archive "$rev" src scripts package.json | tar -xf - -C "$r/$rev"
-  cp tests/footprint.js "$r/$rev/tests/"
-  node "$r/$rev/scripts/cli/spriteloom.js" bake jobs/footprint.json "$r/$rev/out" > "$r/$rev/report.log"
-  node "$r/$rev/scripts/cli/spriteloom.js" trace jobs/votes.json > "$r/$rev/votes.json"
+  git archive 390edb4 tests/footprint.js jobs/footprint.json jobs/votes.json | tar -xf - -C "$r/$rev"
+  node "$r/$rev/scripts/cli/spriteloom.js" bake "$r/$rev/jobs/footprint.json" "$r/$rev/out" > "$r/$rev/report.log"
+  node "$r/$rev/scripts/cli/spriteloom.js" trace "$r/$rev/jobs/votes.json" > "$r/$rev/votes.json"
   node "$r/$rev/tests/footprint.js" "$r/ab042f4/out" "$r/$rev/out" --probe > "$r/$rev/diff.json"
 done
 node - "$r" <<'JS'
@@ -91,7 +91,7 @@ for (const rev of ['ab042f4', 'd8a7b65', '6b6087e']) {
 JS
 ```
 
-输出依次是悬停候选、消失、新增、增采前候选、增采才出现的新增位置，以及九段微移强色差和显隐差。`diff.json` 保留各段新增、消失的 `帧,x,y` 列表。只比较两次交付可省略探针，执行 `node tests/footprint.js <基线输出目录> <候选输出目录>`。探针需从相应版本运行，先断言实际交付与复算一致，再核对几何摘要。
+输出依次是悬停候选、消失、新增、增采前候选、增采才出现的新增位置，以及九段微移强色差和显隐差。`diff.json` 保留各段新增、消失的 `帧,x,y` 列表。只比较两次交付可省略探针，执行 `node "$r/ab042f4/tests/footprint.js" <基线输出目录> <候选输出目录>`。探针需从相应版本运行，先断言实际交付与复算一致，再核对几何摘要。
 
 ### 重放单票对照
 

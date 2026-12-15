@@ -30,6 +30,28 @@ async function marker() {
   ])
 }
 
+test('requested pixel density fits the union of directions and survives the framing lock', async (t) => {
+  const { dir, run, revise, detach } = projectRun(t)
+  writeFileSync(join(dir, input.source), new Uint8Array(await marker()))
+  const job = { ...input, size: 128, pixelsPerUnit: 24 }
+  const plan = run(['-', 'four'], job)
+  assert.equal(plan.views.length, 4)
+  for (const view of plan.views) {
+    const [pose] = view.projected
+    assert.equal(pose.id, 'move')
+    assert.deepEqual(pose.height, [48, 48])
+    assert.equal(view.framing.extent, 128 / 24)
+  }
+  assert.deepEqual(revise('four', { type: 'lock' }, 'fixed').views, plan.views)
+  const pack = readActionSet(detach('fixed'))
+  assert.equal(pack.manifest.pixelsPerUnit, 24)
+  // The anchor is half a unit below the pole center, and image Y increases downward.
+  assert.deepEqual(pack.manifest.pivot.canvas, [64, 76])
+  // The first view alone fits in 96 pixels. Its opposite must keep the same pivot.
+  assert.equal(run(['-'], { ...job, size: 96, direction: { id: 'front', yaw: 0, pitch: 0 } }).ok, true)
+  assert.match(run(['-'], { ...job, size: 96 }, 1).error, /110.*128/)
+})
+
 test('four quarter turns share the pivot, clock and a measured two-unit pole after repacking', async (t) => {
   const { dir, run, detach, revise } = projectRun(t)
   writeFileSync(join(dir, input.source), new Uint8Array(await marker()))

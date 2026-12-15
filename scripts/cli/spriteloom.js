@@ -19,6 +19,7 @@ const help = {
   project: {
     example: 'jobs/action-set.json',
     source: 'file.glb 或 library:<id>',
+    pixelsPerUnit: '每个模型单位的原生像素数，省略时自动适配。预检 views[].projected 查看各动作投影宽高',
     fourViews: 'jobs/fox.json 或 jobs/flight.json，direction.ids 按 yaw 递增 90°',
     details:'填 scan 在 author/details.html 查看丢失的小色块，按源块选择后用 revise 重烘',
     layout: ['grid', 'rows', 'trim'],

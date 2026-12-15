@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { bake } from '../../src/bake.js'
+import { sizes } from '../../src/settings.js'
 import { previewChoice } from '../../src/pipeline/review.js'
 import { recover } from '../../src/pipeline/motion/recovery.js'
 import { baseline, stressInput, score, imagesFrom } from '../fixtures/geometry-fixture.js'
@@ -30,7 +31,7 @@ test('protection can be skipped without changing the raw animation or retaining 
   await assert.rejects(bake({ ...options, protect: false, review: on.review }), /复核/)
 })
 
-for (const size of [32, 48, 64, 96]) {
+for (const size of sizes) {
   test('loop boundary at ' + size + ' px: unaffected poses match the clean animation', async () => {
     const clean = await bake({ ...options, size, action: 'motion' })
     const r = await bake({ ...options, size, action: 'seam' })

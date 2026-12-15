@@ -33,7 +33,7 @@ src/delivery/      成品清单、图集、序列、对照图与报告
 
 | 接口 | 输入与输出 | 修改时注意 |
 | --- | --- | --- |
-| [planProject](../src/inputs/project.js) | GLB 和工程选择，返回动作引用、时长、各向取景和共同枢轴 | [frameAnimations](../src/inputs/framing.js) 以枢轴为参照合并各方向所选姿态的投影。锁定时从首向反推共同中心，防止重复投影改变复核指纹 |
+| [planProject](../src/inputs/project.js) | GLB 和工程选择，返回动作引用、时长、各向取景、逐动作投影宽高范围和共同枢轴 | [frameAnimations](../src/inputs/framing.js) 以枢轴为参照合并各方向所选姿态。指定密度时用 `size / pixelsPerUnit` 决定正交范围，检查整套是否放得下。锁定时从首向反推共同中心，防止重复投影改变复核指纹 |
 | [produce](../src/produce.js) | 预检计划与源，生成整个角色的清单与图集 | 库和 CLI 共用。每次只烘一个方向的一段，随即写入图集。回调用来收集复核证据或打包前摘要 |
 | [bake](../src/bake.js) | 动作、参数和可选 GLB ArrayBuffer，返回 raw、stable、统计和可选复核缓存 | 只有输入组合处选择样例或 GLB。动作集和库内取景由调用方提供 |
 | [captureGeometry](../src/inputs/cache.js) | Three.js 场景与 pose，返回固定拓扑、布局、逐帧位置和法线 | 这是求值场景的边界。布局可含纹理采样函数，完整缓存留在执行线程 |

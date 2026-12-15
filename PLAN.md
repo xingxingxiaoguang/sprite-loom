@@ -2,11 +2,11 @@
 
 ## 当前进度
 
-2026-12-15 · **P4 固定单点选版未通过推广裁决。唯一下一步是扩展[九位置方法](docs/measurements/part-pilot.md)，复核维修工 Idle 和 Wave 的双点差异，先在 `tests/fixtures/eye-positions.js` 复现原位的 18/24 和 24/24。**
+2026-12-15 · **P4 [画幅与密度分开控制](docs/measurements/native-size.md)已验收。唯一下一步是用[角色工程](jobs/native-size.json)预检[三档头身的远行者](jobs/walk.json)，把待机首姿分别调到约 90 px 高，再对照原速行走。**
 
-用户确认跨领域研究方向。每次写清借用的机制、哪条假设可被反例推翻、哪些条件不能照搬，先用现有管线作对照。[两人选版实测](docs/measurements/part-transfer.md)中十段有五段与直接 AB 完全相同，固定单点还会错过另一只可见眼。两人七段均已开放，不得再当盲测。保留现有 CPU 自动渲染、源块权重与[单点避让用法](docs/measurements/part-transfer.md#单点避让)，不开发固定选版面板。暂缓通用移位、部件编辑器和方向切换。
+本轮基线 `3ca2b51`。从等距模板迁移按原生像素决定物件尺度的做法。先用 `views[].projected` 看参考姿态，用 `pixelsPerUnit` 定投影，用 `size` 给整套动作留白。两人目前的工作样本是 128 格画布、约 90 格高的站姿。数值来自本次试验，换素材时从交付意图重新量。默认 64 px 和现有库图继续用于选材。保留 CPU 自动渲染、源块权重与[单点避让](docs/measurements/part-transfer.md#单点避让)。
 
-维修工 `mengl-worker` 原库 64 px、AB 各 21 倍，沿用[冻结配方](docs/measurements/part-transfer.md#打开留出前锁定)。两段的投影眼距相近，近侧一致，待机六帧因面积丢掉 A。固定姿态和拟合，横纵各偏移 −1/32、0、+1/32 格，另用原九位置对照。1/8 格恰为 8 × 8 采样的一整步，1/32 格能改变格内采样相位。分开记录可见样本、面积拒绝、格子间距和实际表达。若同姿态下可见性未改变而采样面积反复跨线，才考虑局部增采。若仅落格改变，转查布局。若有真实可见性变化，保留退场。原因不明就停在现有工具。不可强补遮挡或闭眼，不能用计数代替原速复核。
+按用户要求停止维修工 64 px 微移研究。低密度样本留作边界检查。明确要求小画幅时单独归纳造型。下一裁决先用 4 头身，再用 2.75 和原始比例交叉核对。保持镜头角度、时钟、画幅与自动算法，按[同样的方法](docs/ai-workflow.md#画幅与像素密度)分别标定密度。原速看脸与发缘、手与衣襟、双腿分离和接地，记录最先影响动作辨识的问题。只对多个比例都可复现且排除真实遮挡的损伤立项。没有明显损伤就结束该轮，重判 P4，暂缓移位、固定选版面板和方向切换。
 
 主题配色停在[分组只读验证](docs/measurements/color-groups.md)，待细节裁决后重判。恢复时从 `tests/unit/palette.test.js` 的同组显示色票序独立性开始。P2 保持收束，[P3 已验收](docs/measurements/directions.md)。
 
@@ -17,9 +17,9 @@
 | 最终交付 | 一份可编辑的角色工程生成可直接切换动作和方向的游戏动画。取景、落点、时间、配色可复用，改一次能重新交回整套。 |
 | 今天能交付什么 | [角色工程](docs/ai-workflow.md#从一个-glb-交付动作集)支持单向或四向、多动作、枢轴、时间编排、锁定取景、细节标注、定向复核和撤销重做。库和普通 GLB 共用交付入口。工作台可直接读 `game/` 的 PNG 与 JSON 或单角色 ZIP。`author/` 留本机。 |
 | 可信起点 | 分支 `codex/sprite-loom`。`3049347` 收束 P2，`9b3478a` 统一四向交付，`d068fcb` 支持局部与整段只读分组复核，`48dc128` 交付可选细节权重，`5a89471` 只加验证。无待合入候选或需保留的未提交代码。核对 Git 与[库标识](docs/init.md#本批离线复现标识)。 |
-| 关键发现 | [同格空间](docs/measurements/part-pilot.md)和[近色相邻](docs/measurements/semantic-layout.md)都会限制眼部表现。[单点避让](docs/measurements/part-transfer.md#单点避让)在庄园领主待机的六帧避免相邻补点，其余 90 帧参考图不变。仍可能换侧。 |
+| 关键发现 | [原生尺度对照](docs/measurements/native-size.md)中定密度扩框，144 帧仅增加透明边。128 画幅从每单位 38 提到 50 px，正装女士与维修工行走时至少一眼有原色贡献的帧数分别从 4、3 增至 24、21。不是人工画质通过率。 |
 | 恢复条件 | [流星号接缝左邻格仍闪动，挑战者号与信使号翻滚候选略增](docs/measurements/area.md#日常回归)。若能在新增位置区分欠采样与真实变化，并保住转光、金色、遮挡和成本，才重开 P2。原留出两段未触发面积采样，补测八段均触发。未做整库盲评或引擎测速。 |
-| 下一裁决 | 维修工待机的第二点间歇消失能否由采样起点解释？先排除真实遮挡，再决定是否值得改变部件表达。 |
+| 下一裁决 | 站姿实际高度相近时，不同头身比例下哪一类损伤仍影响动作辨识，值得优先改善？ |
 
 ### 接手检查
 
@@ -69,7 +69,7 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 | P1 表面追踪 | 已完成。[几何点与胜出色样本回投](docs/measurements/trace.md)，只读 | 若出现跨遮挡借色、错误邻接或失去来源的样本，先查对应关系。几何代表面、颜色贡献面与语义部件应分开。 |
 | P2 局部稳定性 | 已收束。[取证](docs/measurements/votes.md)通过，[同面平均](docs/measurements/footprint.md)撤回，[单档离散面积选色](docs/measurements/area.md)保留 | 新增闪回有可分离的成因且不损失真实转光时再判。 |
 | P3 角色工程 | **已验收。** [1.1 双动作包](docs/measurements/action-set.md)、[1.2 时间与取景](docs/measurements/timing.md)、[1.3 改稿](docs/measurements/revision.md)、[1.4 四向与整库](docs/measurements/directions.md) | 新能力仍按真实交付包独立读回，保护同相位换向和改稿边界。 |
-| P4 角色级创作 | [一次划区](docs/measurements/color-groups.md)通过只读验证，暂停换色。[细节权重](docs/measurements/details.md)保留为可选工具。[像素结构重建](docs/production-roadmap.md#像素结构重建的研究触发条件与参考)保留条件 | [跨角色复用](docs/measurements/part-transfer.md)不足以推广固定选版。先查间歇丢点，再判部件表达。恢复换色时核对明暗、色组隔离与冲突处理。 |
+| P4 角色级创作 | [原生尺度](docs/measurements/native-size.md)已验收。[一次划区](docs/measurements/color-groups.md)通过只读验证，暂停换色。[细节权重](docs/measurements/details.md)保留为可选工具。 | [跨角色复用](docs/measurements/part-transfer.md)不足以推广固定选版。先验合理尺度下的实际画质。恢复换色时核对明暗、色组隔离与冲突处理。 |
 
 原 2.1 的独立对照与局部可见性已进入 P0、P1。原 2.2 的换色隔离有基础夹具，跨动作表面引用、语义色组与完整改色验收仍保留在[手册](docs/production-roadmap.md#表面与配色边界)。单次追踪的面号不能直接作为长期角色标识。
 
@@ -136,3 +136,4 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 | 2026-12-15 | 用户认同三层思路并要求控制复杂度。`5a89471` [固定姿态与位置上限](docs/measurements/part-pilot.md)通过。21 倍能补正装女士挥手缺口，不能解决两眼空间限制。选择参考组合可沿用现有配方，先验返工再加界面。101 项无库和 29 项带库通过，1,152 帧斜视输出改色未越界。没有改动生产逻辑，未验人工节省或自动转向。 |
 | 2026-12-15 | [CPU 部件布局调研](docs/measurements/semantic-layout.md)保留共享投影和有限候选。三人斜视双点可用位置从 41/144 增至 52/144，仅国王增加，要求新格全部样本获准后回到 41。正装女士单点 48 帧都在，39 帧有近色相邻。先核对留白和可读性，暂缓通用移位。四项细节集成测试通过。只更新文档，未验人工偏好、新算法耗时或留出。 |
 | 2026-12-15 | `c4e0ff3` 基线的[固定选版复验](docs/measurements/part-transfer.md)未通过推广裁决，五段与直接 AB 完全相同。保留权重 1 的避让方法与无库回归。960 帧次读回、101 项无库、29 项带库和默认构建通过。庄园领主 Wave 三版均有运动补偿警告，未测真实闭眼和人工工时。生产代码与库未改。 |
+| 2026-12-15 | 根据用户给出的等距模板，停止低分辨率微移研究。[画幅与像素密度](docs/measurements/native-size.md)分开控制，增加 128 档，保留原自动构图。两人三段同密度扩框逐格一致，未改库图。104 项无库、29 项带库、默认构建、175 组规格形变、48 组起点和 148 条目抽烘通过。未做人评或全量重烘。 |

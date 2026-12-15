@@ -1,0 +1,11 @@
+{
+  "source": "library:womgl-formal",
+  "size": 128,
+  "pixelsPerUnit": 50,
+  "direction": { "id": "main", "yaw": -0.77, "pitch": 0.09 },
+  "actions": [
+    { "id": "idle", "clip": "Idle", "loop": true },
+    { "id": "walk", "clip": "Walk", "loop": true },
+    { "id": "roll", "clip": "Roll", "loop": false }
+  ]
+}

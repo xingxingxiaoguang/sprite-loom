@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { parseArgs } from 'node:util'
 import { bake } from '../src/bake.js'
+import { sizes } from '../src/settings.js'
 import { bakeCache } from '../src/pipeline/bake-cache.js'
 import { outputStats } from '../src/pipeline/review.js'
 import { stressInput, score, visorReference } from './fixtures/geometry-fixture.js'
@@ -53,7 +54,7 @@ console.table(rows)
 if (values.full) {
   let checked = 0
   for (const frames of [12, 24, 36, 48, 60])
-    for (const size of [32, 48, 64, 96]) {
+    for (const size of sizes) {
       for (const action of ['pulse', 'cheek', 'seam', 'split6', 'bursts', 'hold6', 'hold']) {
         const label = [action, frames, size].join('/')
         const r = await bake({ model: 'sprout', action, frames, size })

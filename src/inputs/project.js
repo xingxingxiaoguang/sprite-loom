@@ -38,6 +38,7 @@ export async function planProject(project, file) {
   fields(project, [
     'source',
     'size',
+    'pixelsPerUnit',
     'direction',
     'actions',
     'framing',
@@ -46,7 +47,7 @@ export async function planProject(project, file) {
     'layout',
     'details',
   ])
-  const { size = format.size, direction = defaultDirection } = project
+  const { size = format.size, pixelsPerUnit, direction = defaultDirection } = project
   fields(direction, ['id', 'ids', 'yaw', 'pitch'])
   const { yaw, pitch } = direction
   const ids = direction.ids ?? [direction.id]
@@ -69,6 +70,11 @@ export async function planProject(project, file) {
   const { layout = 'grid' } = project
   if (!['grid', 'rows', 'trim'].includes(layout)) throw Error('layout 可选 grid、rows 或 trim')
   if (!sizes.includes(size)) throw Error('size 可选 ' + sizes)
+  if (
+    pixelsPerUnit !== undefined &&
+    (!Number.isFinite(pixelsPerUnit) || pixelsPerUnit <= 0 || !Number.isFinite(12 * (size / pixelsPerUnit)))
+  )
+    throw Error('pixelsPerUnit 需要能形成有效取景范围的正数')
   const { framing: locked, pivot = [0, 0, 0], outline = false } = project
   const vector = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)
   if (!vector(pivot)) throw Error('pivot 需指定三个有限的模型空间坐标')
@@ -89,6 +95,8 @@ export async function planProject(project, file) {
       locked.extent <= 0
     )
       throw Error('锁定取景需匹配原方向、尺寸和有效范围，请重新确认 framing')
+    if (pixelsPerUnit !== undefined && Math.abs(locked.extent * pixelsPerUnit - size) > size * 1e-12)
+      throw Error('pixelsPerUnit 与锁定取景冲突，请核对密度或移除 framing 重新构图')
   }
   if (!Array.isArray(project.actions) || !project.actions.length) throw Error('actions 至少需要一个动作')
   const data = await readGLB(file)
@@ -152,7 +160,7 @@ export async function planProject(project, file) {
     plan,
     id,
   }))
-  const views = frameAnimations(scene, directions, selections, { locked, size, outline, pivot })
+  const views = frameAnimations(scene, directions, selections, { locked, size, outline, pivot, pixelsPerUnit })
   const framing = { ...views[0].framing, size, sourceHash, ...(orbit && { orbit }) }
   const anchor = { point: pivot, canvas: canvasReference(framing, size, pivot).origin }
   return {

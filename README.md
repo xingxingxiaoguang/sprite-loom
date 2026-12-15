@@ -29,6 +29,7 @@ npm run -s loom -- decide assets/runs/first assets/runs/selected expression:2=ca
 | 查样例、角色或动作 | `npm run -s loom -- list 行走` |
 | 查自有模型的动作名和时长 | `npm run -s loom -- inspect path/to/character.glb` |
 | 将一个普通 GLB 的待机和翻滚做成可切换的动作集 | 照[双动作样例](jobs/action-set.json)填写文件路径与动作，见[动作集预检与交付](docs/ai-workflow.md#从一个-glb-交付动作集) |
+| 先定角色在游戏里多高，再为整套动作留出空间 | 用[原生尺寸样例](jobs/native-size.json)预检每段的投影宽高，见[画幅与像素密度](docs/ai-workflow.md#画幅与像素密度) |
 | 从四个方向交付同一动作 | 初始化后用[赤狐](jobs/fox.json)或[流星号](jobs/flight.json)，在工作台「成品预览」里直接换向 |
 | 确认构图、修改出拳停顿、撤销与重做 | [五动作工程](jobs/character.json)和[整套改稿命令](docs/ai-workflow.md#改稿与撤销) |
 | 给缩小后消失的可见细节增加权重 | 初始化后用[扫描工程](jobs/details.json)，打开输出中的 `author/details.html` 选点试算，见[人工与 AI 标注](docs/ai-workflow.md#细节权重) |

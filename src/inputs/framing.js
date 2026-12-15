@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { sizes } from '../settings.js'
 
 export const defaultDirection = Object.freeze({ id: 'main', yaw: -0.25, pitch: 0.12 })
 
@@ -42,13 +43,16 @@ function measure(scene, { yaw, pitch, id: direction }, selections, { locked, siz
   const box = new T.Box3(),
     v = new T.Vector3(),
     m = new T.Matrix4()
-  const spans = []
+  const spans = [],
+    poses = []
   const border = outline ? 2 : 1
   const shift = locked && new T.Vector3().fromArray(locked.offset).applyMatrix4(local)
   const pose = new T.Box3()
   for (const { clip, frames, plan, id } of selections) {
     const action = poseSampler(scene, clip),
-      sample = new T.Box3()
+      sample = new T.Box3(),
+      range = new T.Box2()
+    let first
     for (let i = 0; i < frames; i++) {
       action.seek(plan.sourceSeconds[i])
       scene.updateMatrixWorld(true)
@@ -62,6 +66,10 @@ function measure(scene, { yaw, pitch, id: direction }, selections, { locked, siz
         }
       })
       if (pose.isEmpty()) throw Error(id + ' 第 ' + (i + 1) + ' 帧无可见几何体')
+      // Measure each pose before accumulating its travel across the canvas.
+      const dimensions = pose.getSize(v)
+      if (!i) first = [dimensions.x, dimensions.y]
+      range.expandByPoint(dimensions)
       sample.union(pose)
       if (locked) {
         pose.translate(shift)
@@ -84,15 +92,16 @@ function measure(scene, { yaw, pitch, id: direction }, selections, { locked, siz
     action.stop()
     const s = sample.getSize(new T.Vector3())
     spans.push(Math.max(s.x, s.y))
+    poses.push({ id, first, range })
     box.union(sample)
   }
-  return { box, camera, spans }
+  return { box, camera, spans, poses }
 }
 
 // Express each view in screen axes relative to the SAME model-space pivot.
 // Their union gives a single scale and a single on-screen pivot. The original
 // GLB origin may legitimately move on screen when the pivot is off axis.
-export function frameAnimations(scene, directions, selections, { locked, size, outline, pivot }) {
+export function frameAnimations(scene, directions, selections, { locked, size, outline, pivot, pixelsPerUnit }) {
   const anchor = new T.Vector3().fromArray(pivot)
   const union = new T.Box3()
   const centerOf = (offset, { yaw, pitch }) =>
@@ -114,14 +123,32 @@ export function frameAnimations(scene, directions, selections, { locked, size, o
   const span = union.getSize(new T.Vector3())
   const border = outline ? 2 : 1
   const margin = Math.max(1.12, size / (size - 2 * border))
-  const extent = locked?.extent ?? Math.max(span.x, span.y) * margin
+  const width = Math.max(span.x, span.y)
+  const extent = locked?.extent ?? (pixelsPerUnit === undefined ? width * margin : size / pixelsPerUnit)
   if (!Number.isFinite(extent) || extent <= 0) throw Error('动作的投影范围无效')
+  if (!locked && pixelsPerUnit !== undefined) {
+    const minimum = Math.ceil(width * pixelsPerUnit - 1e-9) + 2 * border
+    if (minimum > size) {
+      const next = sizes.find((n) => n >= minimum)
+      const advice = next ? '可用 size ' + next : '请降低 pixelsPerUnit 或调整构图'
+      throw Error('当前像素密度至少需要 ' + minimum + ' px 的画布，' + advice)
+    }
+    if (span.z / 2 >= 4 * extent - 0.001)
+      throw Error('当前像素密度下几何超出相机深度范围，请增大 size 或降低 pixelsPerUnit')
+  }
   // Derive the other views from the serialized first offset in both paths.
   // Otherwise a lock can change the last bit and invalidate a genuine decision.
   const first = locked?.offset ?? offsets(shots[0].camera, union.getCenter(new T.Vector3()))
   const common = center ?? centerOf(first, directions[0])
-  return shots.map(({ direction: { id, yaw, pitch }, camera, spans }, i) => {
+  const toPx = (x) => x * (size / extent)
+  return shots.map(({ direction: { id, yaw, pitch }, camera, spans, poses }, i) => {
     const framing = { extent, offset: i === 0 ? first : offsets(camera, common), yaw, pitch }
-    return { id, framing, spans, origin: canvasReference(framing, size).origin }
+    const projected = poses.map(({ id, first, range: { min, max } }) => ({
+      id,
+      first: first.map(toPx),
+      width: [min.x, max.x].map(toPx),
+      height: [min.y, max.y].map(toPx),
+    }))
+    return { id, framing, spans, projected, origin: canvasReference(framing, size).origin }
   })
 }

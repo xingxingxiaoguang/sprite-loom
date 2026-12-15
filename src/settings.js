@@ -25,7 +25,7 @@ export function innerStyle(options) {
   return style
 }
 export const format = Object.freeze({ size: 64, frames: 24 })
-export const sizes = [32, 48, 64, 96]
+export const sizes = [32, 48, 64, 96, 128]
 export const frameCounts = [12, 24, 36, 48, 60]
 
 export function sheetLayout(count) {

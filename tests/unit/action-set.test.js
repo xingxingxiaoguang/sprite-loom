@@ -95,6 +95,43 @@ test('a standalone action set preserves the origin, every RGBA cell and playback
   assert.deepEqual(pack.pixels(pack.at('roll', 0)), pack.pixels(pack.at('idle', 0)))
 })
 
+test('native density separates pose size from travel, padding and the selected motion set', async (t) => {
+  const { dir, run, detach, revise } = projectRun(t)
+  writeFileSync(join(dir, 'private.glb'), new Uint8Array(await movingCard()))
+  const job = { ...project, size: 96, pixelsPerUnit: 16 }
+  const small = run(['-', 'small'], job)
+  const large = run(['-', 'large'], { ...job, size: 128 })
+  const single = run(['-'], { ...job, actions: [job.actions[0]] })
+  for (const report of [small, large, single]) {
+    assert.equal(report.pixelsPerUnit, 16)
+    for (const pose of report.views[0].projected) {
+      assert.deepEqual(pose.first, [38, 28])
+      assert.deepEqual(pose.width, [38, 38])
+      assert.deepEqual(pose.height, [28, 28])
+    }
+  }
+  assert.deepEqual(small.views[0].projected.map((p) => p.id), ['idle', 'roll'])
+  assert.deepEqual(large.pivot.canvas, small.pivot.canvas.map((x) => x + 16))
+  const a = readActionSet(detach('small')), b = readActionSet(detach('large'))
+  for (const { id, frames } of a.manifest.actions)
+    for (const [i, frame] of frames.entries()) {
+      const pixels = a.pixels(frame), padded = Buffer.alloc(128 * 128 * 4)
+      for (let y = 0; y < 96; y++)
+        padded.set(pixels.subarray(y * 384, (y + 1) * 384), ((y + 16) * 128 + 16) * 4)
+      assert.deepEqual(b.pixels(b.action(id).frames[i]), padded)
+    }
+  const lock = revise('small', { type: 'lock' }, 'locked')
+  assert.deepEqual(lock.framing, small.framing)
+  assert.match(run(['-'], { ...job, framing: lock.framing, pixelsPerUnit: 17 }, 1).error, /pixelsPerUnit/)
+  for (const pixelsPerUnit of [0, -2, null, '16', Number.MIN_VALUE])
+    assert.match(run(['-'], { ...job, pixelsPerUnit }, 1).error, /pixelsPerUnit/)
+  // Five units of travel including the card need 95 px plus a border on both sides.
+  assert.match(run(['-', 'bad'], { ...job, pixelsPerUnit: 19 }, 1).error, /97.*128/)
+  assert.equal(existsSync(join(dir, 'bad')), false)
+  assert.equal(run(['-'], { ...job, pixelsPerUnit: 18.75 }).ok, true)
+  assert.match(run(['-'], { ...job, pixelsPerUnit: 18.75, outline: true }, 1).error, /98/)
+})
+
 test('preflight lists invalid references together and never publishes a partial package', async (t) => {
   const { dir, run } = projectRun(t)
   writeFileSync(join(dir, 'private.glb'), new Uint8Array(await movingCard()))

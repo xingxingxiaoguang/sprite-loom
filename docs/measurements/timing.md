@@ -37,11 +37,11 @@ node --test tests/unit/timing.test.js tests/unit/action-set.test.js
 node --test tests/integration/timing.test.js
 npm run -s loom -- project jobs/transitions.json
 dest=$(mktemp -d)
-node scripts/cli/spriteloom.js project jobs/transitions.json "$dest/game"
+node scripts/cli/spriteloom.js project jobs/transitions.json "$dest/cuts"
 npm run library:check -- --render
 ```
 
-第一项无库即可运行。其余需要按[初始化说明](../init.md)准备资产。此轮用 Node.js 24.13.0 离线重建并重放，耗时约 655 秒，另按条目抽烘 148 段。148 个条目取景和图集解码摘要逐一匹配旧版，合计 1,998 段、47,952 帧，最小余量 3 px。806 段循环各有 24 对，1,192 段单次各有 23 对，后者原始或稳定均值均有更新。22 段的整段范围从 `loop` 改名为 `clip`，复核状态无变化。未对整库逐帧做人工审美判断。
+1.3 起独立交付文件位于 `$dest/cuts/game/`，本机工程留在 `author/`。第一项无库即可运行。其余需要按[初始化说明](../init.md)准备资产。此轮用 Node.js 24.13.0 离线重建并重放，耗时约 655 秒，另按条目抽烘 148 段。148 个条目取景和图集解码摘要逐一匹配旧版，合计 1,998 段、47,952 帧，最小余量 3 px。806 段循环各有 24 对，1,192 段单次各有 23 对，后者原始或稳定均值均有更新。22 段的整段范围从 `loop` 改名为 `clip`，复核状态无变化。未对整库逐帧做人工审美判断。
 
 可在两个版本的独立重建目录中各执行一次，汇总值均为 `35ec60b57858037ecd684c4a1822b2a9a8f3be2018dfff2cfa0d939a19c8f783`。索引与交付 ZIP 另含时间元数据，哈希随之更新。
 

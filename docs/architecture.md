@@ -2,7 +2,7 @@
 
 [运行任务](ai-workflow.md) · [计划与取舍](../PLAN.md) · [稳定性证据](measurements/stability.md)
 
-本文描述当前生产实现。普通 GLB 已能交付一个方向的动作集。改稿和多方向交付的设计见[实施手册](production-roadmap.md)。旧接口可直接替换。
+本文描述当前生产实现。普通 GLB 已能交付、修改和撤销一个方向的整套动作。多方向交付的设计见[实施手册](production-roadmap.md)。旧接口可直接替换。
 
 ## 一条数据流
 
@@ -36,9 +36,10 @@ src/delivery/      成品清单、图集、序列、对照图与报告
 | [bake](../src/bake.js) | 动作、参数和可选 GLB ArrayBuffer，返回 raw、stable、统计和可选复核缓存 | 只有输入组合处选择样例或 GLB。动作集和库内取景由调用方提供 |
 | [captureGeometry](../src/inputs/cache.js) | Three.js 场景与 pose，返回固定拓扑、布局、逐帧位置和法线 | 这是求值场景的边界。布局可含纹理采样函数，完整缓存留在执行线程 |
 | [bakeCache](../src/pipeline/bake-cache.js) | 几何缓存、相机和设置，返回可在 Worker 间传递的结果 | 算法不依赖 DOM、文件系统、角色名或测试夹具。微移试验只改输入几何 |
-| [review](../src/pipeline/review.js) | 候选、输入指纹与事件决定，输出所选样本及最终画面 | 只有 choice 可编辑。决定先于时序掩码和评分。普通播放、导出及撤销不重新求值骨架 |
+| [review](../src/pipeline/review.js) | 候选、输入指纹与事件决定，输出所选样本及最终画面 | 只有 choice 可编辑。决定先于时序掩码和评分。工作台内的播放、导出与撤销不重新求值骨架 |
 | [packageClip](../src/delivery/package.js) | 当前结果与配置，返回报告和文件字节 | 交付层不写磁盘。CLI 负责落盘。浏览器直接调用相同的图片与清单函数 |
 | [actionSet](../src/delivery/action-set.js) | [project 命令](../scripts/cli/project.js)依次送入同一计划的成品，返回透明图集与清单 | 和单段导出共用 [frameSheet](../src/delivery/images.js)。写入时记录矩形。每格显示时长由相邻累计微秒边界相减得到 |
+| [revise](../src/inputs/revision.js) | 旧工程、历史、执行报告与一条编辑指令，生成新工程和预计影响 | 可撤销的历史只存文本。预检重新核对源和构图，正式渲染验证证据。当前全量重算。CLI 在同盘临时目录生成 `game/` 与 `author/`，全部成功后改名发布。见[改稿验收](measurements/revision.md) |
 | [jobs](../scripts/cli/jobs.js) | 批次任务或先前输出与少量决定，返回队列、错误、警告和回放路径 | 按动作依次处理，释放大数组。只保留摘要。大规模角色库重建单独用 [batch](../scripts/library/batch.js) 并行 |
 
 [settings.js](../src/settings.js) 集中尺寸、帧数和渲染默认值。[timing.js](../src/timing.js) 分别编译源秒数、显示微秒边界和循环方式。取景与采集使用相同姿态，求解与评测只处理真实相邻帧。库卡片和[工作台](../src/workbench/playback.js)用同一个时钟按经过时间选帧。临时调速不进入交付。详见[时间表验收](measurements/timing.md)。

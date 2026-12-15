@@ -29,6 +29,7 @@ npm run -s loom -- decide assets/runs/first assets/runs/selected expression:2=ca
 | 查样例、角色或动作 | `npm run -s loom -- list 行走` |
 | 查自有模型的动作名和时长 | `npm run -s loom -- inspect path/to/character.glb` |
 | 将一个普通 GLB 的待机和翻滚做成可切换的动作集 | 照[双动作样例](jobs/action-set.json)填写文件路径与动作，见[动作集预检与交付](docs/ai-workflow.md#从一个-glb-交付动作集) |
+| 确认构图、修改出拳停顿、撤销与重做 | [五动作工程](jobs/character.json)和[整套改稿命令](docs/ai-workflow.md#改稿与撤销) |
 | 试跑三档头身比的行走 | 初始化后执行 `npm run -s loom -- bake jobs/walk.json assets/runs/walk` |
 | 试跑抛竿、潜行、搬运、游泳和飞行 | 初始化后执行 `npm run -s loom -- bake jobs/expanded.json assets/runs/expanded-demo` |
 | 追踪流星号的局部闪回 | 初始化后执行 `npm run -s loom -- trace jobs/trace.json`，参见[追踪实测](docs/measurements/trace.md) |
@@ -51,9 +52,11 @@ npm run -s loom -- project jobs/action-set.json
 npm run -s loom -- project jobs/action-set.json assets/runs/traveler
 ```
 
-复制 `actions.json` 和 `atlas.png` 即可播放。按动作 ID 和每帧矩形读取，循环待机，翻滚播完停尾。切换时保持原点，保留角色实际位移。详见[独立读回与取景代价](docs/measurements/action-set.md)。
+只需交付 `game/` 中的 `actions.json` 和 `atlas.png`。本机 `author/` 保存工程、历史与复核证据。按动作 ID 和每帧矩形读取，循环待机，翻滚播完停尾。切换时保持原点，保留角色实际位移。详见[独立读回与取景代价](docs/measurements/action-set.md)。
 
 [跑步、出拳、待机](jobs/transitions.json)演示如何取到单次动作的末姿。可锁定取景，按动作指定源时刻与每格停留时间。工作台按累计时间播放，临时帧率与重复观看只影响预览，详见[时间与切换实测](docs/measurements/timing.md)。
+
+用 `revise` 从上次输出改一处选择，得到包含全部动作的新目录。可先省略新目录预检影响范围。只改停顿时保留源姿态和像素，换源或改变候选后需重新确认。[五动作验收](docs/measurements/revision.md)覆盖独立读回和失败时保留旧成品。
 
 ## 可选的工作台
 

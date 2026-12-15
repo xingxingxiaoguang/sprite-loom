@@ -10,11 +10,11 @@
 2. **先做一小批。** 按项目目标选择角色、动作和不能损失的细节。先烘焙一个短动作，确认构图和表达，再扩到整组。试验只变一个因素。
 3. **先读命令返回的 JSON。** 检查 `ok`、`errors`、`warnings` 和 `queue`。先看目标尺寸的 `sheet.png`，再按需打开 `compare.png` 和队列指定的图页。不要把 ZIP、二进制缓存或全部逐顶点证据贴进对话。
 4. **只改有依据的事件。** 查看眼睛、薄结构、动作幅度、遮挡与接缝。接受候选或主动保留原样时，给出动作 ID、事件号、可见依据。证据不足时保持自动。候选无法修好的问题单独记录。
-5. **验证后交付。** 重看变更动作的图页、时间和透明背景。将定稿目录与未变更动作的原目录一起引用。要重新生成完整批次，可复制原 `replay.json` 到同目录，替换对应任务的 `review` 路径后运行 `bake`。输出目录不会自动覆盖或合并。
+5. **验证后交付。** 重看变更动作的图页、时间和透明背景。同角色的动作集用 `revise` 交回整套。独立任务的 `decide` 只重烘指定项。每次生成使用新目录。
 
 ## 从一个 GLB 交付动作集
 
-需要直接切换动作时用 `project`。需要单段对照图、事件图页和人工决定时用 `bake` 和 `decide`。两条路径共用烘焙内核。当前动作集只打包自动成品。
+需要切换动作、确认构图和整套改稿时用 `project` 和 `revise`。独立样例、混合来源和单段对照图用 `bake` 和 `decide`。两条路径共用烘焙内核与事件图页。
 
 先用 `inspect` 核对文件中的动作。复制[示例工程](../jobs/action-set.json)，修改 `source` 与动作选择。示例取用本地远行者，直接按普通文件打开。也可把自有工程放在 `assets/`，无需资产库。
 
@@ -27,14 +27,14 @@ npm run -s loom -- project jobs/action-set.json assets/runs/traveler
 | --- | --- |
 | `source` | 一个自包含 GLB，路径相对工程文件。用 `-` 从标准输入传工程时相对当前目录。 |
 | `size`、`direction` | 方格边长可选 32、48、64、96，默认 64。一个方向，省略时使用 `{"id":"main","yaw":-0.25,"pitch":0.12}`。两角均以弧度表示。 |
-| `framing`、`outline` | 可把预检返回的 `framing` 整个写回工程来锁定构图。方向和尺寸须匹配。`outline` 默认 false。锁定后越界会指出动作与帧号，可扩大 `extent` 或移除 `framing` 重新确认。 |
+| `framing`、`outline` | 可把预检返回的 `framing` 整个写回工程来锁定构图。源文件哈希、方向和尺寸须匹配。`outline` 默认 false。锁定后越界会指出动作与帧号，可扩大 `extent` 或移除 `framing` 重新确认。 |
 | `pivot` | 可选的模型空间坐标数组，默认 `[0,0,0]`。清单同时给出 `pivot.point` 与未裁切画布上的 `pivot.canvas`，可用于落点或飞行枢轴。 |
 | `actions[]` | 每项明确写 `id`、`clip`、`loop`。`clip` 为唯一源动作名或从 0 开始的序号。`loop` 为布尔值。`frames` 为正整数，默认 24，可逐动作指定。 |
 | `id` | 方向和动作使用 1–80 个字母、汉字、数字、横线或下划线。动作 ID 忽略大小写后仍应唯一。 |
 
 省略输出目录只预检。核对 `actions` 中的源序号、名称和秒数，检查 `framing`、`pixelsPerUnit`、`origin`。无效动作集中列在 `errors`，文件或工程级错误见 `error`。预检按实际所选帧取景。未锁定时更改动作集合可能改变尺度。单动作顶点缓存和整张未压缩图集各限 192 MiB。
 
-指定新目录后逐段生成。检查 `ok`、`warnings` 和 `queue`，保留待判断的事件。动作缺帧、空帧或触边时停止交付。成功后仅需复制两份文件。
+指定新目录后逐段生成。检查 `ok`、`warnings` 和 `queue`，保留待判断的事件。动作缺帧、空帧或触边时停止交付。成功后只交付 `game/` 下的两份文件。`author/` 含本机源路径、编辑历史与复核证据，留在本地。
 
 - `actions.json` 给出 `image`、方向、尺度和固定原点。`origin` 是模型空间零点投影到未裁切单帧的连续坐标，从画布左上向右、向下计像素。绘制时用目标位置减去原点。角色实际移动保留在图中。
 - `atlas.png` 是透明图集。由 `actions[].id` 查动作，按 `frames[]` 顺序用 `rect = [左, 上, 宽, 高]` 取格，单位为像素。动作可跨行。`sourceSeconds` 是源姿态时刻，`durationUs` 是显示微秒数，逐格相加等于动作总微秒数。
@@ -52,6 +52,28 @@ npm run -s loom -- project jobs/action-set.json assets/runs/traveler
 - 默认源时刻均匀分布在 `[0, 源时长)`。单次动作可指定 `includeEnd: true` 均匀采到末姿，只有一格时取末姿。也可改填 `sourceSeconds` 数组，逐格给出严格递增的源秒数。只有明确单次才可取到终点。两种方式任选一种。
 - 默认按源时长均分显示时间，累计到整数微秒。可用 `durationsUs` 数组逐格指定正整数微秒，数组长度均须等于 `frames`。预检的 `duration` 是源秒数，`durationUs` 是显示总微秒数，`plan.endsUs` 是逐格结束边界。延长停顿只改显示，不增加取样或改变拟合。
 - 预览调速与重复播放不改交付。单段和库图集按 `durationsUs` 读时间，`fps` 仅为名义速率。复核检查源时刻、循环方式与候选证据，单改显示时长可沿用相同证据的选择。旧版复核需重新确认。
+
+### 改稿与撤销
+
+用[五动作工程](../jobs/character.json)试跑。下面锁定看过的镜头，延长右拳第 15 格 120 ms，再撤销和重做。该停顿是验收样例。确认风格前先看成品。命令中的 `-` 可换成编辑指令 JSON 的文件路径。
+
+```sh
+mkdir -p assets/runs
+run=$(mktemp -d "$PWD/assets/runs/actor-XXXXXX")
+npm run -s loom -- project jobs/character.json "$run/initial"
+echo '{"type":"lock"}' | npm run -s loom -- revise "$run/initial" - "$run/approved"
+hold='{"type":"hold","id":"punch","frame":15,"addUs":120000}'
+echo "$hold" | npm run -s loom -- revise "$run/approved" -
+echo "$hold" | npm run -s loom -- revise "$run/approved" - "$run/held"
+echo '{"type":"undo"}' | npm run -s loom -- revise "$run/held" - "$run/back"
+echo '{"type":"redo"}' | npm run -s loom -- revise "$run/back" - "$run/again"
+```
+
+- `revise` 读取前一版的根目录。省略新目录可预检影响范围。`affected` 给出涉及的动作、方向、变更原因与帧号。`hold` 还列出源时刻、开始微秒、修改前后停留时间和新总长。`recomputed` 列出实际重烘动作。预检时为空，正式生成时全量重算。`pendingReviews` 需等实际渲染才能核对候选。
+- 改源姿态用 `{"type":"poses","id":"pose","sourceSeconds":[0,0.25]}`，数组长度须等于该动作格数。未锁镜头时，构图变化会影响所有动作。若已有选择失效，先在上次成功工程中恢复自动，再改姿态。
+- `reviews` 给出证据，`queue` 只列待判断项。按目录内的 `pages` 路径检查上排原样和下排候选。例如 `{"type":"choice","id":"bend","event":1,"choice":"base"}` 只决定 bend 的第一个事件。帧号与事件号从 1 开始。`candidate` 采用候选，`auto` 清除覆盖。作用范围为 `clip` 时，查看整个动作。只改停顿可保留相同证据的决定。
+- 每版都可独立改稿。撤销和重做只用本版 `author/` 与原 GLB，新选择会清除重做分支。手改时复制 `author/project.json`，用 `project` 从文件重建并开始新历史。迁移机器时更新 `source`。若换了源文件内容，移除 `framing` 和各动作的 `review`，重新检查动作引用与构图。
+- 失败时看 `error`、`errors` 与 `incomplete`。不会把部分结果发布为整套。完整复验见[五动作改稿记录](measurements/revision.md)。
 
 ## 检查局部闪烁
 

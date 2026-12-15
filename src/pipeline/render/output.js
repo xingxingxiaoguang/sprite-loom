@@ -130,6 +130,7 @@ export function renderFrames(
     clipped ||= edge
     if (ink) ink(pixels, i)
     return {
+      ...(samples[i].details && { details: samples[i].details }),
       labels: owner,
       groupCount,
       unassigned,

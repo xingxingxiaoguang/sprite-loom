@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { primitiveMap, resolvePixels } from './resolve.js'
+import { detailPass } from './details.js'
 import { innerEdges } from './inner.js'
 
 // Vertices are projected once per pose. The two paths share geometry, depth
@@ -20,6 +21,7 @@ export const toneBand = (tone) => (tone < -0.14 ? 0 : tone < 0.22 ? 1 : tone < 0
 
 function createPass(n, S, meshes, inner, minified = null) {
   const H = n * S
+  const tags = meshes.some((m) => m.batches.some((b) => b.source?.tag)) ? new Array(H * H) : null
   const bands = minified ? new Uint8Array(H * H) : null
   const surface = inner?.innerCrease ? new Float32Array(H * H * 3) : null
   const depth = new Float64Array(H * H),
@@ -33,7 +35,7 @@ function createPass(n, S, meshes, inner, minified = null) {
     faces.fill(0)
     for (const { index, batches, data: v, offsets, faceStart, start: first } of meshes) {
       const delta = aligned ? offsets : null
-      for (const { start, count, ramp, sample } of batches) {
+      for (const { start, count, ramp, sample, source } of batches) {
         for (let i = start; i < start + count; i += 3) {
           const a = (index ? index[i] : i) * 4,
             b = (index ? index[i + 1] : i + 1) * 4,
@@ -95,6 +97,7 @@ function createPass(n, S, meshes, inner, minified = null) {
                     faces[k] = faceStart + i / 3 + 1
                     const band = toneBand(tone)
                     if (bands) bands[k] = band
+                    if (tags && aligned) tags[k] = source.tag(i, sample, a >> 1, b >> 1, c >> 1, r, u, w)
                     rgba[k] = sample ? sample(a >> 1, b >> 1, c >> 1, r, u, w, band) : ramp[band]
                   }
               }
@@ -105,7 +108,7 @@ function createPass(n, S, meshes, inner, minified = null) {
         }
       }
     }
-    return { faces, rgba, depth, surface, minified, bands }
+    return { faces, rgba, depth, surface, minified, bands, tags }
   }
   return raster
 }
@@ -122,7 +125,10 @@ export function cacheRaster(cache, fit, camera, n, S, referenceFaces = null, inn
   }))
   // Convert orthographic NDC depth gaps to a common 64 px reference scale.
   const depthScale = ((camera.far - camera.near) * 32 * camera.zoom) / (camera.right - camera.left)
-  const resolve = resolvePixels(n, S, primitiveMap(cache), fit?.faces, referenceFaces)
+  const map = primitiveMap(cache)
+  const collect = cache.details && detailPass(n, S, map.primitive, cache.details)
+  const dense = collect && createPass(n, 2 * S, meshes, null)
+  const resolve = resolvePixels(n, S, map, fit?.faces, referenceFaces)
   const minified = new Uint8Array(cache.triangles + 1)
   const pass = createPass(n, S, meshes, inner, minified)
   const passes = {}
@@ -137,6 +143,7 @@ export function cacheRaster(cache, fit, camera, n, S, referenceFaces = null, inn
       details[density] = passes[density](aligned, normals, mask)
       return details[density]
     })
+    if (aligned && collect) sample.details = collect(sample, grid, refined, details, dense(true, normals))
     if (aligned && inner) sample.edges = innerEdges(grid.depth, grid.surface, n, S, depthScale, inner)
     // Borrowed scratch views are valid only during this synchronous call.
     if (inspect) {

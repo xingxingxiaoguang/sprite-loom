@@ -2,6 +2,7 @@ import { frameDuration, startUs } from '../timing.js'
 
 const fields = {
   lock: [],
+  details: ['details'],
   hold: ['id', 'frame', 'addUs'],
   poses: ['id', 'sourceSeconds'],
   choice: ['id', 'event', 'choice', 'direction'],
@@ -11,6 +12,15 @@ const fields = {
 
 function change(project, previous, edit) {
   const { type, id, frame, addUs, sourceSeconds, event, choice } = edit
+  if (type === 'details') {
+    if (edit.details === undefined) throw Error('请提供 details')
+    const reset = project.details?.pins || edit.details?.pins
+    if (edit.details === null) delete project.details
+    else project.details = edit.details
+    // A new pixel decision must never inherit old motion approvals.
+    if (reset) for (const action of project.actions) delete action.reviews
+    return
+  }
   if (type === 'lock') {
     if (project.framing) throw Error('取景已锁定')
     project.framing = previous.framing
@@ -92,6 +102,7 @@ function impactView(plan, previous, edit, direction) {
     if (!old) return [{ id, direction, reason: 'initial' }]
     if (moved && edit.id !== id)
       return [{ id, direction, reason: 'framing', check: ['fit', 'review', 'pixels'] }]
+    if (edit.type === 'details') return [{ id, direction, reason: 'details', check: ['review', 'pixels'] }]
     if (edit.type === 'lock') return [{ id, direction, reason: 'lock' }]
     if (edit.id !== id) return []
     if (edit.type === 'hold') {

@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:," /><title>SpriteLoom · 细节权重</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #10151e;
+      color: #e8edf7;
+      font:
+        15px/1.6 system-ui,
+        sans-serif;
+      max-width: 1080px;
+      margin: auto;
+      padding: 32px 22px;
+    }
+    header,
+    .line,
+    main,
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header {
+      font:
+        600 13px ui-monospace,
+        monospace;
+      letter-spacing: 1px;
+      color: #9fb5df;
+    }
+    h1 {
+      font-size: 30px;
+      margin: 14px 0 0;
+    }
+    h2 {
+      font-size: 17px;
+      margin: 0;
+    }
+    p {
+      margin: 5px 0 15px;
+      color: #bac5d8;
+    }
+    main {
+      align-items: stretch;
+      margin-top: 18px;
+    }
+    article,
+    aside {
+      background: #1b2331;
+      border: 1px solid #334056;
+      border-radius: 16px;
+      min-width: 0;
+      padding: 20px;
+    }
+    article {
+      flex: 1.65 1 480px;
+    }
+    aside {
+      flex: 1 1 320px;
+    }
+    figure {
+      flex: 1;
+      margin: 0;
+      text-align: center;
+      color: #b8c5db;
+      font-size: 13px;
+    }
+    .sprite {
+      width: 100%;
+      max-width: 288px;
+      aspect-ratio: 1;
+      margin: auto;
+      position: relative;
+      overflow: hidden;
+      background: #828da7;
+      image-rendering: pixelated;
+      border-radius: 6px;
+    }
+    .sprite img,
+    .sprite i {
+      position: absolute;
+      display: block;
+      image-rendering: pixelated;
+    }
+    figcaption {
+      padding-top: 6px;
+    }
+    button,
+    select {
+      background: #242f43;
+      border: 1px solid #465573;
+      border-radius: 7px;
+      color: #ecf1fe;
+      font: inherit;
+      padding: 5px 11px;
+      cursor: pointer;
+      max-width: 100%;
+    }
+    button:hover,
+    select:hover {
+      border-color: #bcd2ff;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: auto;
+    }
+    #save,
+    #play {
+      background: #a7e9d5;
+      color: #0f2530;
+      font-weight: 600;
+      border-color: transparent;
+    }
+    input {
+      accent-color: #95e3cb;
+      width: 100%;
+      cursor: pointer;
+    }
+    #pair {
+      flex-wrap: nowrap;
+      margin: 14px 0;
+    }
+    #stamp,
+    code,
+    output {
+      color: #a9e8d6;
+      font:
+        14px ui-monospace,
+        monospace;
+    }
+    #list {
+      display: grid;
+      gap: 5px;
+      max-height: 174px;
+      overflow: auto;
+      margin: 12px 0;
+    }
+    #list button {
+      font-size: 14px;
+      text-align: left;
+    }
+    #list button[aria-pressed='true'] {
+      border-color: #95e3cb;
+      background: #193941;
+    }
+    #crop {
+      position: relative;
+      width: 144px;
+      height: 144px;
+      image-rendering: pixelated;
+      background: #828da7;
+      flex-shrink: 0;
+    }
+    #crop img {
+      width: 100%;
+      height: 100%;
+    }
+    #crop i {
+      position: absolute;
+      background: #37eedbb3;
+    }
+    #crop:after {
+      content: '';
+      position: absolute;
+      inset: 33.333%;
+      outline: 1px solid white;
+    }
+    #proof {
+      align-items: center;
+      margin: 18px 0;
+      justify-content: flex-start;
+    }
+    #proof p {
+      flex: 1;
+      min-width: 135px;
+      margin: 0;
+    }
+    #native {
+      justify-content: flex-start;
+      border-top: 1px solid #36435a;
+      margin-top: 18px;
+      padding-top: 15px;
+    }
+    #native .sprite {
+      margin: 0;
+      flex-shrink: 0;
+    }
+    #native span {
+      font-size: 13px;
+      color: #acbbd4;
+    }
+    small,
+    footer {
+      color: #a6b4cc;
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+    footer {
+      margin-top: 16px;
+    }
+    #decision {
+      margin-top: 12px;
+    }
+    #status {
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+    }
+    #selection {
+      margin: 10px 0;
+      overflow-wrap: anywhere;
+    }
+    #seek {
+      margin-bottom: 12px;
+    }
+    @media (max-width: 540px) {
+      body {
+        padding: 14px 10px;
+      }
+      article,
+      aside {
+        padding: 13px;
+      }
+      h1 {
+        font-size: 24px;
+      }
+    }
+  </style>
+  <header>SPRITELOOM　/　细节权重 <span id="mode"></span></header>
+  <h1 id="heading"></h1>
+  <p id="intro"></p>
+  <nav>
+    <select id="clips" aria-label="动作和方向"></select
+    ><span id="stamp"></span>
+  </nav>
+  <main>
+    <article>
+      <div class="line" id="pair">
+        <figure>
+          <div class="sprite"></div>
+          <figcaption id="left"></figcaption>
+        </figure>
+        <figure>
+          <div class="sprite"></div>
+          <figcaption id="right"></figcaption>
+        </figure>
+      </div>
+      <input id="seek" type="range" min="0" value="0" aria-label="帧号" />
+      <div class="line">
+        <button id="play">原速播放</button>
+        <nav>
+          <button id="prev" aria-label="上一帧">‹</button><button id="next" aria-label="下一帧">›</button>
+        </nav>
+      </div>
+      <div id="native" class="line">
+        <div class="sprite"></div>
+        <div class="sprite"></div>
+        <span>原尺寸 · 同步对照</span>
+      </div>
+      <small id="tip"></small>
+      <div id="proof" class="line">
+        <div id="crop"></div>
+        <p>
+          白框为目标像素，青色标出当前细节。<br /><small>只展示候选首帧的深度采样。点击小图切换标记。</small>
+        </p>
+      </div>
+    </article>
+    <aside>
+      <h2 id="title"></h2>
+      <div id="list"></div>
+      <div id="status"></div>
+      <div id="decision">
+        <div class="line"><label for="weight">细节权重</label><output id="value"></output></div>
+        <input id="weight" type="range" min="1" max="64" value="1" />
+        <p id="estimate"></p>
+        <button id="choose">加入标注</button>
+        <div id="selection"></div>
+        <div class="line"><button id="save">下载改稿 JSON</button><button id="clear">清空</button></div>
+      </div>
+    </aside>
+  </main>
+  <footer id="help"></footer>
+  <!-- prettier-ignore -->
+  <script type="application/json" id="data">__DATA__</script>
+  <script>
+    const {
+      manifest: m,
+      clips,
+      pins,
+      sourceHash,
+      atlas,
+    } = JSON.parse(document.getElementById('data').textContent)
+    const $ = (id) => document.getElementById(id),
+      text = (id, x) => ($(id).textContent = x)
+    const sprites = [...document.querySelectorAll('.sprite')],
+      selected = new Map(),
+      n = m.size
+    const names = {
+      kept: '已有像素',
+      unseen: '未采到',
+      blocked: '无可用格',
+      size: '面积不符',
+      spread: '分布过散',
+      weight: '权重不足',
+      conflict: '位置冲突',
+      changed: '已保留',
+    }
+    let clip,
+      action,
+      dir,
+      t = 0,
+      item,
+      start = 0,
+      playing = false,
+      mark = true
+    text('mode', pins ? '重烘复核' : '候选扫描')
+    text('heading', pins ? '检查权重生效的位置' : '哪些细节值得占一格？')
+    text(
+      'intro',
+      pins
+        ? '左侧还原这次干预前的颜色，右侧读取交付图集。查看遮挡、转向和连续动作。'
+        : '点画面或列表选择候选，拖动权重查看单格试算。标注跟随源模型，在整套动作与方向上生效。',
+    )
+    text('left', pins ? '未加权' : '现有成品')
+    text('right', pins ? '加权结果' : '单格试算 · 仅示例帧')
+    text(
+      'help',
+      pins
+        ? '用 revise 撤销或重新扫描。更换标注后请重新复核形变。'
+        : '下载后用 loom revise 传入扫描目录、改稿 JSON 和新目录。标注会重置工程中的形变复核决定。重新烘焙后再检查冲突和动作。',
+    )
+    $('decision').hidden = !!pins
+    for (const s of sprites.slice(2)) s.style.width = n + 'px'
+    for (const c of clips) $('clips').add(new Option(c.id + ' / ' + c.direction, c.id + '/' + c.direction))
+    function show(sprite, cell, edits, key) {
+      const [x, y, w, h] = cell.rect,
+        [dx, dy] = cell.offset
+      if (!sprite.firstElementChild) {
+        const box = document.createElement('i'),
+          img = new Image()
+        img.src = '../game/atlas.png'
+        box.style.overflow = 'hidden'
+        box.append(img)
+        sprite.append(box)
+      }
+      const box = sprite.firstElementChild,
+        img = box.firstElementChild
+      while (sprite.lastChild !== box) sprite.lastChild.remove()
+      const pct = (v) => (100 * v) / n + '%'
+      const rect = (s, x, y, w, h) =>
+        Object.assign(s.style, { left: pct(x), top: pct(y), width: pct(w), height: pct(h) })
+      rect(box, dx, dy, w, h)
+      Object.assign(img.style, {
+        width: (100 * atlas[0]) / w + '%',
+        height: (100 * atlas[1]) / h + '%',
+        left: (-100 * x) / w + '%',
+        top: (-100 * y) / h + '%',
+      })
+      for (const edit of edits) {
+        const dot = document.createElement('i')
+        rect(dot, edit.x, edit.y, 1, 1)
+        dot.style.background = edit[key]
+        sprite.append(dot)
+      }
+    }
+    function draw() {
+      const f = action.frames[t]
+      $('seek').value = t
+      if (!pins && !playing && item && t !== item.frames[0] - 1) text('right', '定位到示例帧查看试算')
+      else if (!pins) text('right', playing ? '原图回放' : '单格试算 · 仅示例帧')
+      text('stamp', t + 1 + ' / ' + action.frames.length + '　' + f.sourceSeconds.toFixed(3) + ' s')
+      const simulated =
+        !playing && item && t === item.frames[0] - 1 && +$('weight').value >= item.pin.weight ? [item] : []
+      sprites.forEach((s, i) =>
+        show(s, f.cells[dir], i % 2 ? simulated : clip.edits?.[t] || [], i % 2 ? 'after' : 'before'),
+      )
+      if (pins)
+        text(
+          'status',
+          pins.map((p, i) => p.detail + '　×' + p.weight + '　' + names[clip.status[t][i]]).join('\n') +
+            '\n' +
+            clip.edits[t]
+              .map(
+                (e) =>
+                  '(' +
+                  e.x +
+                  ', ' +
+                  e.y +
+                  ')　' +
+                  e.before +
+                  ' → ' +
+                  e.after +
+                  '\n' +
+                  e.hits +
+                  ' / ' +
+                  e.visible +
+                  ' 票，至少 ×' +
+                  e.minimum,
+              )
+              .join('\n'),
+        )
+    }
+    function stop() {
+      playing = false
+      text('play', '原速播放')
+      draw()
+    }
+    function go(i) {
+      playing = false
+      text('play', '原速播放')
+      t = (i + action.frames.length) % action.frames.length
+      draw()
+    }
+    function tick(now) {
+      if (!playing) return
+      let us = (now - start) * 1000
+      if (action.loop) us %= action.durationUs
+      else if (us >= action.durationUs) {
+        go(action.frames.length - 1)
+        return
+      }
+      let i = 0
+      while (i + 1 < action.frames.length && us >= action.frames[i].durationUs)
+        us -= action.frames[i++].durationUs
+      if (i !== t) {
+        t = i
+        draw()
+      }
+      requestAnimationFrame(tick)
+    }
+    $('play').onclick = () => {
+      if (playing) return stop()
+      if (!action.loop && t === action.frames.length - 1) t = 0
+      start = performance.now() - action.frames.slice(0, t).reduce((a, f) => a + f.durationUs, 0) / 1000
+      playing = true
+      text('play', '暂停')
+      draw()
+      requestAnimationFrame(tick)
+    }
+    $('seek').oninput = () => go(+$('seek').value)
+    $('prev').onclick = () => go(t - 1)
+    $('next').onclick = () => go(t + 1)
+    function update() {
+      const w = +$('weight').value
+      text('value', '×' + w)
+      if (item)
+        text(
+          'estimate',
+          '本例至少 ×' +
+            item.pin.weight +
+            '。当前权重达到该组 ' +
+            item.minimums.filter((v) => v <= w).length +
+            ' / ' +
+            item.frames.length +
+            ' 帧的票数要求，尚未检查标注间冲突。',
+        )
+      $('selection').replaceChildren()
+      if (!selected.size) text('selection', '尚未标注')
+      for (const p of selected.values()) {
+        const b = document.createElement('button')
+        b.textContent = p.detail + ' ×' + p.weight + '　×'
+        b.title = '移除此标注 · 允许覆盖 ' + p.over.join('、')
+        b.onclick = () => {
+          selected.delete(p.detail)
+          update()
+        }
+        $('selection').append(b)
+      }
+      $('save').disabled = selected.size === 0
+      text('choose', selected.has(item?.pin.detail) ? '替换此源块的标注' : '加入标注')
+    }
+    if (!pins) {
+      text('tip', '点击附近的细节可定位到示例帧。位置重叠时可在列表中切换。')
+      for (const sprite of sprites.slice(0, 2)) {
+        sprite.style.cursor = 'crosshair'
+        sprite.onclick = (e) => {
+          const b = sprite.getBoundingClientRect()
+          const x = Math.floor((n * (e.clientX - b.left)) / b.width),
+            y = Math.floor((n * (e.clientY - b.top)) / b.height)
+          const nearest = clip.suggestions
+            .flatMap((s, i) => {
+              const k = s.frames.indexOf(t + 1)
+              if (k < 0) return []
+              const [u, v] = s.locations[k]
+              return [{ s, i, d: Math.hypot(x - u, y - v) }]
+            })
+            .sort((a, b) => a.d - b.d)
+            .filter((r) => r.d <= 2)
+          if (!nearest.length) {
+            text('tip', '当前帧这里没有列出的候选，可换帧查看。')
+            return
+          }
+          const { s, i } = nearest[0]
+          pick(s, i)
+          $('list').children[i].scrollIntoView({ block: 'nearest' })
+          text('tip', '附近有 ' + nearest.length + ' 组候选。已跳转到最近一组的示例帧。')
+        }
+      }
+    }
+    function evidence() {
+      const { preview } = item,
+        c = $('crop'),
+        img = new Image()
+      img.src = preview.file.slice('author/'.length)
+      c.replaceChildren(img)
+      if (mark)
+        for (const k of preview.marked) {
+          const d = document.createElement('i'),
+            w = 100 / preview.size
+          Object.assign(d.style, {
+            left: (k % preview.size) * w + '%',
+            top: Math.floor(k / preview.size) * w + '%',
+            width: w + '%',
+            height: w + '%',
+          })
+          c.append(d)
+        }
+    }
+    $('crop').onclick = () => {
+      mark = !mark
+      evidence()
+    }
+    function pick(s, i) {
+      item = s
+      Array.from($('list').children).forEach((b, j) => b.setAttribute('aria-pressed', i === j))
+      $('weight').value = selected.get(s.pin.detail)?.weight ?? s.pin.weight
+      text(
+        'status',
+        '第 ' +
+          s.frames[0] +
+          ' 帧　(' +
+          s.x +
+          ', ' +
+          s.y +
+          ')　' +
+          s.hits +
+          ' / ' +
+          s.visible +
+          ' 票\n' +
+          s.before +
+          ' → ' +
+          s.after +
+          '\n允许覆盖　' +
+          s.pin.over.join('、'),
+      )
+      evidence()
+      update()
+      go(s.frames[0] - 1)
+    }
+    function load() {
+      playing = false
+      text('play', '原速播放')
+      clip = clips[$('clips').selectedIndex]
+      action = m.actions.find((a) => a.id === clip.id)
+      dir = m.directions.findIndex((d) => d.id === clip.direction)
+      $('seek').max = action.frames.length - 1
+      $('list').replaceChildren()
+      item = null
+      $('proof').style.display = clip.suggestions?.length ? 'flex' : 'none'
+      $('decision').hidden = !clip.suggestions?.length && !selected.size
+      $('weight').disabled = $('choose').disabled = !clip.suggestions?.length
+      text('estimate', '')
+      text('status', '')
+      if (pins) text('title', '本帧标注结果')
+      else {
+        text(
+          'title',
+          '候选源块　' +
+            clip.suggestions.length +
+            ' 组' +
+            (clip.omitted || clip.extraGroups ? ' · 已截取' : ''),
+        )
+        clip.suggestions.forEach((s, i) => {
+          const b = document.createElement('button')
+          const icon = new Image()
+          icon.src = s.preview.file.slice('author/'.length)
+          icon.style.cssText =
+            'width:28px;height:28px;vertical-align:middle;image-rendering:pixelated;margin-right:8px'
+          b.append(icon, '(' + s.x + ', ' + s.y + ')　' + s.pin.detail + '　' + s.frames.length + ' 帧')
+          b.onclick = () => pick(s, i)
+          $('list').append(b)
+        })
+        if (clip.suggestions.length) return pick(clip.suggestions[0], 0)
+        text('status', '本动作未找到符合条件的小色块。')
+      }
+      go(0)
+      update()
+    }
+    $('clips').onchange = load
+    $('weight').oninput = () => {
+      update()
+      go(item.frames[0] - 1)
+    }
+    $('choose').onclick = () => {
+      const pin = { ...item.pin, weight: +$('weight').value }
+      if (
+        pin.over.some((id) => selected.has(id)) ||
+        Array.from(selected.values()).some((p) => p.over.includes(pin.detail))
+      )
+        return text('selection', '选中的源块不能互相覆盖。')
+      selected.set(pin.detail, pin)
+      update()
+    }
+    $('clear').onclick = () => {
+      selected.clear()
+      load()
+      update()
+    }
+    $('save').onclick = () => {
+      const edit = { type: 'details', details: { sourceHash, pins: [...selected.values()] } }
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(edit, null, 2)], { type: 'application/json' }))
+      a.download = 'details.json'
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+    }
+    load()
+  </script>
+</html>

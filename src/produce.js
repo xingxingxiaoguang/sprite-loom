@@ -19,6 +19,7 @@ export async function produce(project, plan, file, onClip = () => {}) {
           timeline,
           size: plan.size,
           outline: plan.outline,
+          details: project.details,
           framing: view.framing,
           review,
         })

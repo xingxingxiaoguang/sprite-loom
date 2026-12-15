@@ -1,0 +1,44 @@
+{
+  "source": "library:womgl-formal",
+  "size": 64,
+  "direction": {
+    "id": "main",
+    "yaw": -0.77,
+    "pitch": 0.09
+  },
+  "framing": {
+    "extent": 2.502834337879501,
+    "offset": [
+      -0.005497395071797473,
+      -0.8534978791019525,
+      0.3249398195779356
+    ],
+    "yaw": -0.77,
+    "pitch": 0.09,
+    "size": 64,
+    "sourceHash": "2b608986111df6abb3ad513e7c855131d13196d608362f184cb38ab95e0a3285"
+  },
+  "actions": [
+    {
+      "id": "Idle",
+      "clip": "Idle",
+      "loop": true
+    },
+    {
+      "id": "Walk",
+      "clip": "Walk",
+      "loop": true
+    },
+    {
+      "id": "Wave",
+      "clip": "Wave",
+      "loop": false
+    },
+    {
+      "id": "Roll",
+      "clip": "Roll",
+      "loop": false
+    }
+  ],
+  "details": "scan"
+}

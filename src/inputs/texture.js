@@ -99,6 +99,7 @@ export function textureSampler(geometry, material) {
   // Only read by local traces. Never infer the source by inverting the
   // quantized, lit color. Grayscale and gray-alpha use the first channel.
   sample.size = [width, height]
+  sample.texel = (a, b, c, r, u, w) => address(a, b, c, r, u, w) / stride
   sample.source = (a, b, c, r, u, w) => {
     const k = address(a, b, c, r, u, w)
     const rgb = stride < 3 ? data[k] * 0x010101 : (data[k] << 16) | (data[k + 1] << 8) | data[k + 2]

@@ -14,6 +14,7 @@ export async function bakeCache(cache, camera, options, diagnostic, progress = (
     throw new Error('边缘稳定强度应在 0 到 100 之间')
   const style = innerStyle(settings)
   const inner = style.innerStrength && (style.innerDepth || style.innerCrease) ? style : null
+  if (settings.details) cache = { ...cache, details: settings.details }
   const fit = fitRegions(cache, camera, n)
   const pass = cacheRaster(cache, fit, camera, n, 4, null, inner)
   const raw = [],

@@ -20,11 +20,13 @@ const help = {
     example: 'jobs/action-set.json',
     source: 'file.glb 或 library:<id>',
     fourViews: 'jobs/fox.json 或 jobs/flight.json，direction.ids 按 yaw 递增 90°',
+    details:'填 scan 在 author/details.html 查看丢失的小色块，按源块选择后用 revise 重烘',
     layout: ['grid', 'rows', 'trim'],
     preflight: '省略输出目录只做预检',
     output: 'game/ 可独立分发，author/ 保存本机工程与复核证据',
     edits: [
       { type: 'lock' },
+      { type: 'details', details: 'scan' },
       { type: 'hold', id: 'punch', frame: 15, addUs: 120000 },
       { type: 'poses', id: 'pose', sourceSeconds: [0] },
       { type: 'choice', id: 'bend', direction: 'main', event: 1, choice: 'base' },

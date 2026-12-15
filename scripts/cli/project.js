@@ -1,6 +1,8 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { dirname, join, resolve } from 'node:path'
+import { framePng } from '../../src/delivery/images.js'
+import { detailReport } from '../../src/pipeline/render/details.js'
 import { produce } from '../../src/produce.js'
 import { planProject } from '../../src/inputs/project.js'
 import { impact, revise } from '../../src/inputs/revision.js'
@@ -93,6 +95,17 @@ async function build(project, destination, history, previous, edit) {
     Object.assign(report, { warnings: [], queue: [], reviews: [] })
     const { manifest, png } = await produce(project, plan, file, (result, { id }, { id: direction }) => {
       report.recomputed.push({ id, direction })
+      if (project.details) {
+        report.details ??= []
+        const encode = ({ pixels, marked, w }, i) => {
+          const folder = 'author/' + id + '/' + direction
+          mkdirSync(join(stage, folder), { recursive: true })
+          const file = folder + '/detail-' + (i + 1) + '.png'
+          writeFileSync(join(stage, file), framePng({ pixels }, w))
+          return { file, marked, size: w }
+        }
+        report.details.push({ id, direction, ...detailReport(result.stable.frames, encode) })
+      }
       if (['unsupported', 'insufficient', 'unfitted'].includes(result.recovery.reason))
         report.warnings.push({ id, direction, reason: result.recovery.reason })
       recordReview(result, id, direction, report, stage)
@@ -100,6 +113,23 @@ async function build(project, destination, history, previous, edit) {
     mkdirSync(join(stage, 'game'))
     writeFileSync(join(stage, 'game', manifest.image), png)
     write(join(stage, 'game', 'actions.json'), manifest)
+    if (project.details) {
+      const page = readFileSync(new URL('./details.html', import.meta.url), 'utf8')
+      const header = new DataView(png.buffer, png.byteOffset, png.byteLength)
+      const data = {
+        manifest,
+        atlas: [header.getUint32(16), header.getUint32(20)],
+        clips: report.details,
+        sourceHash: plan.framing.sourceHash,
+        pins: project.details.pins,
+      }
+      report.detailView = 'author/details.html'
+      const json = JSON.stringify(data).replaceAll('<', '\\u003c')
+      writeFileSync(
+        join(stage, report.detailView),
+        page.replace('__DATA__', () => json),
+      )
+    }
     report.pendingReviews = []
     write(join(stage, 'author', 'project.json'), project)
     write(join(stage, 'author', 'report.json'), report)

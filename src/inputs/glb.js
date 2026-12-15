@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { poseSampler, frameAnimations, defaultDirection } from './framing.js'
 import { timeline } from '../timing.js'
 import { format } from '../settings.js'
+import { bindDetails, sourceDigest } from './details.js'
 import { cpuTextures } from './texture.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
@@ -35,6 +36,8 @@ export async function readGLB(bytes) {
 }
 export async function fromGLB(bytes, tag, index, framing, options = format) {
   const data = await readGLB(bytes)
+  const details =
+    options.details === undefined ? null : bindDetails(data, options.details, await sourceDigest(bytes))
   const root = new THREE.Group()
   if (!Number.isSafeInteger(index) || index < 0) throw Error('动画序号无效')
   const clip = data.animations[index]
@@ -72,7 +75,7 @@ export async function fromGLB(bytes, tag, index, framing, options = format) {
   offset.add(data.scene)
   return {
     root,
-    surfaceRef: options.traceSources ? (obj, m) => surfaceRef(data.parser, obj, m) : undefined,
+    surfaceRef: details ?? (options.traceSources ? (obj, m) => surfaceRef(data.parser, obj, m) : undefined),
     animate,
     center: 0,
     yaw: view.yaw,

@@ -115,12 +115,12 @@ function createPass(n, S, meshes, inner, integrate = false) {
 function integrateSlots(grid, detail, n, S) {
   const width = n * S,
     high = n * 16,
-    span = 16 / S
+    span = 4
   for (let k = 0; k < grid.faces.length; k++) {
     const face = grid.faces[k],
       band = grid.bands[k]
     if (!face || !band) continue
-    const start = (Math.floor(k / width) * high + (k % width)) * span
+    const start = (Math.floor(k / width / (S / 4)) * high + Math.floor((k % width) / (S / 4))) * span
     let red = 0,
       green = 0,
       blue = 0,

@@ -85,6 +85,9 @@ test('job-relative GLB and named clip work, failures do not discard completed wo
   const result = run(['bake', '-', 'out'], 1, job)
   assert.equal(result.completed, 1)
   assert.equal(result.errors[0].id, 'bad')
+  assert.equal(result.warnings[0].reason, 'unknown-loop')
+  assert.equal(JSON.parse(read('out/ok/settings.json')).loop, null)
+  assert.equal(JSON.parse(read('out/report.json')).clips[0].metrics.silhouette.pairs, 23)
   assert.equal(JSON.parse(read('out/ok/settings.json')).clipIndex, 0)
   assert.ok(run(['bake', '-', 'out'], 1, job).error.includes('已存在'))
   const replay = JSON.parse(read('out/replay.json'))
@@ -173,4 +176,28 @@ test('surface tracing works without the library, respects file paths and rejects
   ]) {
     assert.match(run(['trace', '-'], 1, { ...manual, ...extra }).error, reason)
   }
+})
+
+test('file tasks, traces and ZIP share authored times including one-pose actions', async (t) => {
+  const { dir, run, read } = scratch(t)
+  writeFileSync(join(dir, 'actor.glb'), new Uint8Array(await skinFixture()))
+  const input = { source: 'actor.glb', clip: 0, frames: 3, loop: false, includeEnd: true }
+  const durationsUs = [400000, 550000, 125000]
+  const job = { clips: [{ ...input, id: 'held', durationsUs }] }
+  const result = run(['bake', '-', 'out'], 0, job)
+  assert.equal(result.completed, 1)
+  const settings = JSON.parse(read('out/held/settings.json'))
+  assert.deepEqual(settings.durationsUs, durationsUs)
+  assert.equal(settings.durationUs, 1075000)
+  assert.deepEqual(settings.sourceSeconds, [0, settings.duration / 2, settings.duration])
+  const trace = run(['trace', '-'], 0, { ...input, points: [{ frame: 1, x: 32, y: 32 }] })
+  assert.deepEqual(trace.sourceSeconds, settings.sourceSeconds)
+  assert.deepEqual(
+    trace.traces[0].targets.map((t) => t.frame),
+    [2],
+  )
+  const solo = run(['trace', '-'], 0, { ...input, frames: 1, points: [{ frame: 1, x: 32, y: 32 }] })
+  assert.deepEqual(solo.traces[0].targets, [])
+  run(['bake', result.replay, 'again'])
+  assert.deepEqual(read('out/held/sequence.zip'), read('again/held/sequence.zip'))
 })

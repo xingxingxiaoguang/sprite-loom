@@ -81,6 +81,7 @@ export async function resolveInput({ source, clip, action = 'motion', sharedView
       action,
       file,
       clipIndex,
+      loop: entry?.clips[clipIndex]?.loop,
       ...(entry && sharedView !== false ? { framing: entry.framing } : {}),
     },
   }

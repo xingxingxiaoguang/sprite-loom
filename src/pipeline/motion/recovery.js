@@ -40,10 +40,10 @@ export function detectPulses({ positions, topology }, camera, n) {
 // affected, the new fit on ordinary poses must be accepted as a unit.
 export function decisionScope(count, total) {
   if (count * 2 >= total) return null
-  return count * 4 > total ? 'loop' : 'segment'
+  return count * 4 > total ? 'clip' : 'segment'
 }
 
-export function recover(cache, camera, n, reference, projected, inner) {
+export function recover(cache, camera, n, reference, projected, inner, loop) {
   const { detected } = detectPulses(cache, camera, n)
   const fallback = (reason) => ({ base: projected, info: { detected, reason } })
   if (!detected.length) return fallback('clean')
@@ -57,7 +57,7 @@ export function recover(cache, camera, n, reference, projected, inner) {
     normals: good.map((i) => cache.normals[i]),
   }
   const fit = fitRegions(normal, camera, n, cache.positions[0])
-  if (!fit.groups && scope === 'loop') return fallback('unfitted')
+  if (!fit.groups && scope === 'clip') return fallback('unfitted')
   const raster = cacheRaster(normal, fit, camera, n, 4, reference.faces, inner)
   const samples = projected.slice()
   good.forEach((original, i) => {
@@ -69,10 +69,17 @@ export function recover(cache, camera, n, reference, projected, inner) {
     fit,
     inner,
     firstClean: good[0],
+    loop,
     detected,
   })
-  const info = { detected, reason: scope, groups: fit.groups, coverage: fit.coverage }
   const runs = proposal.events
+  const info = {
+    detected,
+    reason: scope,
+    groups: fit.groups,
+    coverage: fit.coverage,
+    runs: runs.map(({ frames, status }) => ({ frames, status })),
+  }
   if (scope === 'segment') {
     if (runs.every((e) => e.status === 'unavailable'))
       return { base: samples, info: { ...info, reason: 'unsupported' } }
@@ -80,7 +87,7 @@ export function recover(cache, camera, n, reference, projected, inner) {
   }
   const event = {
     frames: detected.map((t) => t + 1),
-    runs: runs.map(({ frames, status }) => ({ frames, status })),
+    runs: info.runs,
     correctedFrames: runs.filter((e) => e.status !== 'unavailable').flatMap((e) => e.frames),
     evidence: runs.flatMap((e) => e.evidence),
     status: runs.every((e) => e.status === 'auto') ? 'auto' : 'review',

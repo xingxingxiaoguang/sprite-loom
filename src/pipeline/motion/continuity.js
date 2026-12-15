@@ -1,3 +1,4 @@
+import { neighbor } from '../../timing.js'
 import { cacheRaster } from '../render/raster.js'
 
 // Infer a single translation, never a new pose. The coordinate-wise median
@@ -87,13 +88,14 @@ function render(cache, camera, n, reference, fit, t, proposals, inner) {
 }
 
 // One event can straddle the last and first frames of a looping clip.
-export function runs(indices, T) {
+export function runs(indices, T, loop = true) {
   const set = new Set(indices)
   const groups = []
+  if (set.size === T) return [Array.from({ length: T }, (_, i) => i)]
   for (const t of indices) {
-    if (set.has((t + T - 1) % T)) continue
+    if (set.has(neighbor(t, -1, T, loop))) continue
     const frames = []
-    for (let i = t; set.has(i); i = (i + 1) % T) frames.push(i)
+    for (let i = t; set.has(i); i = neighbor(i, 1, T, loop)) frames.push(i)
     groups.push(frames)
   }
   return groups
@@ -105,7 +107,7 @@ export function proposeContinuity(cache, camera, n, reference, recovery) {
   for (let k = 0; k < fit.ids.length; k++) members[fit.ids[k]]?.push(k)
   const pixel = (camera.right - camera.left) / (n * camera.zoom)
   const samples = recovery.samples.slice()
-  const events = runs(recovery.detected, cache.positions.length).map((indices) => {
+  const events = runs(recovery.detected, cache.positions.length, recovery.loop).map((indices) => {
     const evidence = []
     let available = true,
       automatic = true
@@ -127,7 +129,8 @@ export function proposeContinuity(cache, camera, n, reference, recovery) {
         if (plausible) proposals.push({ ...measurement, group })
         if (!measurement.automatic) automatic = false
       }
-      if (proposals.length) samples[t] = render(cache, camera, n, reference, fit, t, proposals, recovery.inner)
+      if (proposals.length)
+        samples[t] = render(cache, camera, n, reference, fit, t, proposals, recovery.inner)
       else available = false
     }
     if (!available) for (const t of indices) samples[t] = recovery.samples[t]

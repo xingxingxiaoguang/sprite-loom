@@ -125,7 +125,7 @@ export function createPreview() {
       const row = out.parentElement
       row.querySelector('span').textContent = local ? clip.diagnostic.label + '变化' : '剪影变化'
       row.querySelector('em')?.remove()
-      row.title = ''
+      row.title = '按 ' + stream.pairs + ' 对相邻帧计算'
       if (local) {
         const label = document.createElement('em')
         label.textContent = '正常帧 ' + (metric.normal?.toFixed(2) ?? '—')
@@ -141,7 +141,11 @@ export function createPreview() {
       }
       return metric.mean
     })
-    $('diff').title = '粉色标出与上一帧不同的' + (local ? clip.diagnostic.label + ' RGBA' : '剪影') + '像素'
+    $('diff').title =
+      (clip.timeline.loop ? '含首尾接缝。' : '仅比较段内相邻帧。') +
+      '粉色标出与上一帧不同的' +
+      (local ? clip.diagnostic.label + ' RGBA' : '剪影') +
+      '像素'
     const delta = right - left
     const pct = left ? Math.abs(delta / left) * 100 : Infinity
     const change = pct > 150 ? Math.abs(delta).toFixed(2) + ' px' : pct.toFixed(1) + '%'

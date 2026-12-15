@@ -1,3 +1,5 @@
+import { neighbor } from '../../timing.js'
+
 // Collect one directed boundary between each pair of adjacent output cells.
 // Positive means the second cell is behind the first. Only the farther side
 // receives ink, so a thin foreground limb keeps its original width.
@@ -36,7 +38,8 @@ export function innerEdges(depth, normals, n, S, depthScale, style) {
         if (normals && score < creaseWeight) {
           const a = i * 3
           const b = j * 3
-          const dot = normals[a] * normals[b] + normals[a + 1] * normals[b + 1] + normals[a + 2] * normals[b + 2]
+          const dot =
+            normals[a] * normals[b] + normals[a + 1] * normals[b + 1] + normals[a + 2] * normals[b + 2]
           score = Math.max(score, creaseWeight * clamp((0.52 - dot) / 0.52))
         }
         if (score > Math.abs(best)) best = delta < 0 ? -score : score
@@ -84,14 +87,14 @@ function weights({ edges, color }, mask, n, adaptive) {
   return ink
 }
 
-export function innerPaint(samples, masks, tracks, n, style) {
+export function innerPaint(samples, masks, tracks, n, style, loop = false) {
   const ink = samples.map((s, t) => weights(s, masks[t], n, style.innerAdaptive))
   const custom = style.innerColor !== 'auto'
   const rgb = custom ? parseInt(style.innerColor.slice(1), 16) : 0
   const labels = samples.map((s) => s.regions ?? s.owner)
 
   // Only damp weak, isolated evidence. Never drag a line into a different
-  // pose, across a reveal or from the end of an action to its beginning.
+  // pose or across a reveal. Only confirmed loops share a seam.
   function supported(t, k, other) {
     if (!ink[other]) return false
     const id = labels[t][k] - 1
@@ -105,10 +108,12 @@ export function innerPaint(samples, masks, tracks, n, style) {
   }
 
   return (pixels, t) => {
+    const prior = neighbor(t, -1, samples.length, loop),
+      next = neighbor(t, 1, samples.length, loop)
     for (let k = 0; k < pixels.length; k++) {
       let w = ink[t][k]
       if (!w) continue
-      if (w < 0.75 && samples.length > 1 && !supported(t, k, t - 1) && !supported(t, k, t + 1))
+      if (w < 0.75 && samples.length > 1 && !supported(t, k, prior) && !supported(t, k, next))
         w *= 0.5 + (0.5 * w) / 0.75
       const mix = (w * style.innerStrength) / 100
       const c = pixels[k]

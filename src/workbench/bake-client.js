@@ -51,6 +51,7 @@ export function createBakeClient({ onStart, onDone, onFailure }) {
         r.n + ' × ' + r.n + ' px · ' + r.T + ' 帧 · ' + r.vertices.toLocaleString() + ' 顶点'
       if (next.model === 'glb' && r.duration && next.action === 'motion')
         $('summary').textContent += ' · ' + r.duration.toFixed(2) + ' s'
+      if (r.timeline.loop === null) $('summary').textContent += ' · 循环待确认，按段内计算'
       $('summary').dataset.base = $('summary').textContent
 
       onDone(input, r)

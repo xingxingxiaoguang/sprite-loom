@@ -26,7 +26,7 @@ for (const { actions, hits } of pairs) {
       const input = await stressInput({ hits: hits.slice(0, count) })
       const r = await bake({ ...options, action })
       assert.deepEqual(r.recovery.detected, input.hits)
-      assert.equal(r.review.scope, count === 6 ? 'segment' : 'loop')
+      assert.equal(r.review.scope, count === 6 ? 'segment' : 'clip')
       assert.ok(r.review.events.every((e) => e.status === 'auto'))
       assert.deepEqual(r.stable.region.changes, score(visorReference(input), input).switches)
       assert.deepEqual(r.stable.region.changes.filter(Boolean), Array(actions[1] === 'hold' ? 2 : 4).fill(8))
@@ -55,7 +55,7 @@ test('rotating the loop preserves a contiguous burst across the seam and leaves 
 })
 test('a strict clean majority is required before refitting', () => {
   for (const count of [12, 13, 24]) assert.equal(decisionScope(count, 24), null)
-  assert.equal(decisionScope(11, 24), 'loop')
+  assert.equal(decisionScope(11, 24), 'clip')
   assert.equal(decisionScope(6, 24), 'segment')
 })
 test('one choice covers all poses and rejects unrelated recipes', async () => {

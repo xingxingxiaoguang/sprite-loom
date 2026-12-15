@@ -1,6 +1,7 @@
-import { format, sizes, sheetLayout } from '../settings.js'
+import { timeline } from '../timing.js'
+import { format, sizes, checkSheet } from '../settings.js'
 import { readGLB } from './glb.js'
-import { bufferLimit, captureBytes } from './cache.js'
+import { captureBytes } from './cache.js'
 import { canvasReference, frameAnimations } from './framing.js'
 
 function fields(value, allowed) {
@@ -13,10 +14,11 @@ function checkId(id) {
 }
 
 function select(animations, item) {
-  fields(item, ['id', 'clip', 'loop', 'frames'])
+  fields(item, ['id', 'clip', 'loop', 'frames', 'includeEnd', 'sourceSeconds', 'durationsUs'])
   const { id, clip, loop, frames = format.frames } = item
   checkId(id)
-  if (typeof loop !== 'boolean') throw Error('请明确指定 loop 为 true 或 false')
+  if (typeof loop !== 'boolean')
+    throw Error('动作文件未提供可靠的循环标记，请确认可首尾相接时填 loop: true，单次填 false')
   if (!Number.isSafeInteger(frames) || frames <= 0) throw Error('frames 应为正整数')
   let clipIndex = clip
   if (typeof clip === 'string') {
@@ -27,20 +29,34 @@ function select(animations, item) {
   if (!Number.isSafeInteger(clipIndex) || clipIndex < 0 || clipIndex >= animations.length)
     throw Error('clip 需要原动作名或从 0 开始的有效序号')
   const { name, duration } = animations[clipIndex]
-  const durationUs = Math.round(duration * 1e6)
-  if (!Number.isSafeInteger(durationUs) || durationUs < frames) throw Error('动作时长无法分配给这些帧')
-  return { id, clipIndex, name, loop, frames, duration, durationUs }
+  return { id, clipIndex, name, loop, frames, duration }
 }
 
 // Preflight and production use the very same selection, clock and view.
 export async function planProject(project, file) {
-  fields(project, ['source', 'size', 'direction', 'actions'])
+  fields(project, ['source', 'size', 'direction', 'actions', 'framing', 'pivot', 'outline'])
   const { size = format.size, direction = { id: 'main', yaw: -0.25, pitch: 0.12 } } = project
   fields(direction, ['id', 'yaw', 'pitch'])
   checkId(direction.id)
   const { yaw, pitch } = direction
   if (![yaw, pitch].every(Number.isFinite)) throw Error('yaw 和 pitch 需要有限弧度值')
   if (!sizes.includes(size)) throw Error('size 可选 ' + sizes)
+  const { framing: locked, pivot = [0, 0, 0], outline = false } = project
+  const vector = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)
+  if (!vector(pivot)) throw Error('pivot 需指定三个有限的模型空间坐标')
+  if (typeof outline !== 'boolean') throw Error('outline 应为布尔值')
+  if (locked !== undefined) {
+    fields(locked, ['yaw', 'pitch', 'extent', 'offset', 'size'])
+    if (
+      locked.yaw !== yaw ||
+      locked.pitch !== pitch ||
+      locked.size !== size ||
+      !vector(locked.offset) ||
+      !Number.isFinite(locked.extent) ||
+      locked.extent <= 0
+    )
+      throw Error('锁定取景需匹配原方向、尺寸和有效范围，请重新确认 framing')
+  }
   if (!Array.isArray(project.actions) || !project.actions.length) throw Error('actions 至少需要一个动作')
   const { scene, animations } = await readGLB(file)
   let vertices = 0
@@ -65,9 +81,35 @@ export async function planProject(project, file) {
   if (errors.length) return { ok: false, actions, errors }
   // An arbitrary frame count must be checked before evaluating all poses.
   const total = actions.reduce((sum, a) => sum + a.frames, 0)
-  const { columns, rows } = sheetLayout(total)
-  if (columns * rows * size * size * 4 > bufferLimit) throw Error('图集像素超过 192 MiB，请减少帧数或尺寸')
-  const selections = actions.map(({ clipIndex, frames }) => ({ clip: animations[clipIndex], frames }))
-  const { framing } = frameAnimations(scene, [yaw, pitch], selections)
-  return { ok: true, size, direction, framing, ...canvasReference(framing, size), actions, errors }
+  checkSheet(size, total)
+  for (const [i, a] of actions.entries()) {
+    try {
+      a.plan = timeline(a.duration, { ...project.actions[i], frames: a.frames })
+      a.durationUs = a.plan.durationUs
+    } catch (error) {
+      errors.push({ id: a.id, error: error.message })
+    }
+  }
+  if (errors.length) return { ok: false, actions, errors }
+  const selections = actions.map(({ clipIndex, frames, plan, id }) => ({
+    clip: animations[clipIndex],
+    frames,
+    plan,
+    id,
+  }))
+  const shot = frameAnimations(scene, [yaw, pitch], selections, { locked, size, outline })
+  const framing = { ...shot.framing, size }
+  const anchor = { point: pivot, canvas: canvasReference(framing, size, pivot).origin }
+  return {
+    ok: true,
+    size,
+    direction,
+    framing,
+    locked: !!locked,
+    outline,
+    pivot: anchor,
+    ...canvasReference(framing, size),
+    actions,
+    errors,
+  }
 }

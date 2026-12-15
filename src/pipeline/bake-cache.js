@@ -28,7 +28,8 @@ export async function bakeCache(cache, camera, options, diagnostic, progress = (
     progress(0.15 + (0.55 * (t + 1)) / T)
   }
   const ref = weight.indexOf(Math.max(...weight))
-  const context = { tracks: fit.tracks, n, outline, diagnostic }
+  const loop = options.loop === undefined ? settings.model !== 'glb' : options.loop === true
+  const context = { loop, tracks: fit.tracks, n, outline, diagnostic }
   const result = {
     raw: renderFrames(raw, context),
     offsets: fit.tracks.map((f) => f[ref]),
@@ -41,7 +42,7 @@ export async function bakeCache(cache, camera, options, diagnostic, progress = (
     diagnostic,
   }
   const recovery = protect
-    ? recover(cache, camera, n, fit, projected, inner)
+    ? recover(cache, camera, n, fit, projected, inner, loop)
     : { base: projected, info: { reason: 'disabled', detected: [] } }
   progress(0.92)
   result.recovery = recovery.info
@@ -52,10 +53,10 @@ export async function bakeCache(cache, camera, options, diagnostic, progress = (
   if (candidate) {
     const alternative = renderFrames(candidate, output)
     if (
-      recovery.scope === 'loop' &&
+      recovery.scope === 'clip' &&
       alternative.frames.every((f, t) => f.pixels.every((v, k) => v === original.frames[t].pixels[k]))
     ) {
-      result.recovery = { reason: 'identical', detected: recovery.info.detected }
+      result.recovery = { reason: 'identical', detected: recovery.info.detected, runs: recovery.info.runs }
     } else {
       const review = await makeReview(settings, recovery, original, alternative)
       if (settings.review) review.events = choicesFor(review, settings.review)

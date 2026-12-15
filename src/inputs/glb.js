@@ -1,4 +1,7 @@
 import * as THREE from 'three'
+import { poseSampler } from './framing.js'
+import { timeline } from '../timing.js'
+import { format } from '../settings.js'
 import { cpuTextures } from './texture.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
@@ -22,20 +25,21 @@ export async function readGLB(bytes) {
   if (!count || count > 120000) throw new Error('需要包含 1 到 12 万个三角面的 GLB')
   return data
 }
-export async function fromGLB(bytes, tag, index, framing) {
+export async function fromGLB(bytes, tag, index, framing, options = format) {
   const data = await readGLB(bytes)
   const root = new THREE.Group()
   if (!Number.isSafeInteger(index) || index < 0) throw Error('动画序号无效')
   const clip = data.animations[index]
   if (!clip && index !== 0) throw Error('动画序号超出范围')
-  const mixer = new THREE.AnimationMixer(data.scene)
-  if (clip) mixer.clipAction(clip).play()
-  const animate = (t) => {
-    if (clip) mixer.setTime((clip.duration * t) / tau)
+  const animated = clip && tag === 'motion'
+  const plan = animated ? (options.timeline ?? timeline(clip.duration, options)) : undefined
+  const sampler = clip && poseSampler(data.scene, clip)
+  const animate = (t, seconds) => {
+    if (clip) sampler.seek(seconds ?? (clip.duration * t) / tau)
   }
   const boxAll = new THREE.Box3()
-  for (let i = 0; i < (clip && tag === 'motion' ? 12 : 1); i++) {
-    animate((i * tau) / 12)
+  for (const seconds of plan?.sourceSeconds ?? [0]) {
+    animate(0, seconds)
     boxAll.union(new THREE.Box3().setFromObject(data.scene, true))
   }
   animate(0)
@@ -70,6 +74,7 @@ export async function fromGLB(bytes, tag, index, framing) {
     extent: view.extent,
     auto,
     duration: clip?.duration,
+    timeline: plan,
     clips: data.animations.map((a, i) => a.name || '动画 ' + (i + 1)),
     clip: clip?.name || Boolean(clip),
   }

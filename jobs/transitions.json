@@ -1,0 +1,10 @@
+{
+  "source": "../assets/generated/public/library/womgl-adventurer-2_75.glb",
+  "size": 64,
+  "direction": { "id": "main", "yaw": -0.77, "pitch": 0.09 },
+  "actions": [
+    { "id": "run", "clip": "Run", "loop": true },
+    { "id": "punch", "clip": "Punch_Right", "loop": false, "includeEnd": true },
+    { "id": "idle", "clip": "Idle", "loop": true }
+  ]
+}

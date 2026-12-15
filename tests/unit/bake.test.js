@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { bake } from '../../src/bake.js'
-import { solveLoop, paint } from '../../src/pipeline/render/output.js'
+import { solveMask, paint } from '../../src/pipeline/render/output.js'
 import { skinFixture } from '../fixtures/skin-fixture.js'
 const base = {
   model: 'sprout',
@@ -29,7 +29,7 @@ test('closed loop energy agrees with brute force including the wraparound transi
     }
     let best = Infinity
     for (let i = 0; i < 1 << c.length; i++) best = Math.min(best, energy(c.map((_, j) => (i >> j) & 1)))
-    assert.ok(Math.abs(best - energy(solveLoop(c, penalty))) < 1e-6)
+    assert.ok(Math.abs(best - energy(solveMask(c, penalty))) < 1e-6)
   }
 })
 for (const model of ['sprout', 'airship'])

@@ -53,6 +53,7 @@ async function probe(entry) {
       model: 'glb',
       action: 'motion',
       clipIndex,
+      loop: c.loop,
       framing: entry.framing,
       frames: T,
       size: n,

@@ -1,9 +1,7 @@
-import { sampleTime } from '../timing.js'
+import { bufferLimit } from '../settings.js'
 import { Matrix3, Vector3 } from 'three'
 import { skinnedNormals, localNormal } from './skin.js'
 import { batchesFor } from './materials.js'
-
-export const bufferLimit = 192 * 1024 * 1024
 
 export function captureBytes(count, frames) {
   const bytes = count * 24 * frames
@@ -44,7 +42,10 @@ export function captureGeometry(world, T, progress = () => {}) {
     normal = new Vector3(),
     nm = new Matrix3()
   for (let t = 0; t < T; t++) {
-    world.pose(sampleTime(t, T))
+    world.pose(
+      t / T,
+      world.timeline?.sourceSeconds.length === T ? world.timeline.sourceSeconds[t] : undefined,
+    )
     const p = new Float32Array(count * 3),
       v = new Float32Array(count * 3)
     for (const { obj, layout, skin } of sources) {

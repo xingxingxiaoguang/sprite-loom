@@ -12,6 +12,8 @@ export async function makeReview(options, { scope, events }, base, candidate) {
   const schema = 'spriteloom.review'
   const { model, action, size, frames, file, outline, edgeStrength, protect } = options
   const source = { model, action, size, frames, outline, edgeStrength, protect, ...innerStyle(options) }
+  source.loop = options.loop ?? (model === 'glb' ? null : true)
+  if (options.timeline) source.sourceSeconds = options.timeline.sourceSeconds
   if (file) {
     source.asset = await digest(file)
     source.clipIndex = options.clipIndex ?? 0
@@ -54,7 +56,7 @@ export function choicesFor(review, recipe) {
 }
 
 export function selectedSamples({ base, candidate, events, scope }) {
-  if (scope === 'loop') return selected(events[0]) ? candidate : base
+  if (scope === 'clip') return selected(events[0]) ? candidate : base
   const accepted = events.filter(selected)
   if (!accepted.length) return base
   if (accepted.length === events.length) return candidate
@@ -86,7 +88,7 @@ export function previewChoice(clip, index, choice) {
 
 export function outputStats(clip) {
   const { recovery, review } = clip
-  const refit = recovery.groups !== undefined && (review?.scope !== 'loop' || selected(review.events[0]))
+  const refit = recovery.groups !== undefined && (review?.scope !== 'clip' || selected(review.events[0]))
   const { groups, coverage } = refit ? recovery : clip
   return {
     groups,

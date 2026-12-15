@@ -16,7 +16,10 @@ export function innerStyle(options) {
       throw Error(key + ' 应为 0 到 100 之间的数字')
   }
   if (typeof style.innerAdaptive !== 'boolean') throw Error('innerAdaptive 应为 true 或 false')
-  if (style.innerColor !== 'auto' && (typeof style.innerColor !== 'string' || !/^#[\da-f]{6}$/i.test(style.innerColor)))
+  if (
+    style.innerColor !== 'auto' &&
+    (typeof style.innerColor !== 'string' || !/^#[\da-f]{6}$/i.test(style.innerColor))
+  )
     throw Error('innerColor 应为 auto 或 #RRGGBB')
   style.innerColor = style.innerColor.toLowerCase()
   return style
@@ -28,4 +31,12 @@ export const frameCounts = [12, 24, 36, 48, 60]
 export function sheetLayout(count) {
   const columns = Math.ceil(Math.sqrt(count))
   return { columns, rows: Math.ceil(count / columns) }
+}
+
+export const bufferLimit = 192 * 1024 * 1024
+export function checkSheet(size, frames) {
+  if (!sizes.includes(size)) throw Error('size 可选 ' + sizes)
+  if (!Number.isSafeInteger(frames) || frames <= 0) throw Error('frames 应为正整数')
+  const { columns, rows } = sheetLayout(frames)
+  if (columns * rows * size * size * 4 > bufferLimit) throw Error('图集像素超过 192 MiB，请减少帧数或尺寸')
 }

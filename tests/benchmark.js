@@ -59,7 +59,7 @@ if (values.full) {
         const r = await bake({ model: 'sprout', action, frames, size })
         const hits = [...r.diagnostic.hits].sort((a, b) => a - b)
         assert.deepEqual(r.recovery.detected, hits, label)
-        assert.equal(r.review.scope, hits.length * 4 > frames ? 'loop' : 'segment', label)
+        assert.equal(r.review.scope, hits.length * 4 > frames ? 'clip' : 'segment', label)
         assert.equal(r.stable.region.normal, 0, label)
         assert.equal(r.stable.clipped, false, label)
         assert.ok(

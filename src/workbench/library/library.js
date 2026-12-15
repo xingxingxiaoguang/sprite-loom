@@ -1,5 +1,5 @@
 import { format } from '../../settings.js'
-import { frameAt } from '../../timing.js'
+import { playhead, timeline } from '../../timing.js'
 import { $ } from '../dom.js'
 import { atlasSpec } from '../../delivery/atlas.js'
 import { zipSync, strToU8 } from 'fflate'
@@ -19,9 +19,7 @@ export function libraryPanel({ install, save }) {
   let records,
     category = '',
     running = !matchMedia('(prefers-reduced-motion: reduce)').matches
-  let cursor = 0,
-    last,
-    animation,
+  let animation,
     loading = false
   const cards = new Set(),
     choices = new Map()
@@ -36,14 +34,17 @@ export function libraryPanel({ install, save }) {
     },
     { root: grid, rootMargin: '128px' },
   )
+  function sync() {
+    const now = performance.now()
+    for (const card of cards) card.clock.run(running && panel.open && !document.hidden, now)
+  }
+  document.addEventListener('visibilitychange', sync)
   function animate(now) {
     if (!panel.open) return
-    if (running && last) cursor += (now - last) / 1000
-    last = now
     for (const card of cards) {
       if (!card.visible || !card.image.complete || !card.image.naturalWidth) continue
-      const { image, ctx, index, entry } = card
-      const frame = frameAt(cursor, entry.clips[index].duration, frames)
+      const { image, ctx, index } = card
+      const { frame } = card.clock.read(now)
       if (card.prev === frame) continue
       card.prev = frame
       ctx.clearRect(0, 0, size, size)
@@ -142,6 +143,9 @@ export function libraryPanel({ install, save }) {
         card.index = Number(select.value)
         card.prev = -1
         const c = entry.clips[card.index]
+        // Cards repeat for browsing regardless of the authored seam.
+        card.clock = playhead(timeline(c.duration, { frames, loop: c.loop }), true)
+        card.clock.run(running && panel.open && !document.hidden, performance.now())
         select.title = c.name + ' · ' + c.duration.toFixed(2) + ' 秒 · ' + (c.loop ? '循环' : '单次')
         button.title = '在工作台打开 ' + name + ' · ' + c.label
       }
@@ -201,7 +205,7 @@ export function libraryPanel({ install, save }) {
       }
       if (!panel.open) return
       if (!cards.size) render()
-      last = undefined
+      sync()
       cancelAnimationFrame(animation)
       animation = requestAnimationFrame(animate)
     } catch {
@@ -216,6 +220,7 @@ export function libraryPanel({ install, save }) {
   panel.onclose = () => {
     revision++
     cancelAnimationFrame(animation)
+    sync()
     if (location.hash === '#library') history.replaceState(null, '', location.pathname + location.search)
   }
   panel.onclick = (e) => {
@@ -226,6 +231,7 @@ export function libraryPanel({ install, save }) {
   $('libPlay').textContent = running ? '暂停' : '播放'
   $('libPlay').onclick = () => {
     $('libPlay').textContent = (running = !running) ? '暂停' : '播放'
+    sync()
   }
   $('libBg').onclick = () => grid.classList.toggle('lightCards')
   $('motionFilter').onchange = render

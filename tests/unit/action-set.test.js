@@ -137,16 +137,73 @@ test('preflight lists invalid references together and never publishes a partial 
 })
 
 test('the action atlas rejects missing, mismatched, clipped and empty frames', () => {
+  const clock = { loop: false, durationUs: 1000000, sourceSeconds: [0], endsUs: [1000000] }
   const plan = {
     size: 32,
-    actions: [{ id: 'roll', name: 'Slide', loop: false, frames: 1, duration: 1, durationUs: 1000000 }],
+    actions: [
+      { id: 'roll', name: 'Slide', loop: false, frames: 1, duration: 1, durationUs: 1000000, plan: clock },
+    ],
   }
   const pixels = new Uint32Array(32 * 32)
-  const clip = { n: 32, clip: 'Slide', duration: 1, stable: { frames: [{ pixels, clipped: false }] } }
+  const clip = {
+    n: 32,
+    clip: 'Slide',
+    duration: 1,
+    timeline: clock,
+    stable: { frames: [{ pixels, clipped: false }] },
+  }
   assert.throws(() => actionSet(plan).finish(), /缺帧/)
   assert.throws(() => actionSet(plan).append({ ...clip, clip: 'Other' }), /不匹配/)
+  for (const timeline of [undefined, { ...clock, sourceSeconds: [1] }, { ...clock, loop: true }])
+    assert.throws(() => actionSet(plan).append({ ...clip, timeline }), /时间不匹配/)
   assert.throws(() => actionSet(plan).append(clip), /roll 第 1 帧为空/)
   pixels[0] = 0xffffffff
   clip.stable.frames[0].clipped = true
   assert.throws(() => actionSet(plan).append(clip), /roll 第 1 帧触边/)
+})
+
+test('authored stops reuse exact poses, single endpoints and a locked camera', async (t) => {
+  const { dir, run } = projectRun(t)
+  writeFileSync(join(dir, 'private.glb'), new Uint8Array(await movingCard()))
+  const single = { id: 'roll', clip: 'Slide', frames: 4, loop: false, includeEnd: true }
+  const input = { ...project, actions: [single], pivot: [1, 0, 0] }
+  const preview = run(['-'], input)
+  const locked = { ...input, framing: preview.framing }
+  const baseline = run(['-', 'base'], locked)
+  const pause = { ...single, durationsUs: [187500, 187500, 687500, 187500] }
+  const held = run(['-', 'held'], { ...locked, actions: [pause] })
+  assert.deepEqual(held.framing, baseline.framing)
+  assert.deepEqual(held.origin, preview.origin)
+  assert.equal(held.actions[0].durationUs, 1250000)
+  assert.deepEqual(held.actions[0].plan.sourceSeconds, [0, 0.25, 0.5, 0.75])
+  const original = readActionSet(join(dir, 'base'))
+  const pack = readActionSet(join(dir, 'held'))
+  const action = pack.action('roll')
+  assert.equal(action.durationUs, 1250000)
+  assert.deepEqual(pack.manifest.pivot.point, [1, 0, 0])
+  assert.ok(Math.abs(pack.manifest.pivot.canvas[0] - pack.manifest.origin[0] - 64 / 5.6) < 1e-8)
+  assert.equal(pack.at('roll', 1062499), action.frames[2])
+  assert.equal(pack.at('roll', 1062500), action.frames[3])
+  const left = []
+  for (const [i, f] of action.frames.entries()) {
+    const pixels = pack.pixels(f)
+    assert.deepEqual(pixels, original.pixels(original.action('roll').frames[i]))
+    left.push((pixels.findIndex((v, k) => k % 4 === 3 && v !== 0) >> 2) % 64)
+  }
+  assert.deepEqual(left, [3, 13, 23, 33])
+  const sparse = run(['-'], {
+    ...locked,
+    actions: [{ ...single, includeEnd: false, frames: 2, sourceSeconds: [0, 0.75] }],
+  })
+  assert.deepEqual(sparse.framing, held.framing)
+  const outlined = { ...project, size: 32, outline: true, direction: { ...project.direction, yaw: 0.63 } }
+  const { framing } = run(['-'], outlined)
+  assert.equal(run(['-'], { ...outlined, framing }).locked, true)
+  const tighter = run(['-'], { ...project, actions: [project.actions[0]] })
+  const failed = run(['-', 'bad'], { ...project, framing: tighter.framing }, 1)
+  assert.match(failed.error, /roll.*第 3 帧.*取景/)
+  assert.equal(existsSync(join(dir, 'bad')), false)
+  assert.match(run(['-'], { ...locked, size: 32 }, 1).error, /size|尺寸/)
+  assert.equal(run(['-'], { ...locked, actions: [{ ...single, loop: true }] }, 1).ok, false)
+  assert.equal(run(['-'], { ...locked, actions: [{ ...single, durationsUs: [10, 0, 1, 1] }] }, 1).ok, false)
 })

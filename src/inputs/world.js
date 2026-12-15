@@ -18,9 +18,9 @@ export function createWorld(obj, action) {
   camera.position.y += center
   camera.lookAt(0, center, 0)
   camera.updateMatrixWorld()
-  function pose(u) {
+  function pose(u, seconds) {
     const t = u * (2 * Math.PI)
-    animate(action === 'motion' ? t : 0)
+    animate(action === 'motion' ? t : 0, seconds)
     if (action === 'turn') root.rotation.y = t
     if (action === 'drift' || (obj.auto && !obj.clip && action === 'motion')) {
       const unit = obj.auto?.extent ?? extent
@@ -36,6 +36,7 @@ export function createWorld(obj, action) {
     clip: obj.clip,
     clips: obj.clips,
     duration: obj.duration,
+    timeline: obj.timeline,
     auto: obj.auto,
   }
 }

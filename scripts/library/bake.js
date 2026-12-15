@@ -35,10 +35,11 @@ async function render(entry, stage) {
       outline: false,
       clipIndex,
     }
-    const r = await bake({ ...settings, framing })
+    const metadata = describeClip(entry, name, data.animations[clipIndex].duration)
+    const r = await bake({ ...settings, framing, loop: metadata.loop })
     const b = r.stable
     if (r.clip !== name) throw Error(entry.id + ' invalid clip ' + name)
-    clips.push(describeClip(entry, name, r.duration))
+    clips.push(metadata)
     const unique = new Set()
     let min = Infinity,
       max = 0,
@@ -69,6 +70,7 @@ async function render(entry, stage) {
       oldExtent: r.auto.extent,
       oldOffset: r.auto.offset,
       coverage: +r.coverage.toFixed(4),
+      pairs: b.pairs,
       raw: +r.raw.mean.toFixed(2),
       stable: +b.mean.toFixed(2),
       changedFrames: b.frames.filter((f, i) => !f.pixels.every((v, k) => v === r.raw.frames[i].pixels[k]))

@@ -30,14 +30,14 @@ export function createReviewPanel(player, onChange) {
     }
     refresh()
   }
-  function loopReview() {
-    return clip?.review?.scope === 'loop'
+  function wholeReview() {
+    return clip?.review?.scope === 'clip'
   }
   function navigation() {
-    return loopReview() ? clip.review.events[0].runs : clip.review.events
+    return wholeReview() ? clip.review.events[0].runs : clip.review.events
   }
   function decisionIndex() {
-    return loopReview() ? 0 : activeEvent
+    return wholeReview() ? 0 : activeEvent
   }
   $('locateHit').onclick = () => {
     const hits = clip.recovery.detected
@@ -45,7 +45,7 @@ export function createReviewPanel(player, onChange) {
     player.jump(hits.find((i) => i > player.current()) ?? hits[0])
   }
   function reviewPanel() {
-    const whole = loopReview()
+    const whole = wholeReview()
     const { groups, coverage } = outputStats(clip)
     $('groups').textContent = groups
     $('coverage').textContent = (coverage * 100).toFixed(1) + '%'

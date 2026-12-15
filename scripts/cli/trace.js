@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { makeScene } from '../../src/bake.js'
 import { captureGeometry } from '../../src/inputs/cache.js'
 import { traceSurface } from '../../src/pipeline/render/trace.js'
-import { format, sizes, frameCounts } from '../../src/settings.js'
+import { format, checkSheet } from '../../src/settings.js'
 import { resolveInput } from './sources.js'
 
 export async function traceJob(file) {
@@ -22,16 +22,27 @@ export async function traceJob(file) {
     'votes',
     'points',
     'loop',
+    'includeEnd',
+    'sourceSeconds',
   ]
   if (!job || typeof job !== 'object' || Array.isArray(job)) throw Error('跟踪任务必须为 JSON 对象')
   for (const key of Object.keys(job)) if (!fields.includes(key)) throw Error('未知字段 ' + key)
   const { size, frames, loop, points, space = 'raw', anchor = 'geometry', sharedView } = { ...format, ...job }
-  if (!sizes.includes(size) || !frameCounts.includes(frames))
-    throw Error('size 可选 ' + sizes + '。frames 可选 ' + frameCounts)
+  checkSheet(size, frames)
+  if (typeof loop !== 'boolean') throw Error('loop 必须显式指定 true 或 false')
   if (sharedView !== undefined && typeof sharedView !== 'boolean')
     throw Error('sharedView 应为 true 或 false')
   const { options, source } = await resolveInput(job, base)
-  const world = await makeScene({ ...options, frames, size })
+  if (options.model !== 'glb' && (job.sourceSeconds !== undefined || job.includeEnd !== undefined))
+    throw Error('自定源时刻仅适用于 GLB 内置动画')
+  const world = await makeScene({
+    ...options,
+    frames,
+    size,
+    loop,
+    includeEnd: job.includeEnd,
+    sourceSeconds: job.sourceSeconds,
+  })
   const cache = captureGeometry(world, frames)
   const traces = traceSurface(cache, world.camera, { size, loop, points, space, anchor, votes: job.votes })
   const asset = options.file
@@ -45,6 +56,7 @@ export async function traceJob(file) {
     clip: world.clip,
     clipIndex: options.clipIndex,
     framing: options.framing ?? world.auto,
+    sourceSeconds: world.timeline?.sourceSeconds,
     size,
     frames,
     loop,

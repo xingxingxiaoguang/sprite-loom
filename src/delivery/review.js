@@ -1,3 +1,4 @@
+import { neighbor } from '../timing.js'
 import { strToU8, zipSync } from 'fflate'
 import { previewChoice } from '../pipeline/review.js'
 import { pad, comparisonPng } from './images.js'
@@ -7,14 +8,19 @@ import { pad, comparisonPng } from './images.js'
 export function* reviewPages(clip) {
   const { review, T } = clip
   if (!review) return
-  const whole = review.scope === 'loop'
+  const loop = review.source.loop === true && T > 1
+  const whole = review.scope === 'clip'
   for (const [index, event] of review.events.entries()) {
     const base = previewChoice(clip, index, 'base')
     const candidate = previewChoice(clip, index, 'candidate')
     const range = whole ? Array.from({ length: T }, (_, i) => i + 1) : event.frames
     for (let start = 0; start < range.length; start += 5) {
       const core = range.slice(start, start + 5)
-      const frames = [((core[0] + T - 2) % T) + 1, ...core, (core.at(-1) % T) + 1]
+      const frames = [...core]
+      const previous = neighbor(core[0] - 1, -1, T, loop)
+      const next = neighbor(core.at(-1) - 1, 1, T, loop)
+      if (previous !== null) frames.unshift(previous + 1)
+      if (next !== null) frames.push(next + 1)
       const page = start / 5 + 1
       const name = 'event-' + pad(index + 1) + '-' + pad(page) + '.png'
       yield { index, event, page, name, frames, base, candidate }
@@ -27,7 +33,7 @@ const guide = `SpriteLoom · 形变复核
 review.json 使用从 1 开始的帧号。只改 events 中的 choice 字段。
 auto 沿用自动判断，candidate 采用候选，base 保留原样。状态为 unavailable 时不能强制采用。
 scope 为 segment 时，每个片段单独决定，对照时其余片段保持当前选择。
-scope 为 loop 时，查看全部图页和接缝。只改 events[0].choice，决定作用于整段，runs 用于定位。
+scope 为 clip 时，查看全部图页。只有 source.loop 为 true 时才检查首尾接缝。只改 events[0].choice，决定作用于整段，runs 用于定位。
 在工作台「载入决定」中打开修改后的 review.json。仅适用于匹配的输入与设置。
 `
 

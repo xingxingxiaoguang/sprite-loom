@@ -17,14 +17,16 @@ export async function runProject(path, destination) {
   const bundle = actionSet(plan),
     warnings = [],
     queue = []
-  for (const { id, clipIndex, frames } of plan.actions) {
+  for (const { id, clipIndex, frames, plan: clock } of plan.actions) {
     const result = await bake({
       model: 'glb',
       action: 'motion',
       file,
       clipIndex,
       frames,
+      timeline: clock,
       size: plan.size,
+      outline: plan.outline,
       framing: plan.framing,
     })
     bundle.append(result)

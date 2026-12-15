@@ -66,7 +66,8 @@ for (const [i, e] of entries.entries()) {
     tracks.add(key.digest('hex'))
     const m = r.metrics[index]
     assert.ok(m.min > 0 && m.margin > 0 && m.unique > 1, e.id + ' invalid frames in ' + c.name)
-    assert.ok(m.min > 0 && m.margin > 0 && m.unique > 1)
+    assert.equal(m.pairs, e.clips[index].loop ? T : T - 1, e.id + ' 请重新初始化动作库')
+    assert.equal(e.clips[index].duration, c.duration)
     category.clips++
     category.lowCoverage += Number(m.coverage < 0.25)
     category.meanCoverage += m.coverage
@@ -81,6 +82,7 @@ for (const [i, e] of entries.entries()) {
       file,
       framing: e.framing,
       clipIndex,
+      loop: e.clips[clipIndex].loop,
       size: n,
       frames: T,
       outline: false,
@@ -121,7 +123,7 @@ console.log({
 if (process.argv.includes('--zip')) {
   files['index.json'] = strToU8(JSON.stringify(entries.map(atlasSpec)))
   files['README.txt'] = strToU8(
-    `SpriteLoom · ${n} × ${n} px\n每个目录为一套角色动作。atlas.png 每行对应一个动作，${T} 列从左向右播放。clips.json 记录动作、行号、原始时长、建议循环方式、取景和素材来源。坐标和行号从 0 开始。每帧原点相同，无需逐帧裁切。\n原始模型由 Kay Lousberg 和 Quaternius 以 CC0 提供。远行者有两个额外的比例变体。飞船运动由 SpriteLoom 编排。`,
+    `SpriteLoom · ${n} × ${n} px\n每个目录为一套角色动作。atlas.png 每行对应一个动作，${T} 列从左向右播放。clips.json 记录动作、行号、源采样秒数、逐帧显示微秒数、循环方式、取景和素材来源。坐标和行号从 0 开始。每帧原点相同，无需逐帧裁切。\n原始模型由 Kay Lousberg 和 Quaternius 以 CC0 提供。远行者有两个额外的比例变体。飞船运动由 SpriteLoom 编排。`,
   )
   writeFileSync(reportDir + `/spriteloom-${n}.zip`, zipSync(files, { level: 1, mtime: new Date(2000, 0, 1) }))
 }

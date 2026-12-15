@@ -1,9 +1,10 @@
+import { neighbor } from '../../timing.js'
 import { annotateRegion } from './region.js'
 import { innerPaint } from './inner.js'
 
-// Exact two-state dynamic programming on a closed loop. c[t] is the fraction
+// Exact two-state dynamic programming on a chain with an optional closing edge. c[t] is the fraction
 // of this cell covered by visible geometry. No history can paint empty cells.
-export function solveLoop(c, penalty) {
+export function solveMask(c, penalty, loop = true) {
   const T = c.length,
     prev = new Uint8Array(2 * T),
     result = new Uint8Array(T)
@@ -21,7 +22,7 @@ export function solveLoop(c, penalty) {
       a = newA
     }
     for (const last of [1, 0]) {
-      const cost = (last ? b : a) + (first === last ? 0 : penalty)
+      const cost = (last ? b : a) + (!loop || first === last ? 0 : penalty)
       if (cost >= best) continue
       best = cost
       result[T - 1] = last
@@ -30,7 +31,7 @@ export function solveLoop(c, penalty) {
   }
   return result
 }
-function temporal(samples, tracks, n, penalty) {
+function temporal(samples, tracks, n, penalty, loop) {
   const masks = samples.map((s) => Uint8Array.from(s.cover, (v) => v >= 0.5))
   if (!penalty) return masks
   const seen = new Set(),
@@ -56,7 +57,7 @@ function temporal(samples, tracks, n, penalty) {
         pos[i] = visible ? q : -1
         c[i] = visible ? samples[i].cover[q] : 0
       }
-      const selected = solveLoop(c, penalty)
+      const selected = solveMask(c, penalty, loop)
       for (let i = 0; i < T; i++) if (pos[i] !== -1) masks[i][pos[i]] = selected[i]
     }
   }
@@ -79,9 +80,14 @@ export function paint(color, mask, n, outline) {
 // Test each foreground cell in the moving coordinates of its owner, in both
 // directions. Count entering and vacated screen locations, not surface swaps
 // underneath an opaque silhouette. The highlight always uses current coordinates.
-export function renderFrames(samples, { tracks, n, outline, edgeStrength = 0, diagnostic, inner }) {
-  const masks = temporal(samples, tracks, n, edgeStrength * 0.004)
-  const ink = inner && innerPaint(samples, masks, tracks, n, inner)
+export function renderFrames(
+  samples,
+  { tracks, n, outline, edgeStrength = 0, diagnostic, inner, loop = true },
+) {
+  const masks = temporal(samples, tracks, n, edgeStrength * 0.004, loop)
+  const ink = inner && innerPaint(samples, masks, tracks, n, inner, loop)
+  const wrap = loop && samples.length > 1
+  const pairs = samples.length - 1 + Number(wrap)
   let sum = 0,
     clipped = false
   const frames = samples.map(({ color, owner, regions, groupCount, unassigned }, i) => {
@@ -89,7 +95,7 @@ export function renderFrames(samples, { tracks, n, outline, edgeStrength = 0, di
     let edge = false
     // Refitting can renumber groups. Measure every frame in the original motion coordinates.
     const label = regions || owner
-    const j = (i + samples.length - 1) % samples.length
+    const j = neighbor(i, -1, samples.length, wrap) ?? i
     const mask = masks[i],
       prev = masks[j],
       diff = new Uint8Array(n * n)
@@ -113,8 +119,15 @@ export function renderFrames(samples, { tracks, n, outline, edgeStrength = 0, di
         }
       }
     for (const v of diff) sum += v
-    clipped ||= edge
     const pixels = paint(color, mask, n, outline)
+    if (outline && !edge) {
+      for (let k = 0; k < n; k++)
+        if (pixels[k] || pixels[n * (n - 1) + k] || pixels[n * k] || pixels[n * k + n - 1]) {
+          edge = true
+          break
+        }
+    }
+    clipped ||= edge
     if (ink) ink(pixels, i)
     return {
       labels: owner,
@@ -126,7 +139,7 @@ export function renderFrames(samples, { tracks, n, outline, edgeStrength = 0, di
       clipped: edge,
     }
   })
-  const stream = { frames, mean: sum / samples.length, clipped }
-  if (diagnostic) annotateRegion(stream, diagnostic, n)
+  const stream = { frames, pairs, mean: pairs ? sum / pairs : 0, clipped }
+  if (diagnostic) annotateRegion(stream, diagnostic, n, wrap)
   return stream
 }

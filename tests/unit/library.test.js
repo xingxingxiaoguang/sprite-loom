@@ -37,7 +37,7 @@ test('a library framing change invalidates a review even when both pixel streams
   const file = await skinFixture({ bursts: true })
   const args = { ...options, file, frames: 36 }
   const auto = await bake(args)
-  assert.equal(auto.review.scope, 'loop')
+  assert.equal(auto.review.scope, 'clip')
   const view = await bake({ ...args, framing: auto.auto })
   assert.deepEqual(auto.stable.frames[0].pixels, view.stable.frames[0].pixels)
   assert.notEqual(auto.review.signature, view.review.signature)
@@ -51,7 +51,7 @@ test('exported settings replay both automatic and explicit GLB framing with the 
   for (const framing of [undefined, automatic.auto]) {
     const settings = { ...input, framing }
     const r = framing ? await bake(settings) : automatic
-    const meta = sequenceSpec(r, settings, 12, 'sample.glb')
+    const meta = sequenceSpec(r, settings, 'sample.glb')
     assert.equal(meta.method, 'stable')
     assert.equal(meta.file, undefined)
     assert.equal(meta.review, 'review.json')

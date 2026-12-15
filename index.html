@@ -93,8 +93,8 @@
             class="measure"
             title="相邻帧按各运动组的位移对齐后，前景掩码发生改变的平均像素数。包含真实动作。"
           >
-            <div><span>剪影变化</span><strong id="ma">—</strong><small>px/帧</small></div>
-            <div><span>剪影变化</span><strong id="mb">—</strong><small>px/帧</small><b id="gain"></b></div>
+            <div><span>剪影变化</span><strong id="ma">—</strong><small>px/对</small></div>
+            <div><span>剪影变化</span><strong id="mb">—</strong><small>px/对</small><b id="gain"></b></div>
           </div>
         </section>
         <section class="timeline">
@@ -114,13 +114,14 @@
               </button>
             </div>
             <div class="row rate">
-              <button class="icon" id="loop" aria-label="循环播放" title="循环播放" aria-pressed="true">
+              <button class="icon" id="loop" aria-label="循环预览" title="循环预览，仅影响观看" aria-pressed="true">
                 <i data-lucide="repeat"></i>
               </button>
-              <select id="fps" aria-label="播放速度">
+              <select id="fps" aria-label="预览速度" title="临时预览速度，导出保留原时长">
+                <option data-native value="native" selected>原速</option>
                 <option value="6">6 FPS</option>
                 <option value="8">8 FPS</option>
-                <option value="12" selected>12 FPS</option>
+                <option value="12">12 FPS</option>
                 <option value="18">18 FPS</option>
                 <option value="24">24 FPS</option>
                 <option value="30">30 FPS</option>
@@ -295,7 +296,7 @@
         </p>
         <h3>观察局部跳变</h3>
         <p>
-          试试「蘑菇合奏」，它用单个网格的形态键独立驱动三朵蘑菇。打开「固定位置」抵消主要区域的整像素位移。「运动分区」用同色标记同组区域，灰色代表未归组。「差异高亮」用粉色标出对应指标的变化。空格暂停，方向键逐帧查看。
+          试试「蘑菇合奏」，它用单个网格的形态键独立驱动三朵蘑菇。打开「固定位置」抵消主要区域的整像素位移。「运动分区」用同色标记同组区域，灰色代表未归组。「差异高亮」用粉色标出对应指标的变化。空格暂停，方向键逐帧查看。循环预览和临时帧率只影响观看，导出保留原时长和动作边界。
         </p>
         <h3>面罩变化</h3>
         <p>

@@ -15,7 +15,7 @@ export function createExports(current) {
     menu(false)
     const { clip, config, asset, entry, frame } = current()
     const { n, T } = clip
-    const meta = sequenceSpec(clip, config, +$('fps').value, asset, entry)
+    const meta = sequenceSpec(clip, config, asset, entry)
     const sourceName = meta.asset?.replace(/[^a-zA-Z0-9_一-龥-]+/gu, '-').slice(0, 72) || meta.model
     const actionName =
       meta.clipIndex === undefined

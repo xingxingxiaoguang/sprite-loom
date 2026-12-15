@@ -3,13 +3,11 @@ import { comparisonColumns, comparisonPng, sheetPng, sequenceZip } from './image
 import { sheetLayout } from '../settings.js'
 import { reviewPages } from './review.js'
 import { selected } from '../pipeline/review.js'
-import { frameRate } from '../timing.js'
 
 // No filesystem or browser state. The report uses one-based display numbers.
 export function packageClip(clip, config, asset, entry) {
   const { T, n, review, stable, raw } = clip
-  const fps = clip.duration > 0 ? frameRate(T, clip.duration) : 12
-  const settings = sequenceSpec(clip, config, fps, asset, entry)
+  const settings = sequenceSpec(clip, config, asset, entry)
   const frames = Array.from({ length: T }, (_, i) => i + 1)
   const files = {
     'sheet.png': sheetPng(clip),
@@ -40,7 +38,7 @@ export function packageClip(clip, config, asset, entry) {
     layout: sheetLayout(T),
     comparison: { file: 'compare.png', columns: comparisonColumns(T), rows: ['raw', 'stable'] },
     metrics: {
-      silhouette: { raw: raw.mean, stable: stable.mean },
+      silhouette: { raw: raw.mean, stable: stable.mean, pairs: stable.pairs },
       clipped: stable.clipped,
       ...(stable.region
         ? {
@@ -54,6 +52,7 @@ export function packageClip(clip, config, asset, entry) {
         : {}),
     },
     detection: clip.recovery.reason,
+    runs: clip.recovery.runs,
     detected: clip.recovery.detected.map((t) => t + 1),
     ...(review
       ? { review: { file: 'review.json', scope: review.scope, rows: ['base', 'candidate'], events } }

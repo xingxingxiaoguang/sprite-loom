@@ -1,51 +1,69 @@
 import { $, icon } from './dom.js'
-import { frameRate } from '../timing.js'
+import { frameRate, playhead, previewRate } from '../timing.js'
 
 export function createPlayback(showAt) {
-  let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches,
-    loop = true
-  let frame = 0,
-    count = 0,
-    lastTime = 0
-  const show = () => showAt(frame)
+  let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches
+  let clock,
+    plan,
+    repeat = true,
+    ended = false,
+    frame = 0,
+    count = 0
+  const speed = $('fps')
+  function sync() {
+    clock?.run(playing && !document.hidden && !$('guide').open && !$('library').open, performance.now())
+  }
   function playback(v) {
     playing = v
-    lastTime = performance.now()
+    sync()
     icon('play', v ? 'pause' : 'play')
     $('play').setAttribute('aria-label', v ? '暂停播放' : '播放')
   }
-  function animate(time) {
-    if (playing && count && !document.hidden && !$('guide').open && !$('library').open) {
-      const delta = 1000 / +$('fps').value
-      if (time - lastTime >= delta) {
-        lastTime = time - ((time - lastTime) % delta)
-        if (frame === count - 1 && !loop) playback(false)
-        else {
-          frame = (frame + 1) % count
-          show()
-        }
+  function animate(now) {
+    if (playing && clock) {
+      const state = clock.read(now)
+      if (frame !== state.frame) {
+        frame = state.frame
+        showAt(frame)
+      }
+      if (state.ended) {
+        ended = true
+        playback(false)
       }
     }
     requestAnimationFrame(animate)
   }
-  function step(v) {
-    if (!count) return
+  function jump(index) {
+    if (!clock) return
     playback(false)
-    frame = (frame + count + v) % count
-    show()
+    ended = false
+    frame = index
+    clock.seek(frame, performance.now())
+    showAt(frame)
+  }
+  function step(v) {
+    if (count) jump((frame + count + v) % count)
   }
   $('prev').onclick = () => step(-1)
   $('next').onclick = () => step(1)
   $('play').onclick = () => {
-    if (!playing && !loop && frame === count - 1) {
-      frame = 0
-      show()
-    }
+    if (ended) jump(0)
     playback(!playing)
   }
-  $('loop').onclick = () => {
-    $('loop').setAttribute('aria-pressed', String((loop = !loop)))
+  function loop(value) {
+    repeat = value
+    $('loop').setAttribute('aria-pressed', String(value))
+    clock?.repeat(value, performance.now())
   }
+  $('loop').onclick = () => loop(!repeat)
+  speed.onchange = () => {
+    if (plan)
+      clock.rate(speed.value === 'native' ? plan : previewRate(plan, Number(speed.value)), performance.now())
+  }
+  document.addEventListener('visibilitychange', sync)
+  const observer = new MutationObserver(sync)
+  for (const id of ['guide', 'library'])
+    observer.observe($(id), { attributes: true, attributeFilter: ['open'] })
   document.addEventListener('keydown', (e) => {
     if ($('library').open || $('guide').open || e.altKey || e.ctrlKey || e.metaKey) return
     if (e.key === 'Escape') {
@@ -68,46 +86,34 @@ export function createPlayback(showAt) {
   function seek(e) {
     if (!count) return
     const rect = $('strip').getBoundingClientRect()
-    frame = Math.max(0, Math.min(count - 1, Math.floor(((e.clientX - rect.left) / rect.width) * count)))
-    show()
+    jump(Math.max(0, Math.min(count - 1, Math.floor(((e.clientX - rect.left) / rect.width) * count))))
   }
   $('strip').onpointerdown = (e) => {
     $('strip').setPointerCapture(e.pointerId)
-    playback(false)
     seek(e)
   }
   $('strip').onpointermove = (e) => {
     if ($('strip').hasPointerCapture(e.pointerId)) seek(e)
   }
 
-  function load(r, next, changedInput) {
+  function load(r, changedInput) {
     frame = changedInput || !count ? 0 : Math.floor((frame * r.T) / count)
     count = r.T
-    const previousSpeed = $('fps').selectedOptions[0]
-    const native = $('fps').querySelector('[data-native]')
-    const nativeSpeed = !native || native.selected
-    native?.remove()
-    if (next.model === 'glb') {
-      if (r.duration > 0 && next.action === 'motion') {
-        const option = new Option('原速', String(frameRate(r.T, r.duration)))
-        option.dataset.native = 'true'
-        option.title = r.duration.toFixed(2) + ' 秒 / ' + frameRate(r.T, r.duration).toFixed(1) + ' FPS'
-        $('fps').prepend(option)
-        if (nativeSpeed) option.selected = true
-        else previousSpeed.selected = true
-      }
+    plan = r.timeline
+    if (changedInput) {
+      speed.value = 'native'
+      loop(plan.loop === true)
     }
-    if (native && nativeSpeed && !$('fps').querySelector('[data-native]')) $('fps').value = '12'
+    const seconds = plan.durationUs / 1e6
+    speed.querySelector('[data-native]').title =
+      seconds.toFixed(3) + ' 秒 / ' + frameRate(count, seconds).toFixed(1) + ' FPS'
+    clock = playhead(plan, repeat)
+    clock.seek(frame, performance.now())
+    speed.onchange()
+    playback(playing || (ended && changedInput))
+    ended = false
   }
   playback(playing)
   requestAnimationFrame(animate)
-  return {
-    load,
-    current: () => frame,
-    jump(t) {
-      playback(false)
-      frame = t
-      show()
-    },
-  }
+  return { load, current: () => frame, jump }
 }

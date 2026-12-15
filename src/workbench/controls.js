@@ -35,6 +35,7 @@ export function createControls({ request, resetView, clearReview }) {
       ...($('model').value === 'glb' && $('action').value === 'motion'
         ? {
             clipIndex: requestedTake,
+            loop: libraryEntry?.clips[requestedTake]?.loop,
             ...(libraryEntry && $('sharedView').checked ? { framing: libraryEntry.framing } : {}),
           }
         : {}),
@@ -167,7 +168,6 @@ export function createControls({ request, resetView, clearReview }) {
     $('model').value = 'glb'
     actions()
     $('action').value = 'motion'
-    $('fps').querySelector('[data-native]')?.remove()
     if (entry) {
       resetRendering()
       resetView(false)

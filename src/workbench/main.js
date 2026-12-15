@@ -26,7 +26,7 @@ const client = createBakeClient({
       ['model', 'action', 'clipIndex'].some((key) => current?.config[key] !== config[key])
     current = { ...input, clip }
     controls.complete(clip, config)
-    player.load(clip, config, changed)
+    player.load(clip, changed)
     review.load(clip, changed)
     downloads.enable(true)
   },

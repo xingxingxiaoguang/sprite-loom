@@ -3,14 +3,15 @@ import { centerFirst, colorDistance, primitiveMap } from './resolve.js'
 import { hex, voteInspector } from './votes.js'
 import { fitRegions } from '../motion/rigid.js'
 
+import { neighbor } from '../../timing.js'
+
 const S = 4
 
 // One-based frame pairs are explicit. A manual query across a gap can test a
 // reveal, but never makes those poses neighbors for a temporal filter.
 function neighbors(frame, count, loop) {
-  const previous = frame > 1 ? frame - 1 : loop ? count : null
-  const next = frame < count ? frame + 1 : loop ? 1 : null
-  return [...new Set([previous, next])].filter((t) => t && t !== frame)
+  const adjacent = [-1, 1].map((step) => neighbor(frame - 1, step, count, loop))
+  return [...new Set(adjacent)].filter((t) => t !== null).map((t) => t + 1)
 }
 
 function requests(points, n, count, loop) {
@@ -27,7 +28,7 @@ function requests(points, n, count, loop) {
     const targets = p.targets === undefined ? adjacent : p.targets
     if (
       !Array.isArray(targets) ||
-      !targets.length ||
+      (!targets.length && p.targets !== undefined) ||
       !targets.every(validFrame) ||
       new Set(targets).size !== targets.length
     )

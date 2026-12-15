@@ -153,7 +153,7 @@ export function describeClip(entry, name, duration) {
     name,
     label,
     tag: flight ? '飞行' : tag,
-    duration: +duration.toFixed(6),
+    duration,
     ...(external && { motionUrl: entry.motionPack.url }),
     loop: flight || loop,
   }

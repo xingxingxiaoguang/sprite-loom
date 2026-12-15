@@ -14,6 +14,7 @@ export async function makeReview(options, { scope, events }, base, candidate) {
   const source = { model, action, size, frames, outline, edgeStrength, protect, ...innerStyle(options) }
   source.loop = options.loop ?? (model === 'glb' ? null : true)
   if (options.timeline) source.sourceSeconds = options.timeline.sourceSeconds
+  if (options.palette) source.palette = options.palette
   if (file) {
     source.asset = await digest(file)
     source.clipIndex = options.clipIndex ?? 0

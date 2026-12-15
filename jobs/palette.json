@@ -1,0 +1,20 @@
+{
+  "source": "library:adventurers-mage",
+  "direction": { "id": "main", "yaw": -0.77, "pitch": 0.09 },
+  "framing": {
+    "extent": 3.821381269983553,
+    "offset": [-0.052070893801048006, -1.116451176374591, -0.003462194276203638],
+    "yaw": -0.77,
+    "pitch": 0.09,
+    "size": 64,
+    "sourceHash": "1764a9b8f4e24ef8865e0cf31b32be3e2ba6b0b1d90d0e87a0f8258d177f4de1"
+  },
+  "palette": {
+    "sourceHash": "1764a9b8f4e24ef8865e0cf31b32be3e2ba6b0b1d90d0e87a0f8258d177f4de1",
+    "entries": [{ "material": 0, "texel": "#544f7e", "color": "#f26a35" }]
+  },
+  "actions": [
+    { "id": "Idle", "clip": "Idle", "loop": true },
+    { "id": "Walking_A", "clip": "Walking_A", "loop": true }
+  ]
+}

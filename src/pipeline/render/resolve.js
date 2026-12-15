@@ -3,14 +3,16 @@
 export function primitiveMap(cache) {
   const primitive = new Uint32Array(cache.triangles + 1)
   const textured = [false]
+  const palettes = new Map()
   for (const { batches, faceStart } of cache.layouts) {
-    for (const { start, count, sample } of batches) {
+    for (const { start, count, sample, display } of batches) {
       const first = 1 + faceStart + start / 3
       primitive.fill(textured.length, first, first + count / 3)
+      if (display) palettes.set(textured.length, display)
       textured.push(!!sample)
     }
   }
-  return { primitive, textured }
+  return { primitive, textured, palettes }
 }
 
 // Vote for an observed color, with linearly decreasing support from nearby
@@ -76,6 +78,16 @@ export function centerFirst(n, S) {
     .map((i) => Math.floor(i / S) * width + (i % S))
 }
 
+// The representative face owns geometry. Only an exact contributor on the
+// final grid can supply the display color or the starting point of a trace.
+export function colorAnchor(grid, start, order, primitive, id, winner) {
+  for (const offset of order) {
+    const k = start + offset
+    if (primitive[grid.faces[k]] === id && grid.rgba[k] === winner) return k
+  }
+  throw Error('结果颜色没有对应到当前帧可见样本')
+}
+
 export function resolvePixels(n, S, { primitive, textured }, motion, reference) {
   const width = n * S
   const area = S * S
@@ -87,7 +99,7 @@ export function resolvePixels(n, S, { primitive, textured }, motion, reference) 
   const counts = new Uint32Array(textured.length)
   const choose = colorVote(visible.length)
 
-  return function resolve(grid, resample) {
+  return function resolve(grid, resample, recolor) {
     const { faces, rgba } = grid
     let requested = 0
     mask.fill(0)
@@ -97,6 +109,12 @@ export function resolvePixels(n, S, { primitive, textured }, motion, reference) 
     const regions = reference ? new Uint16Array(pixels) : null
     const face = new Uint32Array(pixels)
     const color = new Uint32Array(pixels)
+    const display = recolor && new Uint32Array(pixels)
+    function present(q, buffer, start, offsets, density) {
+      const id = primitive[face[q]]
+      const k = colorAnchor(buffer, start, offsets, primitive, id, color[q])
+      display[q] = recolor(buffer, k, density, start, offsets)
+    }
     for (let y = 0; y < n; y++)
       for (let x = 0; x < n; x++) {
         const start = (y * width + x) * S
@@ -149,7 +167,7 @@ export function resolvePixels(n, S, { primitive, textured }, motion, reference) 
           mask[q] = densities[level]
           requested |= 1 << level
           if (!color[q]) color[q] = choose(rgba, visible, used)
-        }
+        } else if (display) present(q, grid, start, order, S)
       }
     for (let level = 0; level < densities.length; level++) {
       if (!(requested & (1 << level))) continue
@@ -168,8 +186,17 @@ export function resolvePixels(n, S, { primitive, textured }, motion, reference) 
           if (primitive[high.faces[k]] === id) visible[hits++] = k
         }
         if (hits) color[q] = choose(high.rgba, visible, hits)
+        if (display) {
+          if (hits) present(q, high, start, fine, density)
+          else {
+            const base = (Math.floor(q / n) * width + (q % n)) * S
+            present(q, grid, base, order, S)
+          }
+        }
       }
     }
-    return { cover, owner, color, regions, face }
+    const result = { cover, owner, color, regions, face }
+    if (display) result.display = display
+    return result
   }
 }

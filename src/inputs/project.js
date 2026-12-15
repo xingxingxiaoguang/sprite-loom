@@ -1,6 +1,7 @@
 import { timeline } from '../timing.js'
 import { format, sizes, checkSheet } from '../settings.js'
-import { readGLB } from './glb.js'
+import { readGLB, sourceDigest } from './glb.js'
+import { bindPalette, describeSlots, materialSlots } from './palette.js'
 import { captureBytes } from './cache.js'
 import { canvasReference, frameAnimations, defaultDirection } from './framing.js'
 
@@ -34,7 +35,17 @@ function select(animations, item) {
 
 // Preflight and production use the very same selection, clock and view.
 export async function planProject(project, file) {
-  fields(project, ['source', 'size', 'direction', 'actions', 'framing', 'pivot', 'outline', 'layout'])
+  fields(project, [
+    'source',
+    'size',
+    'direction',
+    'actions',
+    'framing',
+    'pivot',
+    'outline',
+    'layout',
+    'palette',
+  ])
   const { size = format.size, direction = defaultDirection } = project
   fields(direction, ['id', 'ids', 'yaw', 'pitch'])
   const { yaw, pitch } = direction
@@ -80,9 +91,11 @@ export async function planProject(project, file) {
       throw Error('锁定取景需匹配原方向、尺寸和有效范围，请重新确认 framing')
   }
   if (!Array.isArray(project.actions) || !project.actions.length) throw Error('actions 至少需要一个动作')
-  const { scene, animations } = await readGLB(file)
-  const digest = await crypto.subtle.digest('SHA-256', file)
-  const sourceHash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
+  const data = await readGLB(file)
+  const { scene, animations } = data
+  const sourceHash = await sourceDigest(file)
+  const slots = materialSlots(data)
+  bindPalette(slots, project.palette, sourceHash)
   if (locked && sourceHash !== locked.sourceHash)
     throw Error('源文件已变更或取景缺少源标识，锁定构图与复核失效。移除 framing 与动作 reviews 后重新确认')
   let vertices = 0
@@ -149,6 +162,7 @@ export async function planProject(project, file) {
     views,
     layout,
     framing,
+    materials: describeSlots(slots),
     locked: !!locked,
     outline,
     pivot: anchor,

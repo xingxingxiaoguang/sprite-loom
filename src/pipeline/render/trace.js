@@ -1,5 +1,5 @@
 import { cacheRaster, depthEpsilon, snap, toneBand } from './raster.js'
-import { centerFirst, colorDistance, primitiveMap } from './resolve.js'
+import { centerFirst, colorAnchor, colorDistance, primitiveMap } from './resolve.js'
 import { hex, voteInspector } from './votes.js'
 import { fitRegions } from '../motion/rigid.js'
 
@@ -163,14 +163,10 @@ function observeFrame(cache, n, primitive, orders, frame, views, explain) {
     const buffer = density === S ? grid : details[density]
     const width = n * density
     const start = (y * width + x) * density
-    const offset = orders[density].find((d) => {
-      const f = buffer.faces[start + d]
-      return anchor === 'geometry'
-        ? f === representative
-        : primitive[f] === primitive[representative] && buffer.rgba[start + d] === sample.color[q]
-    })
-    if (offset === undefined) throw Error('结果颜色没有对应到当前帧可见样本')
-    const k = start + offset
+    const k =
+      anchor === 'geometry'
+        ? start + orders[S].find((d) => buffer.faces[start + d] === representative)
+        : colorAnchor(buffer, start, orders[density], primitive, primitive[representative], sample.color[q])
     const face = buffer.faces[k]
     const sx = (k % width) + 0.5,
       sy = Math.floor(k / width) + 0.5

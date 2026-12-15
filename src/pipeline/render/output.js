@@ -90,7 +90,7 @@ export function renderFrames(
   const pairs = samples.length - 1 + Number(wrap)
   let sum = 0,
     clipped = false
-  const frames = samples.map(({ color, owner, regions, groupCount, unassigned }, i) => {
+  const frames = samples.map(({ color, display, owner, regions, groupCount, unassigned }, i) => {
     const startSum = sum
     let edge = false
     // Refitting can renumber groups. Measure every frame in the original motion coordinates.
@@ -119,7 +119,7 @@ export function renderFrames(
         }
       }
     for (const v of diff) sum += v
-    const pixels = paint(color, mask, n, outline)
+    const pixels = paint(display ?? color, mask, n, outline)
     if (outline && !edge) {
       for (let k = 0; k < n; k++)
         if (pixels[k] || pixels[n * (n - 1) + k] || pixels[n * k] || pixels[n * k + n - 1]) {

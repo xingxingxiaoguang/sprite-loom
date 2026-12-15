@@ -24,7 +24,8 @@ export function captureGeometry(world, T, progress = () => {}) {
     if (!geo.attributes.normal) geo.computeVertexNormals()
     const vertices = geo.attributes.position.count,
       index = geo.index?.array
-    const layout = { start: count, count: vertices, faceStart: triangles, index, batches: batchesFor(obj) }
+    const batches = batchesFor(obj, world.bindings)
+    const layout = { start: count, count: vertices, faceStart: triangles, index, batches }
     layouts.push(layout)
     sources.push({ obj, layout, skin: obj.isSkinnedMesh ? skinnedNormals(obj) : null })
     count += vertices

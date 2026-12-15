@@ -3,6 +3,7 @@ import { poseSampler, frameAnimations, defaultDirection } from './framing.js'
 import { timeline } from '../timing.js'
 import { format } from '../settings.js'
 import { cpuTextures } from './texture.js'
+import { bindPalette, materialSlots } from './palette.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 // Scenes supply ordinary Three.js geometry, materials, transforms and one orthographic camera.
@@ -27,6 +28,10 @@ export async function readGLB(bytes) {
 }
 export async function fromGLB(bytes, tag, index, framing, options = format) {
   const data = await readGLB(bytes)
+  const bindings =
+    options.palette === undefined
+      ? undefined
+      : bindPalette(materialSlots(data), options.palette, await sourceDigest(bytes))
   const root = new THREE.Group()
   if (!Number.isSafeInteger(index) || index < 0) throw Error('动画序号无效')
   const clip = data.animations[index]
@@ -64,6 +69,7 @@ export async function fromGLB(bytes, tag, index, framing, options = format) {
   offset.add(data.scene)
   return {
     root,
+    bindings,
     animate,
     center: 0,
     yaw: view.yaw,
@@ -75,6 +81,11 @@ export async function fromGLB(bytes, tag, index, framing, options = format) {
     clips: data.animations.map((a, i) => a.name || '动画 ' + (i + 1)),
     clip: clip?.name || Boolean(clip),
   }
+}
+
+export async function sourceDigest(file) {
+  const digest = await crypto.subtle.digest('SHA-256', file)
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
 function rotationBounds(data, plan, animate) {

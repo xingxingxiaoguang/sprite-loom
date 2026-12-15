@@ -2,22 +2,22 @@
 
 ## 当前进度
 
-2026-12-15 · **P2 保持收束。P3 · 1.3 已验收，1.4 未开始。唯一下一步是在 `tests/unit/directions.test.js` 写四方向独立读回测试。**
+2026-12-15 · **P2 保持收束，P3 · 1.4 已验收。P4 选定主题配色，唯一下一步是对照验证在归并前换色能否保护非目标色组。**
 
-以 `c7fdc29` 为基线。先用无库非对称标记、离轴枢轴和已知长度的线段，固定首向、绕模型 Y 轴的旋转正向与 90° 步距。只读交付包，核对同相位换向、末向回首向、尺度、落点和时刻。与四次独立取景比较。再按[1.4 验收](docs/production-roadmap.md#角色工程的四次交付)用 `animals-fox` 的 Idle、Walk 与飞船核对细节、遮挡和飞行枢轴。记录等待与峰值内存。
+以 `9b3478a` 为基线。在[最小换色对照](docs/production-roadmap.md#表面与配色边界)中先固定几何、照明和覆盖，只动一个色组，查原来由邻色胜出的像素是否被改掉。用同色异材质与单材质多色区夹具，量出改源、成品替色的能力边界。若出现误改或合色后无法分离，才评估保留胜出样本的来源和光照档。不能改变默认画面、几何归属或牺牲真实表演。
 
-[五动作改稿](docs/measurements/revision.md)已通过。像素结构重建的[触发条件、重点参考和退出规则](docs/production-roadmap.md#像素结构重建的研究触发条件与参考)归入 P4 候选。
+[四向交付与整库验收](docs/measurements/directions.md)已完成。像素结构重建仍按[触发条件、重点参考和退出规则](docs/production-roadmap.md#像素结构重建的研究触发条件与参考)保留。
 
 本页维护当前状态、顺序和裁决。[实施手册](docs/production-roadmap.md)维护验收方法，章节号沿用旧编号。接手时先核对最新用户要求和工作区，仅读取交接信息不启动开发。
 
 | 接手时要确认的事 | 当前答案 |
 | --- | --- |
 | 最终交付 | 一份可编辑的角色工程生成可直接切换动作和方向的游戏动画。取景、落点、时间、配色可复用，改一次能重新交回整套。 |
-| 今天能交付什么 | [普通 GLB 工程](docs/ai-workflow.md#改稿与撤销)支持单方向、多动作、锁定取景、枢轴、时间编排、候选选择、撤销和重做。`game/` 的 PNG 与 JSON 可独立交付。`author/` 留本机。多方向、库和工作台共用整套交付尚未完成。 |
-| 可信起点 | 分支 `codex/sprite-loom`。`3049347` 收束 P2，保留[单档离散面积选色](docs/measurements/area.md)。`33b675d` 统一时间与取景。`c7fdc29` 完成五动作改稿。无待合入候选。接手时核对 Git 与[库标识](docs/init.md#本批离线复现标识)。 |
-| 关键发现 | 右拳第 15 格多停 120 ms，120 格像素与源姿态一致，其他四段时间未变。撤销、重做和干净重建匹配。预检 0.54 秒，完整改稿 2.30 秒、峰值 RSS 224.59 MiB。暂不加增量缓存。第 17、18 格两腕投影只差约 0.9 px，后续验方向也要检查可读性。 |
+| 今天能交付什么 | [角色工程](docs/ai-workflow.md#从一个-glb-交付动作集)支持单向或四向、多动作、枢轴、时间编排、锁定取景、定向复核和撤销重做。库和普通 GLB 共用交付入口。工作台可直接读 `game/` 的 PNG 与 JSON 或单角色 ZIP。`author/` 留本机。 |
+| 可信起点 | 分支 `codex/sprite-loom`。`3049347` 收束 P2，`c7fdc29` 完成五动作改稿，`9b3478a` 统一四向交付。无待合入候选。核对 Git 与[库标识](docs/init.md#本批离线复现标识)。旧动作集要重新生成。 |
+| 关键发现 | 四次独立取景使赤狐尺度相差 57.3%，原点纵向跨度 10.73 px。联合取景后四向同尺度、同枢轴、同相位。两套四向示例的 384 格工作台画布与独立读回一致。整库沿用每角色一个方向，47,952 帧通过。远行者第 17 格两腕相距 0.87–4.89 px，视角会影响辨识度。 |
 | 恢复条件 | [流星号接缝左邻格仍闪动，挑战者号与信使号翻滚候选略增](docs/measurements/area.md#日常回归)。若能在新增位置区分欠采样与真实变化，并保住转光、金色、遮挡和成本，才重开 P2。原留出两段未触发面积采样，补测八段均触发。未做整库盲评或引擎测速。 |
-| 下一裁决 | 共享尺度、落点和相位一致，赤狐足序、接地和尾尖可辨后，再扩到飞船、普通文件与库同源读回和调用方统一。若细节损失，先比较画布、共用尺度与分组。不暗调各向缩放。整库重建及独立读回前不宣布 P3 完成。 |
+| 下一裁决 | P4 先验[两套主题色](docs/production-roadmap.md#可选的三项创作实验)。远行者有 9 种材质，星帽法师只有一张 1024² 贴图对应的单材质。换色可提供整套第二主题。部件运动缺原速返工证据，节奏已有逐格编排而腕部重叠受视角制约。比较自动、一次修订与改源成本，若改源已足够就避免扩充管线。 |
 
 ### 接手检查
 
@@ -27,12 +27,12 @@
 git status --short --branch
 git log -3 --oneline
 npm run -s loom -- help
-node --test tests/unit/action-set.test.js tests/unit/timing.test.js tests/unit/revision.test.js
+node --test tests/unit/action-set.test.js tests/unit/timing.test.js tests/unit/revision.test.js tests/unit/directions.test.js
 ```
 
-- **无资产库**可做方向夹具。上面 11 项检查动作集读回、时间、改稿和交付边界。完整无库检查用 `npm test` 和 `npm run build`。
-- **有资产库**用 `node --test tests/integration/action-set.test.js tests/integration/timing.test.js tests/integration/revision.test.js` 复验改名远行者、单次边界、切换和五动作改稿，再用 `npm run -s loom -- trace jobs/trace.json`。当前版本的流星号应得到 `ok=true`、`count=25`，取点方式为 `color`。若读数不同，先查提交、源哈希、镜头、动作和参数，记录差异后再比较。详细口径见[追踪命令](docs/ai-workflow.md#追踪实际表面点)。
-- **P2 复验**见[十九段与全库对照](docs/measurements/area.md#复验)。运行 `npm run -s loom -- trace jobs/votes.json` 核对接缝、转光、遮挡与金色。1.2 已更新时长索引和统计，图集像素仍与 P2 一致。`npm run test:library` 包含六艘飞船两种动作的逐帧图集核对。整库按条目抽烘用 `npm run library:check -- --render`。
+- **无资产库**可做核心夹具。上面检查动作集读回、时间、改稿、四向和交付边界。完整无库检查用 `npm test` 和 `npm run build`。
+- **有资产库**用 `node --test tests/integration/action-set.test.js tests/integration/timing.test.js tests/integration/revision.test.js tests/integration/directions.test.js` 复验远行者、单次边界、改稿、赤狐四向和飞行枢轴，再用 `npm run -s loom -- trace jobs/trace.json`。当前版本的流星号应得到 `ok=true`、`count=25`，取点方式为 `color`。若读数不同，先查提交、源哈希、镜头、动作和参数，记录差异后再比较。详细口径见[追踪命令](docs/ai-workflow.md#追踪实际表面点)。
+- **P2 复验**见[十九段与全库对照](docs/measurements/area.md#复验)。运行 `npm run -s loom -- trace jobs/votes.json` 核对接缝、转光、遮挡与金色。1.4 已统一整库交付清单，图集像素仍与 P2 一致。`npm run test:library` 包含六艘飞船两种动作的逐帧图集核对。整库按条目抽烘用 `npm run library:check -- --render`。
 - Git 不含模型、图集、个人任务和本机对照页。缺素材按[初始化说明](docs/init.md)重建。日常检查直接用当前测试。需要重放历史实验时，按各篇测量记录里的 `git archive` 命令提取对应版本，需保留相关提交。若只能做无库检查，交接时标记待补的真实动作验证。
 
 ## 执行规则
@@ -64,8 +64,8 @@ node --test tests/unit/action-set.test.js tests/unit/timing.test.js tests/unit/r
 | P0 当帧选色 | 已完成。[独立原始对照、几何归属、近色选色与局部增采](docs/measurements/surface.md) | 若同姿态原始图随拟合或换组变色，先恢复对照独立性，暂停画质排名。 |
 | P1 表面追踪 | 已完成。[几何点与胜出色样本回投](docs/measurements/trace.md)，只读 | 若出现跨遮挡借色、错误邻接或失去来源的样本，先查对应关系。几何代表面、颜色贡献面与语义部件应分开。 |
 | P2 局部稳定性 | 已收束。[取证](docs/measurements/votes.md)通过，[同面平均](docs/measurements/footprint.md)撤回，[单档离散面积选色](docs/measurements/area.md)保留 | 新增闪回有可分离的成因且不损失真实转光时再判。 |
-| P3 角色工程 | **进行中。** [1.1 双动作包](docs/measurements/action-set.md)、[1.2 时间与取景](docs/measurements/timing.md)、[1.3 改稿](docs/measurements/revision.md)已验收，下一轮 1.4 四向交付 | 每次读回后判断是否具备扩围条件。 |
-| P4 角色级创作 | 候选。按实际制作要求选一项验证。部件实验含[像素结构重建的触发条件与参考](docs/production-roadmap.md#像素结构重建的研究触发条件与参考) | 先比较复用收益和准备成本。一次选择无法复用时停止推广。 |
+| P3 角色工程 | **已验收。** [1.1 双动作包](docs/measurements/action-set.md)、[1.2 时间与取景](docs/measurements/timing.md)、[1.3 改稿](docs/measurements/revision.md)、[1.4 四向与整库](docs/measurements/directions.md) | 新能力仍按真实交付包独立读回，保护同相位换向和改稿边界。 |
+| P4 角色级创作 | 选定主题配色做首个实验。[像素结构重建](docs/production-roadmap.md#像素结构重建的研究触发条件与参考)保留条件 | 先核对色组独立性与准备成本。首次跨角色复用后再裁决推广范围。 |
 
 原 2.1 的独立对照与局部可见性已进入 P0、P1。原 2.2 的换色隔离有基础夹具，跨动作表面引用、语义色组与完整改色验收仍保留在[手册](docs/production-roadmap.md#表面与配色边界)。单次追踪的面号不能直接作为长期角色标识。
 
@@ -86,8 +86,8 @@ node --test tests/unit/action-set.test.js tests/unit/timing.test.js tests/unit/r
 | P3 · 1.1 | [已验收](docs/measurements/action-set.md)。普通 GLB 远行者 Idle、Roll 与无库夹具。空目录只凭交付包切换两动作，核对尺度、原点、时长和像素。 | 仍需手拼或依赖求解器时，先修最小交付契约，暂不扩动作。 |
 | P3 · 1.2 | [已验收](docs/measurements/timing.md)。统一源时刻、显示时长、首尾邻接与取景。原速、暂停、停顿、末姿、切换与交付读回通过。 | 统一时间本身不足以重启 P2。需有能解释遗留反例的新证据。 |
 | P3 · 1.3 | [已验收](docs/measurements/revision.md)。五动作整套交付与撤销重做。旧目录移走后仍可修改，源与候选变化会阻止误用。 | 错误复用先修依赖。仅在全量重算确实影响交付时增加增量计算。 |
-| P3 · 1.4 | 赤狐四向与飞船枢轴。普通文件、库和工作台共用一条路径，整库重建读回。 | 共享尺度损伤辨识度时重判画布、尺度与分组。通过前不扩大方向数。 |
-| P4 · 选题与推广 | 在[部件运动、主题配色、节奏](docs/production-roadmap.md#可选的三项创作实验)中选一项。以跨动作复用、返工时间或新增表达能力验收。 | 比较自动结果、一次人工或 AI 决定、源资产预处理。仅单角色受益时留在工程内，暂缓通用面板与插件。 |
+| P3 · 1.4 | [已验收](docs/measurements/directions.md)。赤狐四向与飞船枢轴，普通文件与库共用交付，工作台读回，整库重建验证。 | 若细节受损再比较画布、共同尺度与分组。保持四向按项目选用。 |
+| P4 · 选题与推广 | 在[三项创作实验](docs/production-roadmap.md#可选的三项创作实验)中先选主题配色。用服装变色、皮肤与高光保持核对复用价值。 | 比较自动结果、一次人工或 AI 决定、源资产预处理。仅单角色受益时留在工程内，暂缓通用面板与插件。 |
 
 ## 交接格式
 
@@ -121,3 +121,4 @@ node --test tests/unit/action-set.test.js tests/unit/timing.test.js tests/unit/r
 | 2026-12-15 | 清理 `c79bdb8` 之前的一次性实验脚本、专用任务和本机对照页。保留生产 CLI、日常回归及 P4 研究参考。[配对统计](docs/measurements/votes.md#六段配对结果)与 [RotSprite](docs/measurements/rotation.md#复验)按历史提交重放，结果吻合。另核对九段探针及整库自比。80 项核心、17 项带库和两种构建通过。生产实现与 P3 · 1.2 恢复点不变。 |
 | 2026-12-15 | `33b675d` 完成 P3 · 1.2。[时间表与切换](docs/measurements/timing.md)统一播放、采集和邻接。只改时钟会保留错误接缝。锁定构图下停顿不改变姿态，真实切换独立读回通过。86 项无库、20 项带库、140 组规格和形变、48 组起点、全库重建重放、148 段抽烘和两种构建通过。转 1.3，先保留小批次全量重算。 |
 | 2026-12-15 | `c7fdc29` 完成 P3 · 1.3。[五动作改稿](docs/measurements/revision.md)一次交回完整结果。只延长停顿不动像素，撤销和重做匹配干净重建，候选绑定、换源与失败隔离通过。89 项无库、21 项带库和两种构建通过。未改库采样与画面，沿用 1.2 的重建。保留全量重算，转 1.4。 |
+| 2026-12-15 | `9b3478a` 完成 P3 · 1.4。[四向与整库](docs/measurements/directions.md)通过。按枢轴对齐各向投影，保留 64 px 默认与四向按需交付。赤狐 2.19 s、流星号 13.90 s。无库副本 93 项、带库 23 项、两种构建、140 组规格和形变、48 组起点、离线重建与整库读回、148 段抽烘通过。未接引擎。P4 先比较改源和成品替色，验证主题色跨动作复用的基础。 |

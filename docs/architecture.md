@@ -2,7 +2,7 @@
 
 [运行任务](ai-workflow.md) · [计划与取舍](../PLAN.md) · [稳定性证据](measurements/stability.md)
 
-本文描述当前生产实现。普通 GLB 已能交付、修改和撤销一个方向的整套动作。多方向交付的设计见[实施手册](production-roadmap.md)。旧接口可直接替换。
+本文描述当前生产实现。普通 GLB 和库内 GLB 共用单向或四向的[角色工程](measurements/directions.md)，可整套改稿、撤销和重做。旧接口可直接替换。
 
 ## 一条数据流
 
@@ -12,6 +12,7 @@ scripts/library/   素材准备、全库烘焙、扰动验证
 src/workbench/     可选的浏览器预览与人工复核
           │
           ▼
+src/produce.js     角色工程与库按同一计划逐方向、逐动作交付
 src/bake.js        选择输入，采集一次，调用公共求解器
   inputs/          GLB、相机、材质、蒙皮、顶点与法线
   samples/         内置场景、可控形变和局部评分范围
@@ -26,23 +27,25 @@ src/pipeline/bake-cache.js
 src/delivery/      成品清单、图集、序列、对照图与报告
 ```
 
-运行时没有服务端进程要求。Node 读取任务和写文件，浏览器通过 Worker 调用同一入口。新增创作能力优先经命令行跑通。需要目测或持续交互时，再接入工作台。
+运行时没有服务端进程要求。Node 读取任务和写文件，工作台单段对照通过 Worker 调用 bake。成品预览和库卡片直接读清单与图集。新增创作能力优先经命令行跑通。需要目测或持续交互时，再接入工作台。
 
 ## 数据与边界
 
 | 接口 | 输入与输出 | 修改时注意 |
 | --- | --- | --- |
-| [planProject](../src/inputs/project.js) | 普通 GLB 和工程选择，返回动作引用、时长、共同取景和原点 | 与库烘焙共用 [frameAnimations](../src/inputs/framing.js)。只测所选动作各自的实际采样时刻 |
+| [planProject](../src/inputs/project.js) | GLB 和工程选择，返回动作引用、时长、各向取景和共同枢轴 | [frameAnimations](../src/inputs/framing.js) 以枢轴为参照合并各方向所选姿态的投影。锁定时从首向反推共同中心，防止重复投影改变复核指纹 |
+| [produce](../src/produce.js) | 预检计划与源，生成整个角色的清单与图集 | 库和 CLI 共用。每次只烘一个方向的一段，随即写入图集。回调用来收集复核证据或打包前摘要 |
 | [bake](../src/bake.js) | 动作、参数和可选 GLB ArrayBuffer，返回 raw、stable、统计和可选复核缓存 | 只有输入组合处选择样例或 GLB。动作集和库内取景由调用方提供 |
 | [captureGeometry](../src/inputs/cache.js) | Three.js 场景与 pose，返回固定拓扑、布局、逐帧位置和法线 | 这是求值场景的边界。布局可含纹理采样函数，完整缓存留在执行线程 |
 | [bakeCache](../src/pipeline/bake-cache.js) | 几何缓存、相机和设置，返回可在 Worker 间传递的结果 | 算法不依赖 DOM、文件系统、角色名或测试夹具。微移试验只改输入几何 |
 | [review](../src/pipeline/review.js) | 候选、输入指纹与事件决定，输出所选样本及最终画面 | 只有 choice 可编辑。决定先于时序掩码和评分。工作台内的播放、导出与撤销不重新求值骨架 |
 | [packageClip](../src/delivery/package.js) | 当前结果与配置，返回报告和文件字节 | 交付层不写磁盘。CLI 负责落盘。浏览器直接调用相同的图片与清单函数 |
-| [actionSet](../src/delivery/action-set.js) | [project 命令](../scripts/cli/project.js)依次送入同一计划的成品，返回透明图集与清单 | 和单段导出共用 [frameSheet](../src/delivery/images.js)。写入时记录矩形。每格显示时长由相邻累计微秒边界相减得到 |
+| [actionSet](../src/delivery/action-set.js) | 核对输入顺序、动作与时间，逐帧写入 [frameSheet](../src/delivery/images.js) | 每格共享一份时刻，按方向记录裁块和恢复偏移。网格、按行和裁切只改变物理排布 |
+| [readGame](../src/delivery/reader.js) | 校验清单、图集尺寸、矩形、时刻，生成播放时间表 | [工作台读取](../src/workbench/game.js)与[独立测试读回](../tests/fixtures/read-action-set.js)相互独立。前者按实际矩形绘制，后者还原整帧核对打包前的 RGBA |
 | [revise](../src/inputs/revision.js) | 旧工程、历史、执行报告与一条编辑指令，生成新工程和预计影响 | 可撤销的历史只存文本。预检重新核对源和构图，正式渲染验证证据。当前全量重算。CLI 在同盘临时目录生成 `game/` 与 `author/`，全部成功后改名发布。见[改稿验收](measurements/revision.md) |
 | [jobs](../scripts/cli/jobs.js) | 批次任务或先前输出与少量决定，返回队列、错误、警告和回放路径 | 按动作依次处理，释放大数组。只保留摘要。大规模角色库重建单独用 [batch](../scripts/library/batch.js) 并行 |
 
-[settings.js](../src/settings.js) 集中尺寸、帧数和渲染默认值。[timing.js](../src/timing.js) 分别编译源秒数、显示微秒边界和循环方式。取景与采集使用相同姿态，求解与评测只处理真实相邻帧。库卡片和[工作台](../src/workbench/playback.js)用同一个时钟按经过时间选帧。临时调速不进入交付。详见[时间表验收](measurements/timing.md)。
+[settings.js](../src/settings.js) 集中尺寸、帧数和渲染默认值。[timing.js](../src/timing.js) 分别编译源秒数、显示微秒边界和循环方式。取景与采集使用相同姿态，求解与评测只处理真实相邻帧。库卡片、[成品预览](../src/workbench/viewer.js)和[工作台](../src/workbench/playback.js)用同一个时钟按经过时间选帧。临时调速不进入交付。详见[时间表验收](measurements/timing.md)。
 
 ## 可见性与选色
 

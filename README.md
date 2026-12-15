@@ -29,6 +29,7 @@ npm run -s loom -- decide assets/runs/first assets/runs/selected expression:2=ca
 | 查样例、角色或动作 | `npm run -s loom -- list 行走` |
 | 查自有模型的动作名和时长 | `npm run -s loom -- inspect path/to/character.glb` |
 | 将一个普通 GLB 的待机和翻滚做成可切换的动作集 | 照[双动作样例](jobs/action-set.json)填写文件路径与动作，见[动作集预检与交付](docs/ai-workflow.md#从一个-glb-交付动作集) |
+| 从四个方向交付同一动作 | 初始化后用[赤狐](jobs/fox.json)或[流星号](jobs/flight.json)，在工作台「成品预览」里直接换向 |
 | 确认构图、修改出拳停顿、撤销与重做 | [五动作工程](jobs/character.json)和[整套改稿命令](docs/ai-workflow.md#改稿与撤销) |
 | 试跑三档头身比的行走 | 初始化后执行 `npm run -s loom -- bake jobs/walk.json assets/runs/walk` |
 | 试跑抛竿、潜行、搬运、游泳和飞行 | 初始化后执行 `npm run -s loom -- bake jobs/expanded.json assets/runs/expanded-demo` |
@@ -52,7 +53,16 @@ npm run -s loom -- project jobs/action-set.json
 npm run -s loom -- project jobs/action-set.json assets/runs/traveler
 ```
 
-只需交付 `game/` 中的 `actions.json` 和 `atlas.png`。本机 `author/` 保存工程、历史与复核证据。按动作 ID 和每帧矩形读取，循环待机，翻滚播完停尾。切换时保持原点，保留角色实际位移。详见[独立读回与取景代价](docs/measurements/action-set.md)。
+只需交付 `game/` 中的 `actions.json` 和 `atlas.png`。本机 `author/` 保存工程、历史与复核证据。从清单取动作、帧和方向，按矩形取图、还原透明边距，再以枢轴定位。待机循环，翻滚播完停尾。角色实际位移保留在画面中。
+
+已初始化的角色库可以直接生成四方向成品。
+
+```sh
+npm run -s loom -- project jobs/fox.json assets/runs/fox
+npm run -s loom -- project jobs/flight.json assets/runs/flight
+```
+
+把同一 `game/` 的两个文件一起拖入工作台，或从「成品预览」打开。点击方向保持当前帧，点击「枢轴」检查落点。见[清单与坐标](docs/ai-workflow.md#从一个-glb-交付动作集)和[四向验收](docs/measurements/directions.md)。旧版动作集请从工程重新生成，旧库需[重新初始化](docs/init.md#本批离线复现标识)。
 
 [跑步、出拳、待机](jobs/transitions.json)演示如何取到单次动作的末姿。可锁定取景，按动作指定源时刻与每格停留时间。工作台按累计时间播放，临时帧率与重复观看只影响预览，详见[时间与切换实测](docs/measurements/timing.md)。
 
@@ -64,7 +74,8 @@ npm run -s loom -- project jobs/action-set.json assets/runs/traveler
 
 | 工具 | 操作 | 影响范围 |
 | --- | --- | --- |
-| 角色动作库 | 按动作、造型或主题挑选角色，切换片段。打开角色默认统一取景，关闭后按动作取景 | 卡片下载该角色整套预烘焙图集。工作台调整只影响当前动作 |
+| 成品预览 | 打开单角色 ZIP 或同时选择 `actions.json` 与 `atlas.png` | 可切动作、上下键换向、左右键逐格、切底色和查看枢轴 |
+| 角色动作库 | 按动作、造型或主题挑选角色，切换片段。同一角色共用取景 | 卡片下载该角色整套预烘焙图集。工作台调整只影响当前动作 |
 | 稳定渲染 | 选择帧数、尺寸、形变保护、边缘稳定、内轮廓和外描边 | 两侧共用画幅、采样时刻与外描边。内轮廓只写入成品 |
 | 画面对照 | 固定位置、差异高亮、运动分区、切换底色、逐帧查看 | 只改变预览。按空格暂停，用方向键翻帧 |
 | 形变复核 | 有可用候选时定位形变，左侧预览另一种选择，再决定是否采用 | 片段独立选择，或整段共用一次选择。点「自动」撤销 |
@@ -98,7 +109,8 @@ npm run -s loom -- project jobs/action-set.json assets/runs/traveler
 
 ## 开发与验证
 
-- [bake](src/bake.js) 是统一入口。传入 `{model, action, frames, size, protect, edgeStrength, outline}`，可选[内轮廓参数](docs/ai-workflow.md)。GLB 另传 `file`（ArrayBuffer）、`clipIndex` 和可选的 `framing`。用 `raw.frames` 读取对照，`stable.frames` 读取成品。工作台、批量烘焙和微移试验共用同一套求解。参数默认值见 [settings.js](src/settings.js)。
+- 动作集使用 [planProject](src/inputs/project.js) 预检和 [produce](src/produce.js) 交付。工作台按[成品清单](src/delivery/reader.js)播放。
+- [bake](src/bake.js) 是单段烘焙入口。传入 `{model, action, frames, size, protect, edgeStrength, outline}`，可选[内轮廓参数](docs/ai-workflow.md)。GLB 另传 `file`（ArrayBuffer）、`clipIndex` 和可选的 `framing`。用 `raw.frames` 读取对照，`stable.frames` 读取成品。工作台、批量烘焙和微移试验共用同一套求解。参数默认值见 [settings.js](src/settings.js)。
 - [运动分组](src/pipeline/motion/rigid.js)与[形变保护](src/pipeline/motion/recovery.js)读取顶点缓存。[复核](src/pipeline/review.js)在边缘处理前应用决定。[像素输出](src/pipeline/render/output.js)重新计算完整的差异图与指标。可传入 `options.review` 重放，或在已烘焙的结果上调用 `applyReview(result, recipe)`。检测帧号从 0 开始，复核和导出帧号从 1 开始。
 - 普通输入显示补偿整像素位移后的相邻剪影变化，循环计入首尾，排除描边。小芽的形变样例用已知躯干位移对齐面罩，统计 RGBA 变化。正常帧均值只统计两端都无注入形变的切换。两种指标都可能包含真实动作。详见[稳定性实测](docs/measurements/stability.md)。
 - `npm run benchmark` 查看画面指标、耗时和几何缓存。可选 `-- --frames 60` 或 `-- --edge 60`。用 `npm run benchmark -- --full` 验证默认参数的尺寸、帧数和不同循环起点。真实模型验证见[角色库制作记录](docs/library.md)。

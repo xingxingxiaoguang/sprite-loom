@@ -36,7 +36,7 @@ npm run dev
 
 1. 按相对路径去重，校验 146 份源模型和 1 份共享动作 ZIP 的 SHA-256。相同原始文件只取一次。遇到损坏或限流 HTML 时中止，不把错误页写入缓存。
 2. 按清单挑选原有动作、为同骨架角色组装共享动作、裁掉未用部分、处理头身比变体并生成飞行动作。对每份处理后的 GLB 再次核对哈希。清单是只读输入，初始化不会改写它。
-3. 按角色统一取景，生成 148 份 GLB、148 张透明图集和一份索引。当前配方有 1,998 段动作，每段 24 帧、64 × 64，共 47,952 帧。
+3. 按角色统一取景，生成 148 份 GLB、148 张透明图集、各自的播放清单和一份索引。当前配方有 1,998 段动作，每段 24 帧、64 × 64，共 47,952 帧。
 4. 核对全库条目、动作名、图集尺寸与像素哈希，生成整套成品 ZIP。再重放全库逐帧匹配原图集，进行微移对照。全部通过后才替换 `assets/generated/`。原始素材和手工文件请放在生成目录以外。
 
 ## 文件边界
@@ -72,10 +72,10 @@ npm run dev
 
 ## 本批离线复现标识
 
-2026-12-15，Node.js 24.13.0。[统一时间表](measurements/timing.md)更新后用 `npm run init -- --offline` 从已校验的 147 份缓存重建全库。1.2 之前的本地库需重建以更新源秒数、单次相邻统计和交付清单。此前另在空缓存核对了同一源包。源包包含完整的 KayKit Free 1.1 ZIP，无需手工解压其内部文件。
+2026-12-15，Node.js 24.13.0。[统一角色交付](measurements/directions.md)后用 `npm run init -- --offline` 从已校验的 147 份缓存重建全库。1.4 之前的库请重新初始化。新库每个角色有同名 PNG、JSON 和 GLB。成品 ZIP 内每个目录只含 `atlas.png` 与 `actions.json`，整库索引在 ZIP 根目录。此前另在空缓存核对了同一源包。源包包含完整的 KayKit Free 1.1 ZIP，无需手工解压其内部文件。
 
 | 文件 | SHA-256 |
 | --- | --- |
 | `assets/spriteloom-sources.zip` | `93ad575a58a35ecc541604aedfb5391a43569400bb83fa5c21550fb181a2d8ba` |
-| `assets/generated/public/library/index.json` | `0e7b95b16c70103e3ddd79547d32b1fc0280078950d05e4208e46624ffe3f78f` |
-| `assets/generated/reports/spriteloom-64.zip` | `b53f058882e032a916defa84d81cac1a4badeb0ee67aefb4d6999b43c801a115` |
+| `assets/generated/public/library/index.json` | `d205ec44405d8b457b27d54494a02a57be6ab704edfebe727a5c92939d5a5561` |
+| `assets/generated/reports/spriteloom-64.zip` | `96f77bb0010c098eba4efbc17ac80bdceb004528a4bccba3103eab0ca5383c5a` |

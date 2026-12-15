@@ -42,7 +42,7 @@ node --test tests/unit/revision.test.js
 node --test tests/integration/revision.test.js
 ```
 
-第二项用[改名后的普通文件](../../tests/integration/revision.test.js)。手动操作见[改稿与撤销](../ai-workflow.md#改稿与撤销)。本批停顿版 `game/atlas.png` 的 SHA-256 为 `841695047905365bac754e142271e717b951713ae3fe96d23de42275c401d274`，`game/actions.json` 为 `411e568d0ac917a1a61f5ee8bf2d449777680abfc0a976ef0e3cf909ee7bd5ae`。
+第二项用[改名后的普通文件](../../tests/integration/revision.test.js)。手动操作见[改稿与撤销](../ai-workflow.md#改稿与撤销)。以下哈希对应 1.3 实现 `c7fdc29`。1.4 起[清单按方向记录矩形与偏移](directions.md)，请用当期独立读回测试核对。1.3 停顿版 `game/atlas.png` 的 SHA-256 为 `841695047905365bac754e142271e717b951713ae3fe96d23de42275c401d274`，`game/actions.json` 为 `411e568d0ac917a1a61f5ee8bf2d449777680abfc0a976ef0e3cf909ee7bd5ae`。
 
 按上面工作流生成后，可从同一工程检查手腕投影。该检查只用于分析取景，交付读回测试不需要模型和求解器。
 

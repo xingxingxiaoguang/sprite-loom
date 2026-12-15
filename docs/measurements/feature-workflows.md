@@ -13,7 +13,7 @@
 | [Spine 面部控制示例](https://esotericsoftware.com/spine-examples-mix-and-match#Face-control)与 [Unity Sprite Swap](https://unity.com/releases/2019-2/artist-and-designer-tools) | 前者让眼、口、鼻跟随头部控制骨骼，后者能给部件分组、设标签，在动画中切换睁眼和闭眼。 | 成熟的部件控制方式。两者都需要准备素材和动作关系，不负责在任意 GLB 上自动辨识眼睛。 |
 | [PixelOver 的 3D Image 与 3D Animated Image](https://docs.pixelover.io/manual/scene/#3d-image) | 平面图像可跟随相机朝向，可附法线或深度图。 | 提供混合三维和二维的基本构件。原始图像仍会受投影尺度影响。 |
 | [Sprited 的八种比较](https://blog.sprited.ai/pixel-art-from-a-3d-hero-no-dithering-eight-ways-compared)与[后续实现](https://blog.sprited.ai/pixel-art-from-a-3d-hero-part-2-held-parts-steady-heads-and-ragnarok-s-colours) | 衣领镶边靠优先级，眼睛则按转角切换小图案，并与头部共用像素落点，按刘海遮挡决定是否显示。 | 最接近本例的开发日志，处于试玩阶段。作者的角色约高 90 像素，且保留头部图案时有头发冻结问题。不能直接套其眼睛尺寸、角度阈值或性能数据。 |
-| [Kuo 等的 Feature-Aware Pixel Art Animation](https://yongliangyang.net/docs/pixelAnim_pg16.pdf) | 联合看多帧的特征线形状与相互关系，适合借鉴到条纹、徽章边线等结构的验收。 | 二维关键帧研究。没有证明能自动把三维演员转换成像素角色。 |
+| [Kuo 等的 Feature-Aware Pixel Art Animation](https://yongliangyang.net/docs/pixelAnim_pg16.pdf) | 联合看特征线形状及其跨帧变化，适合借鉴到条纹、徽章边线等结构的验收。 | 二维关键帧研究。论文 §5.2 指出不同特征线仍可能粘连。双点间距需[单独检查](semantic-layout.md)。 |
 
 ## 两项权重都拉到上限的对照
 

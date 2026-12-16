@@ -39,7 +39,7 @@
 - [Shimizu 等，IWAIT 2015](https://vcl.jp/publications/2015/2015-01-n-shimizu.html)直接研究从三维模型生成指定分辨率的像素画并强化轮廓。[《死亡细胞》美术复盘](https://www.gamedeveloper.com/production/art-design-deep-dive-using-a-3d-pipeline-for-2d-animation-in-i-dead-cells-i-)用像素设定稿指导建模，再低分辨率渲染。团队明确接受了部分闪动和细节损失来换取动作产量。
 - [Arc System Works 的 GDC 2015 分享](https://media.gdcvault.com/gdc2015/presentations/Motomura_Junya_GuiltyGearXrd.pdf)用人工控制的顶点法线整理脸部等区域的明暗。若分档前阴影就破坏五官，值得调整源模型的受光设计。它是动画风格三渲二的案例，没有证明低分辨率像素稳定性。
 - [Sprited 开发日志](https://blog.sprited.ai/pixel-art-from-a-3d-hero-part-2-held-parts-steady-heads-and-ragnarok-s-colours)最接近当前尺度。把眼心绑定到头骨，按朝向选眼部图案，共用头部整数锚点并检查刘海。作者也报告头发随整头一起冻结。只借用眼部关系，保留发梢独立运动。这是试玩项目的单例经验。
-- [SD-πXL，SIGGRAPH Asia 2024](https://igl.ethz.ch/projects/sd-pixl/)直接优化指定尺寸与色板的离散图像。[Voxify3D，预印本](https://arxiv.org/abs/2512.07834)用多视角像素监督优化体素造型。可以为作者提供参考姿态或造型候选，尚不能据此承诺普通蒙皮 GLB 的遮挡、动作时钟、跨方向一致和可重复改稿。
+- [SD-πXL，SIGGRAPH Asia 2024](https://igl.ethz.ch/projects/sd-pixl/)直接优化指定尺寸与色板的离散图像。[Voxify3D，CVPR 2026](https://yichuanh.github.io/Voxify-3D/)用多视角像素监督优化体素造型。可以为作者提供参考姿态或造型候选，尚不能据此承诺普通蒙皮 GLB 的遮挡、动作时钟、跨方向一致和可重复改稿。另见[语义、表面绑定与辅助通道的对照](geometry-guidance.md)。
 
 普通逐点光追同样会漏过窄缝。距离场可以表达点到边界的距离，但在格心判正负仍会漏，多个部件的前后关系也需要单独处理。换 GPU 或引擎能改变计算预算，无法解决两格要放三条色带的问题。
 

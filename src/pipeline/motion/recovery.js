@@ -43,13 +43,9 @@ export function decisionScope(count, total) {
   return count * 4 > total ? 'clip' : 'segment'
 }
 
-export function recover(cache, camera, n, reference, projected, inner, loop) {
-  const { detected } = detectPulses(cache, camera, n)
-  const fallback = (reason) => ({ base: projected, info: { detected, reason } })
-  if (!detected.length) return fallback('clean')
-  const scope = decisionScope(detected.length, projected.length)
-  if (!scope) return fallback('insufficient')
-
+// In segment mode even an unavailable correction uses the refit for
+// ordinary frames. Surface diagnostics need the original-to-clean indices.
+export function fitOrdinaryPoses(cache, camera, n, detected) {
   const good = Array.from(cache.positions.keys()).filter((i) => !detected.includes(i))
   const normal = {
     ...cache,
@@ -57,6 +53,17 @@ export function recover(cache, camera, n, reference, projected, inner, loop) {
     normals: good.map((i) => cache.normals[i]),
   }
   const fit = fitRegions(normal, camera, n, cache.positions[0])
+  return { good, normal, fit }
+}
+
+export function recover(cache, camera, n, reference, projected, inner, loop) {
+  const { detected } = detectPulses(cache, camera, n)
+  const fallback = (reason) => ({ base: projected, info: { detected, reason } })
+  if (!detected.length) return fallback('clean')
+  const scope = decisionScope(detected.length, projected.length)
+  if (!scope) return fallback('insufficient')
+
+  const { good, normal, fit } = fitOrdinaryPoses(cache, camera, n, detected)
   if (!fit.groups && scope === 'clip') return fallback('unfitted')
   const raster = cacheRaster(normal, fit, camera, n, 4, reference.faces, inner)
   const samples = projected.slice()

@@ -4,6 +4,7 @@ import { resolveInput } from '../../scripts/cli/sources.js'
 import { library } from '../../scripts/library/paths.js'
 import { makeScene } from '../../src/bake.js'
 import { captureGeometry } from '../../src/inputs/cache.js'
+import { detectPulses, decisionScope, fitOrdinaryPoses } from '../../src/pipeline/motion/recovery.js'
 import { fitRegions } from '../../src/pipeline/motion/rigid.js'
 import { cacheRaster } from '../../src/pipeline/render/raster.js'
 import { playbackTimeline } from '../../src/timing.js'
@@ -29,6 +30,14 @@ async function study(id, clip, pack, evidence, analyze) {
   const cache = captureGeometry(world, count)
   const fit = fitRegions(cache, world.camera, n)
   const pass = cacheRaster(cache, fit, world.camera, n, 4)
+  // Replay the same ordinary poses as recovery. The independent pixel
+  // check below still stops on any unrepresented correction or manual edit.
+  const { detected } = detectPulses(cache, world.camera, n)
+  const ordinary =
+    detected.length && decisionScope(detected.length, count) === 'segment'
+      ? fitOrdinaryPoses(cache, world.camera, n, detected)
+      : null
+  const cleanPass = ordinary && cacheRaster(ordinary.normal, ordinary.fit, world.camera, n, 4, fit.faces)
   const collect = evidence(cache, world.camera, n)
   const images = [],
     frames = [],
@@ -41,8 +50,10 @@ async function study(id, clip, pack, evidence, analyze) {
     const pixels = Uint32Array.from({ length: n * n }, (_, q) => image.readUInt32LE(4 * q))
     rgba.push(image.toString('base64'))
     images.push(pixels)
-    pass.project(t)
-    pass.raster(true, (views) => {
+    const clean = ordinary?.good.indexOf(t) ?? -1
+    const raster = clean >= 0 ? cleanPass : pass
+    raster.project(clean >= 0 ? clean : t)
+    raster.raster(true, (views) => {
       const { automatic: s } = views
       for (let q = 0; q < n * n; q++) {
         const expected = s.cover[q] >= 0.5 ? s.color[q] : 0
@@ -66,10 +77,11 @@ async function study(id, clip, pack, evidence, analyze) {
     images,
     cache,
     world,
-    fit,
+    fit: ordinary?.good[0] === 0 ? ordinary.fit : fit,
     n,
     timeline,
   })
+  if (ordinary) report.refitFrames = ordinary.good.map((t) => t + 1)
   console.log(id, clip, Math.round(probeMs), Math.round(solveMs))
   return {
     report,
@@ -124,17 +136,18 @@ function deliver(root, id, pack, clips, variant) {
   }
 }
 
-export async function runStudy({ name, variant, pilot, holdout, evidence, analyze }) {
+export async function runStudy({ name, variant, pilot, holdout, validation, evidence, analyze }) {
   const group = process.argv[2] ?? 'pilot'
+  const sets = validation ? { pilot, holdout, validation } : { pilot, holdout }
   const custom = /^library:[a-z0-9_-]+$/i.test(group)
   const selected = process.argv.slice(3)
   if (
     custom
       ? !selected.length || new Set(selected).size !== selected.length
-      : !['pilot', 'holdout'].includes(group) || selected.length
+      : !Object.hasOwn(sets, group) || selected.length
   )
-    throw Error('使用 pilot、holdout 或 library:条目名 加不同的动作名')
-  const cases = custom ? [[group.slice(8), ...selected]] : group === 'pilot' ? pilot : holdout
+    throw Error('使用 ' + Object.keys(sets).join('、') + ' 或 library:条目名 加不同的动作名')
+  const cases = custom ? [[group.slice(8), ...selected]] : sets[group]
   mkdirSync('assets/runs', { recursive: true })
   const root = mkdtempSync('assets/runs/' + name + '-')
   console.log(root)

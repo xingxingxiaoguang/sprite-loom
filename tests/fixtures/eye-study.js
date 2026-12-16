@@ -13,6 +13,7 @@ import { modelStrokes, visibleRuns } from './model-strokes.js'
 import { pairPhase } from './stroke-phase.js'
 import {
   stepTrace,
+  centerEvidence,
   composeEyes,
   eyePlate,
   eyeVector,
@@ -34,8 +35,10 @@ const samples = [
   ],
 ]
 
-const rank = process.argv.includes('--rank')
+const center = process.argv.includes('--center')
+const rank = center || process.argv.includes('--rank')
 const paths = rank ? ['motion', 'position'] : ['motion']
+if (center) paths.push('center')
 const outline = rank || process.argv.includes('--outline')
 const contact = outline || process.argv.includes('--contact')
 if (contact)
@@ -61,6 +64,12 @@ if (rank)
     ['2/4/1', '2/4/0', '2/2/1', '2/2/0', '2/0/0'],
     { kick: 'Kick_Left', hit: 'HitRecieve' },
   ])
+
+if (center)
+  samples.push(
+    ['womgl-casual', ['2/2/1', '2/2/0', '2/1/1', '2/1/0', '2/0/0'], { kick: 'Kick_Left', hit: 'HitRecieve' }],
+    ['mengl-punk', ['2/1/1', '2/1/0', '2/2/1', '2/2/0', '2/0/0'], { kick: 'Kick_Left', hit: 'HitRecieve' }],
+  )
 
 function location(r, key) {
   const d = r[key]
@@ -181,7 +190,7 @@ function inspectRuns(samples, rows) {
 function reportRanking(rows) {
   const active = rows.map((r) => !!r.motion && !r.eyesOnly)
   const scores = {}
-  for (const key of paths) {
+  for (const key of ['motion', 'position']) {
     let error = 0,
       travel = 0,
       turns = 0
@@ -203,6 +212,23 @@ function reportRanking(rows) {
   assert.ok(scores.position.error <= scores.motion.error + 1e-9)
   assert.ok(scores.position.travel >= scores.motion.travel)
   console.log('ranked frames', active.filter(Boolean).length, JSON.stringify(scores))
+}
+
+// Check the actual drawn cells, independently of how the path was found.
+function verifyCenter(last, row) {
+  row.steps = []
+  for (const axis of ['x', 'y']) {
+    const cell = (q) => (axis === 'x' ? q % n : Math.floor(q / n))
+    const shifts = row.center.cells.map((q, i) => cell(q) - cell(last.center.cells[i]))
+    const deltas = row.anchors.map((p, i) => p[axis] - last.anchors[i][axis])
+    const total = shifts[0] + shifts[1]
+    const model = deltas[0] + deltas[1]
+    assert.ok(Math.abs(total - model) < 2 && (total === 0 || total * model > 0))
+    for (const [side, shift] of shifts.entries()) {
+      const delta = deltas[side]
+      if (Math.abs(shift - delta) >= 1) row.steps.push({ side, axis, shift, delta })
+    }
+  }
 }
 
 async function measure(job, tags, action, pack) {
@@ -284,10 +310,15 @@ async function measure(job, tags, action, pack) {
       }
     }
     for (const key of paths) {
-      const solved = composeEyes(limited, n, { follow: true, positionFirst: key === 'position' })
+      const solved = composeEyes(limited, n, {
+        follow: true,
+        positionFirst: key !== 'motion',
+        centerFallback: key === 'center',
+      })
       for (const [i, r] of solved.entries()) {
         if (rows[i].eyesOnly) assert.deepEqual(rows[i].eyesOnly, r.joint)
-        if (key !== 'motion') assert.equal(!!r.joint, !!rows[i].motion)
+        if (key === 'position') assert.equal(!!r.joint, !!rows[i].motion)
+        if (key === 'center' && rows[i].position) assert.deepEqual(r.joint, rows[i].position)
         rows[i][key] = r.joint
       }
     }
@@ -337,7 +368,9 @@ async function measure(job, tags, action, pack) {
           }
         }
         assert.ok((key === 'corrected' || check ? r.contact.visible : r.visible).every(Boolean))
-        if (path && !r.eyesOnly && rows[t - 1]?.[key]) {
+        if (key === 'center' && !r.position && rows[t - 1]?.center) {
+          verifyCenter(rows[t - 1], r)
+        } else if (path && !r.eyesOnly && rows[t - 1]?.[key]) {
           for (const [side, cell] of draw.cells.entries()) {
             const last = rows[t - 1]
             const prev = last[key].cells[side]
@@ -356,6 +389,12 @@ async function measure(job, tags, action, pack) {
   console.log(action.id)
   report(rows, images)
   if (rank) reportRanking(rows)
+  if (center)
+    console.log(
+      'new center frames, exceptions',
+      rows.filter((r) => r.center && !r.position).length,
+      JSON.stringify(rows.flatMap((r, t) => (r.steps ?? []).map((step) => ({ frame: t + 1, ...step })))),
+    )
   if (contact) inspectRuns(corrected, rows)
   if (outline)
     for (const { start, end } of visibleRuns(limited, (r) => r.choices)) {
@@ -369,6 +408,18 @@ async function measure(job, tags, action, pack) {
           const trace = stepTrace(run)
           const window = stepTrace(run.slice(a, b + 1))
           assert.equal(window.at(-1).each.length, 0)
+          if (center)
+            assert.ok(rows.slice(start, end).every((r) => !!r.center === !!trace.at(-1).center.length))
+          if (center && rows[start].center) {
+            for (const [i, info] of centerEvidence(run).entries()) {
+              const cells = rows[start + i].center.cells
+              const selected = trace[i].pairs.findIndex(
+                ([x, y, u, v]) => cells[0] === y * n + x && cells[1] === v * n + u,
+              )
+              assert.ok(info.viable.includes(selected))
+              rows[start + i].options = info
+            }
+          }
           for (const [i, entry] of trace.entries()) rows[start + i].reach = entry
           console.log(
             'blocked steps',

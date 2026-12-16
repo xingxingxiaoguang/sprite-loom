@@ -112,7 +112,7 @@ function reachablePairs(row) {
 // A pair must be reachable with some allowed rounding offset in this pose.
 // Keep only the best prefix for each endpoint. An edge depends solely on
 // the two adjacent poses, so a more expensive prefix cannot win later.
-export function followEyes(rows, { positionFirst = false } = {}) {
+export function followEyes(rows, { positionFirst = false, center = false } = {}) {
   const compare = positionFirst
     ? (a, b) => a.cost - b.cost || a.travel - b.travel
     : (a, b) => a.travel - b.travel || a.cost - b.cost
@@ -127,7 +127,7 @@ export function followEyes(rows, { positionFirst = false } = {}) {
       }
       let best
       for (const prev of states) {
-        const travel = prev.travel + step(prev.pair, p.pair, rows[t - 1].anchors, row.anchors)
+        const travel = prev.travel + step(prev.pair, p.pair, rows[t - 1].anchors, row.anchors, center)
         if (!Number.isFinite(travel)) continue
         const cost = prev.cost + p.cost
         const candidate = { pair: p.pair, travel, cost, prev }
@@ -147,20 +147,21 @@ export function followEyes(rows, { positionFirst = false } = {}) {
   return path.reverse()
 }
 
-function step(previous, current, a, b) {
+function step(previous, current, a, b, center = false) {
+  if (center && !centerStep(previous, current, a, b)) return Infinity
   let travel = 0
   for (const side of [0, 1])
     for (const axis of ['x', 'y']) {
       const delta = b[side][axis] - a[side][axis]
       const shift = current[side][axis] - previous[side][axis]
-      if (shift !== Math.floor(delta) && shift !== Math.ceil(delta)) return Infinity
+      if (!center && shift !== Math.floor(delta) && shift !== Math.ceil(delta)) return Infinity
       travel += Math.abs(shift)
     }
   return travel
 }
 
-// Forward reachability, without selecting or scoring paths. The center of
-// an odd-width pair and that of an even-width pair differ by half a cell.
+// A spacing change can move the midpoint by a half cell. Check the
+// direction as well as the residual to prevent a step against the model.
 function centerStep(previous, current, a, b) {
   for (const axis of ['x', 'y']) {
     const midpoint = (points) => (points[0][axis] + points[1][axis]) / 2
@@ -193,6 +194,33 @@ export function stepTrace(rows) {
     })
   }
   return trace
+}
+
+// A forward prefix can dead-end. Both step tests are symmetric under
+// time reversal, so intersecting the two traces gives exactly the pairs
+// that lie on complete center paths. This never feeds the path ranking.
+export function centerEvidence(rows) {
+  const forward = stepTrace(rows)
+  const backward = stepTrace(rows.toReversed()).reverse()
+  const viable = forward.map((r, i) => r.center.filter((j) => backward[i].center.includes(j)))
+  const pairs = rows.map((row) => reachablePairs(row).map((p) => p.pair))
+  return viable.map((indices, t) => {
+    const result = { viable: indices }
+    if (!t) return result
+    let incoming = 0,
+      withinEach = 0
+    for (const j of indices)
+      for (const i of viable[t - 1]) {
+        const a = pairs[t - 1][i],
+          b = pairs[t][j],
+          u = rows[t - 1].anchors,
+          v = rows[t].anchors
+        if (!centerStep(a, b, u, v)) continue
+        incoming++
+        if (Number.isFinite(step(a, b, u, v))) withinEach++
+      }
+    return { ...result, incoming, withinEach }
+  })
 }
 
 // Diagnostics for a failed fixed phase, never an extra drawing rule.
@@ -270,11 +298,19 @@ function draw({ removed, previous, colors }, points, n) {
   }
 }
 
-export function composeEyes(samples, n, { follow = false, positionFirst = false } = {}) {
+export function composeEyes(
+  samples,
+  n,
+  { follow = false, positionFirst = false, centerFallback = false } = {},
+) {
   const rows = samples.map(({ anchors, visible, reason, change }) => ({ anchors, visible, reason, change }))
   for (const { start, end, complete } of visibleRuns(samples, (r) => r.choices)) {
     const run = samples.slice(start, end)
-    const joint = complete && (solveEyes(run, true) ?? (follow && followEyes(run, { positionFirst })))
+    let joint = complete && solveEyes(run, true)
+    if (complete && follow && !joint) {
+      joint = followEyes(run, { positionFirst })
+      if (!joint && centerFallback) joint = followEyes(run, { positionFirst, center: true })
+    }
     const separate = complete && solveEyes(run, false)
     for (const [i, s] of run.entries()) {
       const r = rows[start + i]

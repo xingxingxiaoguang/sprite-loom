@@ -1,5 +1,6 @@
 import {
   stepTrace,
+  centerEvidence,
   motionEvidence,
   followEyes,
   solveEyes,
@@ -497,6 +498,18 @@ test('spacing can change by a cell while the eye midpoint still follows the mode
   const rows = [pose(1.05, 2.3, 0, 2), pose(2.5, 2.61, 2, 5)]
   assert.ok(rows.every((row) => solveEyes([row], true)))
   assert.equal(followEyes(rows), undefined)
+  const center = { positionFirst: true, center: true }
+  assert.deepEqual(
+    followEyes(rows, center).map((pair) => pair.map((p) => p.x)),
+    [
+      [0, 2],
+      [2, 5],
+    ],
+  )
+  assert.equal(followEyes([rows[0], {}, rows[1]], center), undefined)
+  assert.equal(followEyes([pose(1.1, 2, 1, 3), pose(1.2, 2, 0, 2)], center), undefined)
+  assert.equal(followEyes([pose(1.1, 2, 0, 2), pose(1.9, 2, 2, 4)], center), undefined)
+  assert.deepEqual(centerEvidence(rows), [{ viable: [0] }, { viable: [0], incoming: 1, withinEach: 0 }])
   const trace = stepTrace(rows)
   assert.deepEqual(
     trace.map((r) => r.each),
@@ -511,4 +524,14 @@ test('spacing can change by a cell while the eye midpoint still follows the mode
   assert.deepEqual(reverse[1].center, [])
   const stop = stepTrace([pose(1.1, 2, 0, 2), pose(1.1, 2, 1, 3)])
   assert.deepEqual(stop[1].center, [])
+})
+
+test('forward-reachable eye pairs can be excluded by later locked poses', () => {
+  const run = [liftingPose(3.1, [2, 3]), liftingPose(3.2, [2])]
+  assert.deepEqual(stepTrace(run)[0].center, [0, 1])
+  assert.deepEqual(centerEvidence(run), [{ viable: [0] }, { viable: [0], incoming: 1, withinEach: 1 }])
+  assert.deepEqual(
+    centerEvidence([liftingPose(3.1, [3]), liftingPose(3.2, [2])]).map((r) => r.viable),
+    [[], []],
+  )
 })

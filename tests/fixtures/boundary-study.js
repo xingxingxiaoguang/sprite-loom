@@ -7,10 +7,16 @@ import { regionContrast } from './region-contrast.js'
 import { metric, apply, outputs, perturb, examples, pilot, holdout as validation } from './region-analysis.js'
 import { splitChart, rgb444, unanimousPalette } from './region-split.js'
 
-const holdout = [
-  ['adventurers-rogue-hooded', 'Walking_A', 'Running_A'],
-  ['shipsgl-bob', 'Hover', 'Roll'],
-]
+const batch = process.argv[2] === '--batch'
+const holdout = batch
+  ? [
+      ['adventurers-barbarian', 'Walking_A', 'Running_A'],
+      ['shipsgl-challenger', 'Hover', 'Roll'],
+    ]
+  : [
+      ['adventurers-rogue-hooded', 'Walking_A', 'Running_A'],
+      ['shipsgl-bob', 'Hover', 'Roll'],
+    ]
 const variants = {
   shared: 'pre',
   late: 'post',
@@ -19,6 +25,7 @@ const variants = {
   whole: 'consistent',
   anchored: 'local',
   global: 'popular',
+  ...(batch ? { batch: 'material' } : {}),
 }
 const names = ['base', 'post', 'center', 'small', 'uniform', ...Object.keys(variants)]
 const thresholds = [8, 12, 16, 18, 24, 32]
@@ -85,15 +92,18 @@ function finish(results, n) {
   const allRows = group.flatMap((c) => c.rows)
   const select = paletteVotes(allRows)
   const audit = supportAudit(allRows)
+  const material = batch ? paletteVotes(allRows, 'batch')(true) : null
   const local = select(true),
     popular = select(false)
   function propose(row) {
     row.consistent = palette(row)
     row.local = local(row)
     row.popular = popular(row)
+    if (batch) row.material = material(row)
   }
   for (const { rows } of group) for (const row of rows) propose(row)
   const checked = { whole: new Map(), anchored: new Map(), global: new Map() }
+  if (batch) checked.batch = new Map()
   const guards = Object.fromEntries(
     Object.entries(variants).map(([k, v]) => [k, regionContrast(group, n, v)]),
   )
@@ -112,7 +122,7 @@ function finish(results, n) {
           if (table.has(a)) assert.equal(table.get(a), b)
           else table.set(a, b)
         }
-      for (const key of ['small', 'bounded', 'whole', 'anchored', 'global', 'uniform']) {
+      for (const key of ['small', 'bounded', 'uniform', ...Object.keys(checked)]) {
         for (const [q, c] of view.edits[t][key]) assert.ok(colorDistance(c, row.base[q]) <= 8)
       }
     }
@@ -145,6 +155,11 @@ function finish(results, n) {
     report.global.support = audit(rows, 'global')
     report.anchored.support = audit(rows, 'anchored')
     assert.equal(report.anchored.support.region, report.anchored.changed)
+    if (batch) {
+      report.batch.support = audit(rows, 'batch')
+      const { region, chartOnly, batchOnly } = report.batch.support
+      assert.equal(region + chartOnly + batchOnly, report.batch.changed)
+    }
     report.phase = histogram()
     report.diagonal = histogram()
     for (const { index, shifts } of probes) {
@@ -158,11 +173,23 @@ function finish(results, n) {
           if (!row.base[q] || !shifted.base[q]) continue
           compare(histogram, row, shifted, q)
           const delta = (k) => colorDistance(row[k][q], shifted[k][q])
-          if (!index && delta('base') < 18 && (delta('late') >= 18 || delta('anchored') >= 18))
+          if (
+            !index &&
+            (batch
+              ? delta('base') <= 4 && Math.max(delta('anchored'), delta('batch')) >= 12
+              : delta('base') < 18 && (delta('late') >= 18 || delta('anchored') >= 18))
+          )
             samples.push({ dx, dy, x: q % n, y: Math.floor(q / n) })
         }
       }
-      if (!index) view.examples = examples(row, shifts, samples, n, ['base', 'late', 'anchored'])
+      if (!index)
+        view.examples = examples(
+          row,
+          shifts,
+          samples,
+          n,
+          batch ? ['base', 'anchored', 'batch'] : ['base', 'late', 'anchored'],
+        )
     }
     const first = rows[0]
     const previous = seen.get(view.rgba[0])
@@ -173,8 +200,9 @@ function finish(results, n) {
   }
 }
 await runStudy({
-  name: 'region-boundaries',
-  variant: 'anchored',
+  args: process.argv.slice(batch ? 3 : 2),
+  name: batch ? 'batch-palette' : 'region-boundaries',
+  variant: batch ? 'batch' : 'anchored',
   pilot,
   validation,
   holdout,

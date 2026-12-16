@@ -142,11 +142,21 @@ function deliver(root, id, pack, clips, variant) {
   }
 }
 
-export async function runStudy({ name, variant, pilot, holdout, validation, evidence, analyze, finish }) {
-  const group = process.argv[2] ?? 'pilot'
+export async function runStudy({
+  name,
+  variant,
+  pilot,
+  holdout,
+  validation,
+  evidence,
+  analyze,
+  finish,
+  args = process.argv.slice(2),
+}) {
+  const group = args[0] ?? 'pilot'
   const sets = validation ? { pilot, holdout, validation } : { pilot, holdout }
   const custom = /^library:[a-z0-9_-]+$/i.test(group)
-  const selected = process.argv.slice(3)
+  const selected = args.slice(1)
   if (
     custom
       ? !selected.length || new Set(selected).size !== selected.length

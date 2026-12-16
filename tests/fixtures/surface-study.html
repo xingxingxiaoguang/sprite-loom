@@ -275,105 +275,121 @@
   </main>
   <script>
     const { custom, clips, name: studyName } = __STUDY__
-    const boundaries = studyName === 'region-boundaries'
+    const batch = studyName === 'batch-palette'
+    const boundaries = studyName === 'region-boundaries' || batch
     const regions = studyName === 'surface-regions' || boundaries
     const tones = studyName === 'tone-selection'
     const el = (id) => document.getElementById(id)
-    const comparisons = boundaries
+    const comparisons = batch
       ? [
           [
-            ['late', 'F', '固定色块'],
             ['anchored', 'J', '表面共用色'],
+            ['batch', 'L', '同批次同档'],
           ],
           [
             ['global', 'K', '全局常用色'],
-            ['anchored', 'J', '表面共用色'],
-          ],
-          [
-            ['whole', 'I', '同色共用'],
-            ['anchored', 'J', '表面共用色'],
+            ['batch', 'L', '同批次同档'],
           ],
           [
             ['late', 'F', '固定色块'],
-            ['whole', 'I', '同色共用'],
-          ],
-          [
-            ['bounded', 'H', '按误差细分'],
-            ['whole', 'I', '同色共用'],
-          ],
-          [
-            ['uniform', 'Q', '直接四位减色'],
-            ['whole', 'I', '同色共用'],
-          ],
-          [
-            ['late', 'F', '固定色块'],
-            ['bounded', 'H', '按误差细分'],
-          ],
-          [
-            ['central', 'G', '重选代表色'],
-            ['bounded', 'H', '按误差细分'],
-          ],
-          [
-            ['uniform', 'Q', '直接四位减色'],
-            ['bounded', 'H', '按误差细分'],
-          ],
-          [
-            ['shared', 'E', '上一轮试播'],
-            ['bounded', 'H', '按误差细分'],
-          ],
-          [
-            ['small', '原始 H', '仅细分'],
-            ['bounded', 'H', '细分后保护'],
+            ['batch', 'L', '同批次同档'],
           ],
         ]
-      : regions
+      : boundaries
         ? [
             [
-              ['pre', 'C', '投票前归并'],
-              ['shared', 'E', '动作共用'],
+              ['late', 'F', '固定色块'],
+              ['anchored', 'J', '表面共用色'],
             ],
             [
-              ['late', 'F', '投票后归并＋保护'],
-              ['shared', 'E', '投票前归并＋保护'],
+              ['global', 'K', '全局常用色'],
+              ['anchored', 'J', '表面共用色'],
             ],
             [
-              ['safe', 'D', '逐段保护'],
-              ['shared', 'E', '动作共用'],
+              ['whole', 'I', '同色共用'],
+              ['anchored', 'J', '表面共用色'],
             ],
             [
-              ['pre', 'C', '投票前归并'],
-              ['safe', 'D', '保护邻接对比'],
+              ['late', 'F', '固定色块'],
+              ['whole', 'I', '同色共用'],
             ],
             [
-              ['post', 'B', '投票后归并'],
-              ['pre', 'C', '投票前归并'],
+              ['bounded', 'H', '按误差细分'],
+              ['whole', 'I', '同色共用'],
+            ],
+            [
+              ['uniform', 'Q', '直接四位减色'],
+              ['whole', 'I', '同色共用'],
+            ],
+            [
+              ['late', 'F', '固定色块'],
+              ['bounded', 'H', '按误差细分'],
+            ],
+            [
+              ['central', 'G', '重选代表色'],
+              ['bounded', 'H', '按误差细分'],
+            ],
+            [
+              ['uniform', 'Q', '直接四位减色'],
+              ['bounded', 'H', '按误差细分'],
+            ],
+            [
+              ['shared', 'E', '上一轮试播'],
+              ['bounded', 'H', '按误差细分'],
+            ],
+            [
+              ['small', '原始 H', '仅细分'],
+              ['bounded', 'H', '细分后保护'],
             ],
           ]
-        : tones
+        : regions
           ? [
               [
-                ['span', 'D', '保护转光及相邻帧'],
-                ['run', 'E', '保持连续同色'],
+                ['pre', 'C', '投票前归并'],
+                ['shared', 'E', '动作共用'],
               ],
               [
-                ['guarded', 'C', '保护转光'],
-                ['span', 'D', '保护转光及相邻帧'],
+                ['late', 'F', '投票后归并＋保护'],
+                ['shared', 'E', '投票前归并＋保护'],
               ],
               [
-                ['blind', 'B', '联合选色'],
-                ['guarded', 'C', '保护转光'],
+                ['safe', 'D', '逐段保护'],
+                ['shared', 'E', '动作共用'],
+              ],
+              [
+                ['pre', 'C', '投票前归并'],
+                ['safe', 'D', '保护邻接对比'],
+              ],
+              [
+                ['post', 'B', '投票后归并'],
+                ['pre', 'C', '投票前归并'],
               ],
             ]
-          : [
-              [
-                ['joint', 'C', '整段选色 · 一档'],
-                ['half', 'D', '整段选色 · 半档'],
-              ],
-              [
-                ['local', 'B', '逐格遮光'],
-                ['joint', 'C', '整段选色'],
-              ],
-            ]
+          : tones
+            ? [
+                [
+                  ['span', 'D', '保护转光及相邻帧'],
+                  ['run', 'E', '保持连续同色'],
+                ],
+                [
+                  ['guarded', 'C', '保护转光'],
+                  ['span', 'D', '保护转光及相邻帧'],
+                ],
+                [
+                  ['blind', 'B', '联合选色'],
+                  ['guarded', 'C', '保护转光'],
+                ],
+              ]
+            : [
+                [
+                  ['joint', 'C', '整段选色 · 一档'],
+                  ['half', 'D', '整段选色 · 半档'],
+                ],
+                [
+                  ['local', 'B', '逐格遮光'],
+                  ['joint', 'C', '整段选色'],
+                ],
+              ]
     if (regions) {
       document.querySelector('h1').textContent = '表面色块与像素选色'
       document.querySelector('small').textContent = 'SPRITELOOM  /  SURFACE STUDY'
@@ -411,6 +427,20 @@
         document.querySelector('#phase p').textContent =
           '固定首帧。每组为原位和移动 ⅛ 格后的局部，橙框标出同一位置，数字是 RGB 单通道最大变化。列出原版变化小于 18，F 或 J 达到 18 的所有位置。'
       }
+      if (batch) {
+        document.title = 'SpriteLoom · 选色范围'
+        document.querySelector('h1').textContent = '材质批次与受光档'
+        el('versions').replaceChildren(
+          new Option('A / J / L · 支持范围', 'batch'),
+          new Option('A / K / L · 全局与材质', 'global'),
+          new Option('A / F / L · 固定色块', 'late'),
+        )
+        document.querySelector('details p').textContent =
+          'A 是原图集。J 要求同一细分区域和受光档都出现过目标色。L 扩至同一绘制批次和受光档。K 从所有原色里选择。F 是固定表面分区的对照。'
+        document.querySelector('#phase summary').textContent = '固定姿态微移 · 小幅变化被放大的位置'
+        document.querySelector('#phase p').textContent =
+          '每组依次显示首帧原位和偏移 ⅛ 格的局部。橙框内的最大通道差在 A 不超过 4，在 J 或 L 达到 12。'
+      }
       const examples = clips.flatMap((c) =>
         c.examples.map((e) => ({ ...e, title: c.label + ' · ' + c.motion })),
       )
@@ -440,9 +470,11 @@
       }
       function showExample() {
         const board = el('crops')
-        const labels = boundaries
-          ? ['A 原版', 'F 固定色块', 'J 表面共用色']
-          : ['A 原版', 'F 投票后归并', 'E 投票前归并']
+        const labels = batch
+          ? ['A 原版', 'J 表面共用色', 'L 同批次同档']
+          : boundaries
+            ? ['A 原版', 'F 固定色块', 'J 表面共用色']
+            : ['A 原版', 'F 投票后归并', 'E 投票前归并']
         const { pairs } = examples[spot.selectedIndex]
         board.replaceChildren()
         for (const [i, [delta]] of pairs.entries()) {

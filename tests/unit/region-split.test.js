@@ -93,3 +93,12 @@ test('support audit distinguishes lit batches, charts and regions across every o
     region: 1,
   })
 })
+
+test('batch palette intersects every winning material and band, including missing evidence', () => {
+  const a = { base: Uint32Array.of(20, 20, 20, 22, 23, 24, 25, 26), litBatch: [4, 4, 8, 4, 5, 8, 0, 4] }
+  const b = { base: Uint32Array.of(22, 26), litBatch: [8, 12] }
+  const paint = paletteVotes([a, b], 'batch')(true)
+  assert.deepEqual([...paint(a)], [20, 20, 20, 20, 23, 20, 25, 26])
+  assert.deepEqual([...paint(b)], [20, 26])
+  assert.deepEqual([...paint({ base: Uint32Array.of(22, 22, 22), litBatch: [5, 0, 8] })], [22, 22, 20])
+})

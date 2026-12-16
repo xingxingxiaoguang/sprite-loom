@@ -2,17 +2,19 @@ import { colorDistance } from '../../src/pipeline/render/resolve.js'
 
 // Only observed winners establish a color's support in a lit UV component.
 // A skipped or untextured occurrence pins the color for the whole asset.
-export function paletteVotes(rows) {
+export function paletteVotes(rows, scope = 'region') {
+  const keys = (row, q) =>
+    scope === 'batch' ? (row.litBatch[q] ? [row.litBatch[q]] : undefined) : row.support.get(q)
   const colors = new Map(),
     local = new Map()
-  for (const { base, support } of rows)
-    for (let q = 0; q < base.length; q++) {
-      const a = base[q]
+  for (const row of rows)
+    for (let q = 0; q < row.base.length; q++) {
+      const a = row.base[q]
       if (!a) continue
       if (!colors.has(a)) colors.set(a, { a, count: 0, zones: new Set() })
       const entry = colors.get(a)
       entry.count++
-      const zones = support.get(q)
+      const zones = keys(row, q)
       if (!zones) {
         entry.zones.add(0)
         continue
@@ -33,10 +35,10 @@ export function paletteVotes(rows) {
       if (target === undefined) locked.push(a)
       else map.set(a, target)
     }
-    return ({ base, support }) =>
-      base.map((a, q) => {
+    return (row) =>
+      row.base.map((a, q) => {
         const b = map.get(a)
-        return b && (!useSurface || permits(support.get(q), b)) ? b : a
+        return b && (!useSurface || permits(keys(row, q), b)) ? b : a
       })
   }
 }

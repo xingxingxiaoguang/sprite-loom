@@ -2,11 +2,11 @@
 
 ## 当前进度
 
-2026-12-16 · **P4 [视觉结构解析调研与几何对照](docs/measurements/visual-structure.md)完成。唯一下一步是在 [structure.test.js](tests/unit/structure.test.js) 构造覆盖量完全相同、来源排列不同的移动色带，检验能否从投票前的可见采样找出并短时跟随丢失的分隔带。**
+2026-12-16 · **P4 [由模型结构指导像素重绘](docs/architecture.md#结构解析与重绘)进入验证。唯一下一步是在 [structure.test.js](tests/unit/structure.test.js) 跑同覆盖、异排列的移动色带，判断投票前能否发现并短时跟随丢失的分隔。**
 
-本轮基线 `71835c0`，分支 `codex/sprite-loom`。128 格画幅、待机首姿高 90 px。出拳的衣料接缝 16 条边只有 4 条触发几何内线，前臂与衣料 18 条触发 15 条。两人右踢也有原内线没有报告、两档增采均见直接相邻的材质界。现有深度与法线可保留，不能作为唯一入口。[逐格恢复明暗](docs/measurements/structure.md)会损失其他邻边。未改烘焙、标注或资产库。
+基线 `02f5e84`，分支 `codex/sprite-loom`。用户允许从模型信息直接重绘。保留自动烘焙作为独立对照。结构解析与传统归并并行，画法可以重新分配像素。遮挡、动作、表情、取景与时钟独立核对。[上一轮证据](docs/measurements/visual-structure.md)说明同色或丢票后很难从成品恢复次序。
 
-按[无库对照设计](docs/measurements/visual-structure.md#裁决与下一步)把中间色带分别放在两笔之间和外侧，再加闭合、遮挡、重现与纯受光变化。与只存每格覆盖份额的做法比较。不能用成品赢家预选位置。只有能识别同色或丢票时的次序、真实闭合与遮挡均能中断，才用新角色和动作复验成本、误报与表达价值。失败则只保留局部取证。暂停逐点补色、挖空、移位和自动改光。
+按[事先约定](docs/measurements/bands.md)先检验可见次序、闭合和遮挡中断，再做真实角色复验。无库不通过时只保留诊断并记录反例。通过后仍需区分有证据的关系和获准重绘的关系。暂停逐点补色、挖空与无条件改光。
 
 主题配色停在[分组只读验证](docs/measurements/color-groups.md)，待细节裁决后重判。恢复时从 `tests/unit/palette.test.js` 的同组显示色票序独立性开始。P2 保持收束，[P3 已验收](docs/measurements/directions.md)。
 
@@ -71,7 +71,7 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 | P1 表面追踪 | 已完成。[几何点与胜出色样本回投](docs/measurements/trace.md)，只读 | 若出现跨遮挡借色、错误邻接或失去来源的样本，先查对应关系。几何代表面、颜色贡献面与语义部件应分开。 |
 | P2 局部稳定性 | 已收束。[取证](docs/measurements/votes.md)通过，[同面平均](docs/measurements/footprint.md)撤回，[单档离散面积选色](docs/measurements/area.md)保留 | 新增闪回有可分离的成因且不损失真实转光时再判。 |
 | P3 角色工程 | **已验收。** [1.1 双动作包](docs/measurements/action-set.md)、[1.2 时间与取景](docs/measurements/timing.md)、[1.3 改稿](docs/measurements/revision.md)、[1.4 四向与整库](docs/measurements/directions.md) | 新能力仍按真实交付包独立读回，保护同相位换向和改稿边界。 |
-| P4 角色级创作 | [原生尺度](docs/measurements/native-size.md)与[局部布局重放](docs/measurements/pose-layout.md)已验收。[一次划区](docs/measurements/color-groups.md)通过只读验证，暂停换色。[细节权重](docs/measurements/details.md)保留为可选工具。 | [固定选版](docs/measurements/part-transfer.md)与[共格补点](docs/measurements/shared-transfer.md)未通过推广。[逐格恢复明暗](docs/measurements/structure.md)存在邻边冲突，[几何内线](docs/measurements/visual-structure.md)不能独立解析所有色块关系，先验证投票前的可见排列与时序。恢复换色时核对明暗、色组隔离与冲突处理。 |
+| P4 角色级创作 | [原生尺度](docs/measurements/native-size.md)与[局部布局重放](docs/measurements/pose-layout.md)已验收。[一次划区](docs/measurements/color-groups.md)通过只读验证，暂停换色。[细节权重](docs/measurements/details.md)保留为可选工具。 | [固定选版](docs/measurements/part-transfer.md)与[共格补点](docs/measurements/shared-transfer.md)未通过推广。[逐格恢复明暗](docs/measurements/structure.md)存在邻边冲突，[几何内线](docs/measurements/visual-structure.md)不能独立解析所有色块关系，先验证投票前的可见排列与时序，再按[重绘条件](docs/production-roadmap.md#从模型信息重绘)比较整段重画和自动版。恢复换色时核对明暗、色组隔离与冲突处理。 |
 
 原 2.1 的独立对照与局部可见性已进入 P0、P1。原 2.2 的换色隔离有基础夹具，跨动作表面引用、语义色组与完整改色验收仍保留在[手册](docs/production-roadmap.md#表面与配色边界)。单次追踪的面号不能直接作为长期角色标识。
 

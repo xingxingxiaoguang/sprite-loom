@@ -101,7 +101,10 @@ export function solveEyes(rows, joint) {
 // A pair must be reachable with some allowed rounding offset in this pose.
 // Keep only the best prefix for each endpoint. An edge depends solely on
 // the two adjacent poses, so a more expensive prefix cannot win later.
-export function followEyes(rows) {
+export function followEyes(rows, { positionFirst = false } = {}) {
+  const compare = positionFirst
+    ? (a, b) => a.cost - b.cost || a.travel - b.travel
+    : (a, b) => a.travel - b.travel || a.cost - b.cost
   if (!rows.length || rows.some((r) => !r.choices)) return
   let states = []
   for (const [t, row] of rows.entries()) {
@@ -120,8 +123,8 @@ export function followEyes(rows) {
         const travel = prev.travel + step(prev.pair, p.pair, rows[t - 1].anchors, row.anchors)
         if (!Number.isFinite(travel)) continue
         const cost = prev.cost + p.cost
-        if (!best || travel < best.travel || (travel === best.travel && cost < best.cost))
-          best = { pair: p.pair, travel, cost, prev }
+        const candidate = { pair: p.pair, travel, cost, prev }
+        if (!best || compare(candidate, best) < 0) best = candidate
       }
       if (best) next.push(best)
     }
@@ -129,7 +132,7 @@ export function followEyes(rows) {
     states = next
   }
   const path = []
-  let current = states.sort((a, b) => a.travel - b.travel || a.cost - b.cost)[0]
+  let current = states.sort(compare)[0]
   while (current) {
     path.push(current.pair)
     current = current.prev
@@ -224,11 +227,11 @@ function draw({ removed, previous, colors }, points, n) {
   }
 }
 
-export function composeEyes(samples, n, { follow = false } = {}) {
+export function composeEyes(samples, n, { follow = false, positionFirst = false } = {}) {
   const rows = samples.map(({ anchors, visible, reason, change }) => ({ anchors, visible, reason, change }))
   for (const { start, end, complete } of visibleRuns(samples, (r) => r.choices)) {
     const run = samples.slice(start, end)
-    const joint = complete && (solveEyes(run, true) ?? (follow && followEyes(run)))
+    const joint = complete && (solveEyes(run, true) ?? (follow && followEyes(run, { positionFirst })))
     const separate = complete && solveEyes(run, false)
     for (const [i, s] of run.entries()) {
       const r = rows[start + i]

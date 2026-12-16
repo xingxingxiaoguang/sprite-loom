@@ -457,3 +457,30 @@ test('motion can follow a changing rounding offset but cannot borrow a hidden or
     [1, 2, 2],
   )
 })
+
+// Both coordinates on either side of the y=3 boundary can round to row 2 or 3.
+function liftingPose(y, allowed = [2, 3]) {
+  return {
+    anchors: [
+      { x: 2.5, y },
+      { x: 5.5, y },
+    ],
+    choices: [2, 5].map((x) => allowed.map((row) => ({ x, y: row, cost: (row + 0.5 - y) ** 2 }))),
+  }
+}
+const trajectory = (run, positionFirst) => followEyes(run, { positionFirst })?.map(([a]) => a.y)
+
+test('ranking by projection error retains both legs of a head lift, without pinning the endpoints', () => {
+  const lift = [liftingPose(3.45), liftingPose(2.55, [2]), liftingPose(3.45)]
+  assert.deepEqual(trajectory(lift, false), [2, 2, 2])
+  assert.deepEqual(trajectory(lift, true), [3, 2, 3])
+  assert.deepEqual(trajectory(lift.slice(0, 2), true), [3, 2])
+  assert.equal(trajectory([lift[0], {}, lift[2]], true), undefined)
+  assert.deepEqual(trajectory([liftingPose(3.45, [3]), liftingPose(3)], true), [3, 3])
+})
+
+test('position first alone amplifies subpixel reversals even when each step follows the model', () => {
+  const run = [liftingPose(3.001), liftingPose(2.999), liftingPose(3.001)]
+  assert.deepEqual(trajectory(run, false), [3, 3, 3])
+  assert.deepEqual(trajectory(run, true), [3, 2, 3])
+})

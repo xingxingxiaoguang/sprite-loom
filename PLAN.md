@@ -2,11 +2,11 @@
 
 ## 当前进度
 
-2026-12-16 · **P4 [相邻位移试验](docs/measurements/eye-motion.md)保留运动约束，撤回优先少移动的排序。唯一下一步是验证先最小化模型位置误差、再最小化移动量能否消除漂移。**
+2026-12-16 · **P4 [路径排序](docs/measurements/eye-ranking.md)恢复了一个动作的抬头与回位，保留为研究。唯一下一步是逐帧定位四段双眼位移约束的冲突。**
 
-分支 `codex/sprite-loom`，研究基线 `c523de1`。六人十二段中，星际巡逻员交互恢复连续双眼，四邻较亮从自动版 7 帧增至 15 帧，但首尾姿势接近时眼点差一行。同样权限下存在首尾一致、位置误差更低的路径。左踢第 1–3 帧、探险家受击第 3–7 帧连合法路径都没有。正装女士两段仍未解决。生产烘焙不变。
+分支 `codex/sprite-loom`，研究基线 `9cc245e`。七人十四段 336 帧中只有星际巡逻员交互的 24 帧实际用到排序。位置优先将误差平方和从 20.46 降到 14.97，首尾回到同一行，但极小的模型往返也可能触发整格闪动。留出两段均无完整路径。默认烘焙不变。
 
-从 `tests/unit/model-strokes.test.js` 增加抬头后回到原位的夹具。仅对调 `followEyes` 的两项排序，保持双眼位置候选、相邻运动约束、整段回退和三项标注不动，不强制首尾相等。复查星际巡逻员交互第 1、6、12、21、24 帧、六人十二段和原定休闲青年留出。若出现新反跳、近色粘连或只在一人有益，不推广。若原速复验和留出均有效，再考虑共享求解。排序不能解决路径不存在的问题，另保留这类反例。
+从 `tests/fixtures/eye-pairs.js` 的 `motionEvidence` 开始，核对左踢和受击的四个最短冲突区间。保持每帧候选不变，定位断在哪只眼、哪一轴，区分真实逆行、眼距取整和单眼位移限制。若能保住整段方向、眼距和细节边界才试新路径。若落点本身矛盾则回到局部画法。
 
 主题配色停在[分组只读验证](docs/measurements/color-groups.md)，待细节裁决后重判。恢复时从 `tests/unit/palette.test.js` 的同组显示色票序独立性开始。P2 保持收束，[P3 已验收](docs/measurements/directions.md)。
 
@@ -17,9 +17,9 @@
 | 最终交付 | 一份可编辑的角色工程生成可直接切换动作和方向的游戏动画。取景、落点、时间、配色可复用，改一次能重新交回整套。 |
 | 今天能交付什么 | [角色工程](docs/ai-workflow.md#从一个-glb-交付动作集)支持单向或四向、多动作、枢轴、时间编排、锁定取景、细节标注、定向复核和撤销重做。库和普通 GLB 共用交付入口。工作台可直接读 `game/` 的 PNG 与 JSON 或单角色 ZIP。`author/` 留本机。 |
 | 可信起点 | 分支 `codex/sprite-loom`。`3049347` 收束 P2，`9b3478a` 统一四向交付，`48dc128` 交付可选细节权重，`a38ba0d` 分开控制画幅与密度，`fa15f58` 分离可见来源与布局，`66ccbd3` 验证[眉眼间隙](docs/measurements/feature-gap.md)，`a988024` 保留[主次笔画实验](docs/measurements/shared-priority.md)，`9b9efbc` 完成[独立复验](docs/measurements/shared-transfer.md)，`71835c0` 提供[跨帧明暗取证](docs/measurements/structure.md)，`be68179` 提供[分隔带查询](docs/measurements/bands.md)，`59130a3` 验证[跨格落笔](docs/measurements/model-strokes.md)，`c86832c` 验证[双眼联动](docs/measurements/eye-pairs.md)，`be7b764` 提供[同移对照](docs/measurements/visibility.md)，`a481dd1` 验证[局部同移](docs/measurements/contact.md)，`021910a` 分离[可见性与重绘权限](docs/measurements/eye-contact.md)，`b84f4e6` 验证[轮廓眼点](docs/measurements/eye-outline.md)，`c523de1` 验证[标注范围](docs/measurements/eye-scope.md)。无待合入候选。核对 Git 与[库标识](docs/init.md#本批离线复现标识)。 |
-| 关键发现 | [少移动也会漂移](docs/measurements/eye-motion.md#少移动也会漂移)。星际巡逻员交互中，多移动两格可令首尾一致，位置误差平方和从 20.46 降到 14.97。 |
+| 关键发现 | [位置优先](docs/measurements/eye-ranking.md)恢复抬头，四段单帧有解的动作仍无法连成路径。 |
 | 恢复条件 | [流星号接缝左邻格仍闪动，挑战者号与信使号翻滚候选略增](docs/measurements/area.md#日常回归)。若能在新增位置区分欠采样与真实变化，并保住转光、金色、遮挡和成本，才重开 P2。原留出两段未触发面积采样，补测八段均触发。未做整库盲评或引擎测速。 |
-| 下一裁决 | 先保证位置精度，能否在不强制首尾重合的情况下保住真实运动和局部明暗？ |
+| 下一裁决 | 四段无解的原因是逐眼取整规则，还是合法位置本身要求整体逆行？ |
 
 ### 接手检查
 
@@ -39,6 +39,7 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 - **模型重绘**用 `node --test tests/unit/model-strokes.test.js`。带库运行 `node tests/fixtures/stroke-study.js`，核对[三人六段](docs/measurements/stroke-runs.md#复验)的完整区间、反跳和双眼错行。
 - **运动补偿遮挡**用 `npm run -s loom -- trace jobs/visibility.json`。核对第 6 帧的 9、0、10 个样本及[同位置复验](docs/measurements/visibility.md#复验)。
 - **局部同移**用 `node tests/fixtures/contact-study.js`，核对[四人八段](docs/measurements/contact.md#复验)的逐格投票与显隐。
+- **路径排序**用 `node tests/fixtures/eye-study.js --rank`，核对[七人十四段](docs/measurements/eye-ranking.md#复验)的实际触发帧、误差与移动量。
 - **轮廓与运动**用 `node tests/fixtures/eye-study.js --outline`，核对[轮廓保留](docs/measurements/eye-outline.md#复验)、[三项标注](docs/measurements/eye-scope.md#复验)和[移动路径及误差](docs/measurements/eye-motion.md#复验)。
 - **可见性与区间**用 `node tests/fixtures/eye-study.js --contact`，核对[五人十段](docs/measurements/eye-contact.md#复验)的可见性、单帧可行性与整段退回。
 - **双眼联动**用 `node tests/fixtures/eye-study.js`，对照[三人六段的四版结果](docs/measurements/eye-pairs.md#复验)。
@@ -78,7 +79,7 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 | P1 表面追踪 | 已完成。[几何点与胜出色样本回投](docs/measurements/trace.md)，只读 | 若出现跨遮挡借色、错误邻接或失去来源的样本，先查对应关系。几何代表面、颜色贡献面与语义部件应分开。 |
 | P2 局部稳定性 | 已收束。[取证](docs/measurements/votes.md)通过，[同面平均](docs/measurements/footprint.md)撤回，[单档离散面积选色](docs/measurements/area.md)保留 | 新增闪回有可分离的成因且不损失真实转光时再判。 |
 | P3 角色工程 | **已验收。** [1.1 双动作包](docs/measurements/action-set.md)、[1.2 时间与取景](docs/measurements/timing.md)、[1.3 改稿](docs/measurements/revision.md)、[1.4 四向与整库](docs/measurements/directions.md) | 新能力仍按真实交付包独立读回，保护同相位换向和改稿边界。 |
-| P4 角色级创作 | [原生尺度](docs/measurements/native-size.md)与[局部布局重放](docs/measurements/pose-layout.md)已验收。[一次划区](docs/measurements/color-groups.md)通过只读验证，暂停换色。[细节权重](docs/measurements/details.md)保留为可选工具。 | [固定选版](docs/measurements/part-transfer.md)与[共格补点](docs/measurements/shared-transfer.md)未通过推广。[逐格恢复明暗](docs/measurements/structure.md)存在邻边冲突，[几何内线](docs/measurements/visual-structure.md)不能独立解析所有色块关系，保留[分隔带查询](docs/measurements/bands.md)，[逐帧重画](docs/measurements/model-strokes.md)会反复切换，[整段画单侧](docs/measurements/stroke-runs.md)会影响双眼关系，[双眼联动](docs/measurements/eye-pairs.md)暴露补偿遮挡。[局部同移](docs/measurements/contact.md)撤回逐格重投票，[校正可见性](docs/measurements/eye-contact.md)后[原位保留轮廓格](docs/measurements/eye-outline.md)仅改善一段，[保留原眉](docs/measurements/eye-scope.md)暴露全段取整冲突，[相邻运动](docs/measurements/eye-motion.md)要先验证路径排序，再按[重绘条件](docs/production-roadmap.md#从模型信息重绘)重判。恢复换色时核对明暗、色组隔离与冲突处理。 |
+| P4 角色级创作 | [原生尺度](docs/measurements/native-size.md)与[局部布局重放](docs/measurements/pose-layout.md)已验收。[一次划区](docs/measurements/color-groups.md)通过只读验证，暂停换色。[细节权重](docs/measurements/details.md)保留为可选工具。 | [固定选版](docs/measurements/part-transfer.md)与[共格补点](docs/measurements/shared-transfer.md)未通过推广。[逐格恢复明暗](docs/measurements/structure.md)存在邻边冲突，[几何内线](docs/measurements/visual-structure.md)不能独立解析所有色块关系，保留[分隔带查询](docs/measurements/bands.md)，[逐帧重画](docs/measurements/model-strokes.md)会反复切换，[整段画单侧](docs/measurements/stroke-runs.md)会影响双眼关系，[双眼联动](docs/measurements/eye-pairs.md)暴露补偿遮挡。[局部同移](docs/measurements/contact.md)撤回逐格重投票，[校正可见性](docs/measurements/eye-contact.md)后[原位保留轮廓格](docs/measurements/eye-outline.md)仅改善一段，[保留原眉](docs/measurements/eye-scope.md)暴露全段取整冲突，[相邻运动](docs/measurements/eye-motion.md)的[排序](docs/measurements/eye-ranking.md)只改善一个动作，先定位无解区间，再按[重绘条件](docs/production-roadmap.md#从模型信息重绘)重判。恢复换色时核对明暗、色组隔离与冲突处理。 |
 
 原 2.1 的独立对照与局部可见性已进入 P0、P1。原 2.2 的换色隔离有基础夹具，跨动作表面引用、语义色组与完整改色验收仍保留在[手册](docs/production-roadmap.md#表面与配色边界)。单次追踪的面号不能直接作为长期角色标识。
 
@@ -162,3 +163,4 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 | 2026-12-16 | `021910a` 基线的[原位保留眼点](docs/measurements/eye-outline.md)让农夫挥手恢复连续 24 帧。六人十二段其余动作不变，留出未获益，暂不推广。19 项定向测试通过，288 帧复跑一致，约 19.74 秒。未验跨风格或盲评。10 个冲突格由眉毛胜出，转查保留原眉。 |
 | 2026-12-16 | `b84f4e6` 基线的[三项标注](docs/measurements/eye-scope.md)保留原眉，整段重绘 144→96 帧。三段各自有单帧解，无共同偏移。14 项定向测试通过，288 帧复跑相同，约 19.54 秒。未启动额外留出。下一步检验运动约束。 |
 | 2026-12-16 | `c523de1` 基线[按相邻运动选位](docs/measurements/eye-motion.md)使三项标注下的整段重绘从 96 帧增至 120 帧。星际巡逻员交互首尾差一行，撤回少移动优先。288 帧复跑一致，约 19.97 秒。144 项无库、31 项带库、构建、175 组规格形变、48 组起点及 148 条目抽烘通过。未改默认烘焙，未启用额外留出或全量重建。转验排序。 |
+| 2026-12-16 | `9cc245e` 基线的[路径排序](docs/measurements/eye-ranking.md)恢复星际巡逻员交互的抬头与首尾同位。七人十四段只触发 24 帧，留出未触发。极小往返仍可能闪动，未推广。17 项定向测试通过，含烘焙约 22.07 秒。下轮定位四段位移冲突。 |

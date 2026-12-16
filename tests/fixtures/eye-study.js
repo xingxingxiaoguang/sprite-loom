@@ -26,7 +26,9 @@ const samples = [
   ],
 ]
 
-const outline = process.argv.includes('--outline')
+const rank = process.argv.includes('--rank')
+const paths = rank ? ['motion', 'position'] : ['motion']
+const outline = rank || process.argv.includes('--outline')
 const contact = outline || process.argv.includes('--contact')
 if (contact)
   samples.push(
@@ -43,6 +45,13 @@ if (outline)
     'mengl-casual-hoodie',
     ['2/2/1', '2/2/0', '2/1/1', '2/1/0', '2/0/0'],
     { wave: 'Wave', hit: 'HitRecieve' },
+  ])
+
+if (rank)
+  samples.push([
+    'mengl-casual-2',
+    ['2/4/1', '2/4/0', '2/2/1', '2/2/0', '2/0/0'],
+    { kick: 'Kick_Left', hit: 'HitRecieve' },
   ])
 
 function location(r, key) {
@@ -75,7 +84,7 @@ function report(rows, images) {
   const eligible = (r) => r && (contact || r.joint)
   const variants = contact ? ['base', 'joint', 'corrected'] : ['base', 'single', 'separate', 'joint']
   if (outline) {
-    variants.push('retained', 'eyesOnly', 'motion')
+    variants.push('retained', 'eyesOnly', ...paths)
     console.log(
       'outline conflicts, feasible, drawn',
       rows.filter((r) => r.boundary.cells).length,
@@ -160,6 +169,34 @@ function inspectRuns(samples, rows) {
   }
 }
 
+// Only the fallback uses the ranking. Never connect across an inactive frame.
+function reportRanking(rows) {
+  const active = rows.map((r) => !!r.motion && !r.eyesOnly)
+  const scores = {}
+  for (const key of paths) {
+    let error = 0,
+      travel = 0,
+      turns = 0
+    for (const [t, r] of rows.entries()) {
+      if (!active[t]) continue
+      for (const side of [0, 1])
+        for (const axis of ['x', 'y']) {
+          const pos = (i) =>
+            axis === 'x' ? rows[i][key].cells[side] % n : Math.floor(rows[i][key].cells[side] / n)
+          error += (pos(t) + 0.5 - r.anchors[side][axis]) ** 2
+          if (!active[t - 1]) continue
+          const shift = pos(t) - pos(t - 1)
+          travel += Math.abs(shift)
+          if (active[t + 1] && shift * (pos(t + 1) - pos(t)) < 0) turns++
+        }
+    }
+    scores[key] = { error, travel, turns }
+  }
+  assert.ok(scores.position.error <= scores.motion.error + 1e-9)
+  assert.ok(scores.position.travel >= scores.motion.travel)
+  console.log('ranked frames', active.filter(Boolean).length, JSON.stringify(scores))
+}
+
 async function measure(job, tags, action, pack) {
   const { options } = await resolveInput({ source: job.source, clip: action.clip }, process.cwd())
   const w = await makeScene({
@@ -238,9 +275,13 @@ async function measure(job, tags, action, pack) {
         rows[i][variant] = r.joint
       }
     }
-    for (const [i, r] of composeEyes(limited, n, { follow: true }).entries()) {
-      if (rows[i].eyesOnly) assert.deepEqual(rows[i].eyesOnly, r.joint)
-      rows[i].motion = r.joint
+    for (const key of paths) {
+      const solved = composeEyes(limited, n, { follow: true, positionFirst: key === 'position' })
+      for (const [i, r] of solved.entries()) {
+        if (rows[i].eyesOnly) assert.deepEqual(rows[i].eyesOnly, r.joint)
+        if (key !== 'motion') assert.equal(!!r.joint, !!rows[i].motion)
+        rows[i][key] = r.joint
+      }
     }
     console.log('motion frames', rows.filter((r) => r.motion).length)
   }
@@ -255,10 +296,11 @@ async function measure(job, tags, action, pack) {
     r.feasible = !!solveEyes([samples[t]], true)
     pass.project(t)
     pass.raster(true, (obs) => {
-      for (const key of ['single', 'separate', 'joint', 'corrected', 'retained', 'eyesOnly', 'motion']) {
+      for (const key of ['single', 'separate', 'joint', 'corrected', 'retained', 'eyesOnly', ...paths]) {
         const draw = r[key]
         if (!draw) continue
-        const limitedInk = key === 'eyesOnly' || key === 'motion'
+        const path = paths.includes(key)
+        const limitedInk = key === 'eyesOnly' || path
         const allowed = key === 'single' ? [brow, right, face] : limitedInk ? narrowTags : tags
         verify(draw, images[t], obs, primitive, allowed)
         if (key === 'single') continue
@@ -268,7 +310,7 @@ async function measure(job, tags, action, pack) {
           const adjacent = (p, q) =>
             Math.abs((p % n) - (q % n)) + Math.abs(Math.floor(p / n) - Math.floor(q / n)) === 1
           const touching = draw.cells.some((p) => brows.some((q) => adjacent(p, q)))
-          if (key === 'motion') r.motionTouching = touching
+          if (path) r[key + 'Touching'] = touching
           else r.scope.touching = touching
           assert.ok(draw.cells.every((p) => !brows.includes(p)))
         }
@@ -287,10 +329,10 @@ async function measure(job, tags, action, pack) {
           }
         }
         assert.ok((key === 'corrected' || check ? r.contact.visible : r.visible).every(Boolean))
-        if (key === 'motion' && !r.eyesOnly && rows[t - 1]?.motion) {
+        if (path && !r.eyesOnly && rows[t - 1]?.[key]) {
           for (const [side, cell] of draw.cells.entries()) {
             const last = rows[t - 1]
-            const prev = last.motion.cells[side]
+            const prev = last[key].cells[side]
             const u = last.anchors[side],
               v = r.anchors[side]
             assert.ok(Math.abs((cell % n) - (prev % n) - (v.x - u.x)) < 1)
@@ -305,6 +347,7 @@ async function measure(job, tags, action, pack) {
   }
   console.log(action.id)
   report(rows, images)
+  if (rank) reportRanking(rows)
   if (contact) inspectRuns(corrected, rows)
   if (outline)
     for (const { start, end } of visibleRuns(limited, (r) => r.choices)) {

@@ -1,7 +1,7 @@
 // Run from the repository root with the local library. Research outputs stay in assets/.
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { project, taps, verify, compareEyes } from './stroke-project.js'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { resolveInput } from '../../scripts/cli/sources.js'
 import { makeScene } from '../../src/bake.js'
 import { captureGeometry } from '../../src/inputs/cache.js'
@@ -21,40 +21,6 @@ const samples = [
   ['womgl-punk', ['2/3/0', '2/4/0', '2/0/0'], ['interact', 'kick']],
 ]
 const n = 128
-const read = (p) => JSON.parse(readFileSync(p))
-function bake(job, ...args) {
-  const r = JSON.parse(
-    execFileSync(process.execPath, ['scripts/cli/spriteloom.js', 'project', '-', ...args], {
-      input: JSON.stringify(job),
-      maxBuffer: 16777216,
-    }),
-  )
-  assert.deepEqual(r.errors, [])
-  return r
-}
-
-function project(name, ids, path) {
-  const job = read('jobs/native-size.json')
-  job.source = 'library:' + name
-  job.actions.length = 2
-  const view = bake(job)
-  job.pixelsPerUnit = (90 * view.pixelsPerUnit) / view.views[0].projected[0].first[1]
-  job.framing = bake(job).framing
-  delete job.pixelsPerUnit
-  job.actions = ids.map((id) => ({ id, clip: clips[id], loop: false }))
-  const r = bake(job, path)
-  console.log(name, r.framing.sourceHash, r.errors, r.warnings, r.queue)
-  assert.deepEqual([r.warnings, r.queue], [[], []])
-  return read(path + '/author/project.json')
-}
-
-function taps(grid, q) {
-  const start = 16 * n * Math.floor(q / n) + 4 * (q % n)
-  return Array.from({ length: 16 }, (_, j) => {
-    const k = start + 4 * n * (j >> 2) + (j % 4)
-    return grid.faces[k] ? grid.tags[k] : null
-  })
-}
 
 // Inspect completed output only. These colors never enter candidate selection.
 function surround(mark, rgba) {
@@ -68,20 +34,6 @@ function surround(mark, rgba) {
   return Math.min(...light) > light[0] / 2 ? 'open' : 'dark'
 }
 
-function verify(mark, rgba, { grid, automatic: s }, primitive, pair) {
-  for (const [q, rgb] of mark.edits) {
-    assert.equal(rgba[4 * q + 3], 255)
-    assert.equal(rgb >>> 24, 255)
-    const tags = taps(grid, q)
-    const start = 16 * n * Math.floor(q / n) + 4 * (q % n)
-    for (let j = 0; j < 16; j++) {
-      const k = start + 4 * n * (j >> 2) + (j % 4)
-      if (grid.faces[k] && primitive[grid.faces[k]] === primitive[s.face[q]] && grid.rgba[k] === s.color[q])
-        assert.ok(pair.includes(tags[j]))
-    }
-  }
-}
-
 function reversals(rows, key) {
   const out = []
   for (const axis of ['x', 'y']) {
@@ -93,25 +45,6 @@ function reversals(rows, key) {
     }
   }
   return out
-}
-
-// Post-hoc diagnostic. A single winning cell can represent several sources.
-// Never use these checks to generate the placement candidates.
-function compareEyes({ grid, automatic: s }, primitive, left, right, other, row) {
-  const winners = [new Set(), new Set()]
-  for (let k = 0; k < grid.faces.length; k++) {
-    if (!grid.faces[k]) continue
-    const tag = grid.tags[k]
-    if (tag !== left && tag !== right) continue
-    const q = Math.floor(k / (16 * n)) * n + Math.floor((k % (4 * n)) / 4)
-    if (s.cover[q] >= 0.5 && primitive[s.face[q]] === primitive[grid.faces[k]] && s.color[q] === grid.rgba[k])
-      winners[Number(tag === right)].add(q)
-  }
-  return {
-    dy: row.anchors[1].y - other.anchors[1].y,
-    winners: winners.map((set) => [...set]),
-    legalRows: row.options?.map((p) => Math.floor(p.cells[1] / n)) ?? [],
-  }
 }
 
 async function study(job, pair, action, pack) {
@@ -236,7 +169,7 @@ const dir = mkdtempSync('assets/runs/stroke-runs-')
 console.log(dir)
 for (const [name, pair, ids] of samples) {
   const path = dir + '/' + name,
-    job = project(name, ids, path),
+    job = project(name, ids, path, clips),
     pack = readActionSet(path + '/game')
   for (const action of job.actions) {
     const rows = await study(job, pair, action, pack)

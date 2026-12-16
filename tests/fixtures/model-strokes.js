@@ -31,14 +31,14 @@ export function placeStrokes(n, anchors, allowed, requireTap, width = 2) {
 }
 
 // Intervals are half-open. A blocked but visible pose vetoes the entire run.
-export function visibleRuns(rows) {
+export function visibleRuns(rows, ready = (row) => row.free) {
   const runs = []
   for (let t = 0; t < rows.length; t++) {
     if (!rows[t].visible.every(Boolean)) continue
     if (runs.at(-1)?.end !== t) runs.push({ start: t, end: t, complete: true })
     const run = runs.at(-1)
     run.end++
-    if (!rows[t].free) run.complete = false
+    if (!ready(rows[t])) run.complete = false
   }
   return runs
 }
@@ -66,10 +66,39 @@ export function modelStrokes(
   rigid = false,
   { width = 2, scoped = false, onConflict } = {},
 ) {
-  const names = [upper, lower]
+  return strokePlate(
+    cache,
+    fit,
+    camera,
+    n,
+    [upper, lower, face],
+    { rigid, scoped, onConflict, vertical: true },
+    ({ result, allowed, removed, colors, original }) => {
+      const { anchors } = result
+      function draw(mark) {
+        if (!mark) return null
+        const patch = new Map(removed)
+        mark.cells.forEach((q, j) => patch.set(q, colors[j === width ? 1 : 0]))
+        const edits = [...patch].filter(([q, color]) => color !== original.color[q])
+        return { ...mark, edits }
+      }
+      const options = placements(n, anchors, allowed, width)
+      result.local = draw(options.find((p) => !p.moved.length))
+      result.free = draw(options[0])
+      if (scoped && width === 1) result.options = options.map(draw)
+      if (!result.free) result.reason = 'space'
+    },
+  )
+}
+
+// The first two tags are the anchors. Any remaining ink can yield space
+// to them, but still participates in the geometric deformation check.
+export function strokePlate(cache, fit, camera, n, tags, { rigid, scoped, onConflict, vertical }, layout) {
+  const face = tags.at(-1),
+    names = tags.slice(0, -1)
   const permitted = new Set([...names, face])
-  assert.equal(permitted.size, 3)
-  const vertices = [new Set(), new Set()],
+  assert.equal(permitted.size, tags.length)
+  const vertices = names.map(() => new Set()),
     colors = []
   const layouts = cache.layouts.map((l) => {
     // Degenerate only those faces. Preserve the fit, primitive indices and
@@ -89,13 +118,18 @@ export function modelStrokes(
   })
   assert.ok(vertices.every((set) => set.size))
   const change = rigid
-    ? (distanceChange(cache.positions, [...vertices[0], ...vertices[1]]) * n * camera.zoom) /
+    ? (distanceChange(
+        cache.positions,
+        vertices.flatMap((set) => [...set]),
+      ) *
+        n *
+        camera.zoom) /
       (camera.right - camera.left)
     : null
   const clean = cacheRaster({ ...cache, layouts }, fit, camera, n, 4)
   const { primitive } = primitiveMap(cache)
   return (t, { grid, automatic: original, data, delta }) => {
-    const anchors = vertices.map((set) => {
+    const anchors = vertices.slice(0, 2).map((set) => {
       const mid = (axis) => {
         const coords = Array.from(set, (i) => data[4 * i + axis] + (delta?.[2 * i + axis] ?? 0))
         return (Math.min(...coords) + Math.max(...coords)) / 2
@@ -106,12 +140,12 @@ export function modelStrokes(
     for (let k = 0; k < grid.faces.length; k++)
       if (grid.faces[k]) {
         const side = names.indexOf(grid.tags[k])
-        if (side >= 0) visible[side]++
+        if (side === 0 || side === 1) visible[side]++
       }
     const result = { anchors, visible, change }
     if (!visible.every(Boolean)) return { ...result, reason: 'hidden' }
     if (rigid && !(change <= 0.001)) return { ...result, reason: 'deformed' }
-    if (rigid ? anchors[1].y <= anchors[0].y : anchors[1].y - anchors[0].y < 1)
+    if (vertical && (rigid ? anchors[1].y <= anchors[0].y : anchors[1].y - anchors[0].y < 1))
       return { ...result, reason: 'spacing' }
     clean.project(t)
     clean.raster(true, ({ grid: under, automatic: base }) => {
@@ -159,20 +193,9 @@ export function modelStrokes(
           result.reason = conflict
           return
         }
-        removed.push(q)
+        removed.push([q, base.color[q]])
       }
-      function draw(mark) {
-        if (!mark) return null
-        const patch = new Map(removed.map((q) => [q, base.color[q]]))
-        mark.cells.forEach((q, j) => patch.set(q, colors[j === width ? 1 : 0]))
-        const edits = [...patch].filter(([q, color]) => color !== original.color[q])
-        return { ...mark, edits }
-      }
-      const options = placements(n, anchors, allowed, width)
-      result.local = draw(options.find((p) => !p.moved.length))
-      result.free = draw(options[0])
-      if (scoped && width === 1) result.options = options.map(draw)
-      if (!result.free) result.reason = 'space'
+      layout({ result, allowed, removed, colors, original })
     })
     return result
   }

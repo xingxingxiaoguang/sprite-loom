@@ -1,3 +1,4 @@
+import { solveEyes, eyePlate, composeEyes } from '../fixtures/eye-pairs.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -184,4 +185,74 @@ test('a new vote next to the ink cannot overwrite the original foreground', () =
     assert.ok(row.free.edits.length)
     assert.ok(row.options.every((p) => p.edits.every(([q]) => q !== 3 * n + 5)))
   })
+})
+
+test('placing an integer eye vector preserves tilt and avoids independent rounding errors', () => {
+  const point = (x, y) => ({ x, y, cost: 0 })
+  const one = (a, b, left, right) => ({ anchors: [a, b], choices: [left, right], visible: [1, 1] })
+  const misaligned = one({ x: 2.5, y: 2.9 }, { x: 6.5, y: 3.1 }, [point(2, 2), point(2, 3)], [point(6, 3)])
+  const tilt = one({ x: 2.5, y: 3.5 }, { x: 6.5, y: 2.5 }, [point(2, 3)], [point(6, 2)])
+  assert.deepEqual(solveEyes([misaligned], true), [[point(2, 3), point(6, 3)]])
+  assert.deepEqual(solveEyes([tilt], true), [[point(2, 3), point(6, 2)]])
+  const crowded = one({ x: 2.5, y: 2.5 }, { x: 3.5, y: 2.5 }, [point(2, 2)], [point(3, 2)])
+  assert.equal(solveEyes([crowded], true), undefined)
+  const blocked = { ...misaligned, choices: [[point(2, 2)], [point(6, 3)]] }
+  assert.equal(solveEyes([misaligned, blocked], true), undefined)
+  assert.ok(solveEyes([misaligned, blocked], false))
+})
+
+test('paired model marks follow a turning head, stop at occlusion and leave a blink to the source', () => {
+  const n = 14,
+    camera = new T.OrthographicCamera(0, n, n, 0, 0.1, 10)
+  camera.position.z = 6
+  camera.updateMatrixWorld()
+  const scene = new T.Scene(),
+    head = new T.Group()
+  head.position.set(7, 7, 0)
+  scene.add(head)
+  function add(parent, name, x, y, z, w, h, color) {
+    const part = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color }))
+    part.position.set(x, y, z)
+    part.name = name
+    parent.add(part)
+    return part
+  }
+  add(head, 'face', 0, 0, 0, 11, 10, 0xcc9966)
+  add(head, 'b0', -2, 1.6, 1, 1.6, 0.5, 0x553333)
+  add(head, 'b1', 2, 1.6, 1, 1.6, 0.5, 0x553333)
+  add(head, 'e0', -2, 0, 1, 0.8, 1, 0x332222)
+  const eye = add(head, 'e1', 2, 0, 1, 0.8, 1, 0x332222)
+  const mask = add(scene, 'hair', 18, 7, 2, 2, 3, 0x991100)
+  function run(blink) {
+    const cache = captureGeometry(
+      {
+        scene,
+        pose: (u) => {
+          const t = Math.round(u * 3)
+          head.rotation.z = t === 1 ? 0 : t === 0 ? 0.4 : -0.4
+          mask.position.x = !blink && t === 1 ? 9 : 18
+          eye.scale.y = blink && t === 1 ? 0.1 : 1
+          scene.updateMatrixWorld(true)
+        },
+        surfaceRef: (o) => ({ tag: () => o.name }),
+      },
+      3,
+    )
+    const pass = cacheRaster(cache, null, camera, n, 4)
+    const inspect = eyePlate(cache, null, camera, n, ['e0', 'e1', 'b0', 'b1', 'face'])
+    const samples = []
+    for (let i = 0; i < 3; i++) {
+      pass.project(i)
+      pass.raster(true, (obs) => samples.push(inspect(i, obs)))
+    }
+    return composeEyes(samples, n)
+  }
+  const [before, hidden, after] = run(false)
+  assert.ok(before.joint.cells[0] > before.joint.cells[1])
+  assert.equal(hidden.reason, 'hidden')
+  assert.ok(!hidden.joint && !hidden.separate)
+  assert.ok(after.joint.cells[0] < after.joint.cells[1])
+  const blink = run(true)
+  assert.ok(blink.every((r) => !r.joint && !r.separate))
+  assert.equal(blink[0].reason, 'deformed')
 })

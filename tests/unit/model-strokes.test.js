@@ -580,3 +580,47 @@ test('elastic pairs respect locked contour ink, missing permission and actual ga
   assert.deepEqual(rows[4].width.cells, [43, 46])
   assert.ok(rows[4].width.edits.every(([q]) => q !== 46))
 })
+
+test('a shared bias moves with a changing eye vector but rejects a transient tilt', () => {
+  const pose = (dx, dy, allowed) => {
+    const x = Math.round(dx) + 2
+    return {
+      visible: [true, true],
+      anchors: [
+        { x: 2.5, y: 2.5 },
+        { x: 2.5 + dx, y: 2.5 + dy },
+      ],
+      choices: [[{ x: 2, y: 2, cost: 0 }], allowed.map((v) => ({ x, y: 2 + v, cost: (v - dy) ** 2 }))],
+      removed: [],
+      previous: new Map(),
+      colors: [10, 11],
+    }
+  }
+  const solve = (poses) => {
+    const rows = poses.map(() => ({}))
+    comparePairs(poses, rows, 10)
+    return rows
+  }
+  const start = pose(3.4, -0.2, [0, -1]),
+    end = pose(3.6, -0.2, [0, -1])
+  const rows = solve([start, pose(3.45, -0.2, [-1]), end])
+  assert.deepEqual(
+    rows.map((r) => r.shared.cells),
+    [
+      [22, 15],
+      [22, 15],
+      [22, 16],
+    ],
+  )
+  assert.deepEqual(
+    solve([start, end]).map((r) => r.shared.cells),
+    [
+      [22, 25],
+      [22, 26],
+    ],
+  )
+  const turn = solve([pose(3.5, -0.2, [-1]), pose(3.5, 0.2, [0, 1])])
+  assert.ok(turn.every((r) => r.both && !r.shared))
+  const crossing = solve([pose(3.9, -0.2, [-1]), pose(4, 0, [0])])
+  assert.ok(crossing.every((r) => r.both && !r.shared))
+})

@@ -2,7 +2,8 @@
 import { eyeVector, followEyes, drawPair } from './eye-pairs.js'
 import { visibleRuns } from './model-strokes.js'
 
-export const variants = ['width', 'tilt', 'both']
+const perPose = ['width', 'tilt', 'both']
+export const variants = [...perPose, 'shared']
 
 // Removing a constraint is diagnostic only. For the actual paths a component
 // must equal floor(u + d) - floor(u) for some common grid offset u.
@@ -37,13 +38,41 @@ export function pairOptions(row) {
       if (y === dy) audit.noX++
       if (x === dx) audit.noY++
       if (Math.abs(x - (b.x - a.x)) >= 1 || Math.abs(y - (b.y - a.y)) >= 1) continue
-      const option = { pair: [p, q], cost: p.cost + q.cost }
+      const option = { pair: [p, q], cost: p.cost + q.cost, bias: [x - dx, y - dy] }
       if (y === dy) options.width.push(option)
       if (x === dx) options.tilt.push(option)
       options.both.push(option)
     }
-  for (const key of variants) audit[key] = options[key].length
+  for (const key of perPose) audit[key] = options[key].length
   return { audit, options }
+}
+
+// The first pose contains every bias that could persist to the end. Do
+// not merge prefixes with different biases merely because the eyes moved.
+function sharedPath(run, center) {
+  const biases = new Map(run[0].options.both.map(({ bias }) => [bias.join(','), bias]))
+  const solutions = []
+  for (const [x, y] of biases.values()) {
+    const candidates = (r) => r.options.both.filter(({ bias }) => bias[0] === x && bias[1] === y)
+    const path = followEyes(run, { positionFirst: true, center, candidates })
+    if (!path) continue
+    let error = 0,
+      cost = 0,
+      travel = 0
+    for (const [i, pair] of path.entries()) {
+      const [a, b] = run[i].anchors
+      const [p, q] = pair
+      error += (q.x - p.x - (b.x - a.x)) ** 2 + (q.y - p.y - (b.y - a.y)) ** 2
+      cost += p.cost + q.cost
+      if (i)
+        for (const [j, u] of pair.entries()) {
+          const v = path[i - 1][j]
+          travel += Math.abs(u.x - v.x) + Math.abs(u.y - v.y)
+        }
+    }
+    solutions.push({ path, error, cost, travel })
+  }
+  return solutions.sort((a, b) => a.error - b.error || a.cost - b.cost || a.travel - b.travel)[0]?.path
 }
 
 export function comparePairs(samples, rows, n) {
@@ -61,7 +90,10 @@ export function comparePairs(samples, rows, n) {
         continue
       }
       const candidates = (r) => r.options[key]
-      const solve = (center) => followEyes(run, { positionFirst: true, center, candidates })
+      const solve = (center) =>
+        key === 'shared'
+          ? sharedPath(run, center)
+          : followEyes(run, { positionFirst: true, center, candidates })
       const each = solve(false)
       const path = each ?? solve(true)
       if (!path) continue

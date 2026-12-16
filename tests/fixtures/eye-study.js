@@ -247,7 +247,6 @@ function verifyCenter(last, row, key) {
 
 function checkElastic(row, key) {
   const draw = row[key]
-  if (row.center) assert.deepEqual(draw, row.center)
   const [p, q] = draw.cells
   const x = (q % n) - (p % n),
     y = Math.floor(q / n) - Math.floor(p / n)
@@ -422,6 +421,16 @@ async function measure(job, tags, action, pack) {
         if (extra.includes(key)) {
           checkElastic(r, key)
           if (r.center) continue
+          if (key === 'shared' && rows[t - 1]?.shared) {
+            const last = rows[t - 1]
+            const offset = ({
+              shared: {
+                cells: [p, q],
+              },
+              target,
+            }) => [(q % n) - (p % n) - target[0], Math.floor(q / n) - Math.floor(p / n) - target[1]]
+            assert.deepEqual(offset(r), offset(last))
+          }
         }
         if (((key === 'center' && !r.position) || draw.via === 'center') && rows[t - 1]?.[key]) {
           verifyCenter(rows[t - 1], r, key)

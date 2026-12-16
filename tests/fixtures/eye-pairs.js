@@ -2,29 +2,58 @@
 import { strokePlate, visibleRuns } from './model-strokes.js'
 import { fixedPhase } from './stroke-phase.js'
 
-function positions(anchor, n, allowed, side) {
+function positions(anchor, n, allowed, side, fixed) {
   const result = []
   for (let y = Math.floor(anchor.y) - 2; y <= Math.floor(anchor.y) + 2; y++)
     for (let x = Math.floor(anchor.x) - 2; x <= Math.floor(anchor.x) + 2; x++) {
       if (x < 0 || x >= n || y < 0 || y >= n) continue
       const q = y * n + x
       const cost = (x + 0.5 - anchor.x) ** 2 + (y + 0.5 - anchor.y) ** 2
-      if (cost <= 1.5 ** 2 && allowed(q)) result.push({ x, y, cost, local: allowed(q, side) })
+      if (cost > 1.5 ** 2) continue
+      if (fixed !== undefined) {
+        if (q === fixed) result.push({ x, y, cost, local: true, keep: true })
+      } else if (allowed(q)) result.push({ x, y, cost, local: allowed(q, side) })
     }
   return result
 }
 
 // Input order: two eyes, the corresponding brows, and the supporting surface.
-export function eyePlate(cache, fit, camera, n, tags) {
+export function eyePlate(cache, fit, camera, n, tags, { keepOutline = false } = {}) {
+  function retain(q, { winners, present }, result, original, base) {
+    const [source] = winners
+    const side = tags.indexOf(source)
+    const edge =
+      q % n === 0 ||
+      q % n === n - 1 ||
+      q < n ||
+      q >= n * (n - 1) ||
+      [q - 1, q + 1, q - n, q + n].some((p) => original.cover[p] < 0.5)
+    result.outline ??= []
+    const eligible = winners.size === 1 && (side === 0 || side === 1) && present.has(source)
+    const entry = {
+      q,
+      winners: [...winners],
+      before: original.cover[q] * 16,
+      after: base.cover[q] * 16,
+      edge,
+      eligible,
+    }
+    result.outline.push(entry)
+    if (!eligible) return false
+    result.fixed ??= []
+    if (result.fixed[side] !== undefined) return false
+    result.fixed[side] = q
+    return true
+  }
   return strokePlate(
     cache,
     fit,
     camera,
     n,
     tags,
-    { rigid: true, scoped: true },
+    { rigid: true, scoped: true, retain: keepOutline ? retain : undefined },
     ({ result, allowed, removed, colors, original }) => {
-      const choices = result.anchors.map((a, i) => positions(a, n, allowed, i))
+      const choices = result.anchors.map((a, i) => positions(a, n, allowed, i, result.fixed?.[i]))
       if (choices.some((side) => !side.length)) {
         result.reason = 'space'
         return
@@ -72,7 +101,9 @@ export function solveEyes(rows, joint) {
 function draw({ removed, previous, colors }, points, n) {
   const patch = new Map(removed)
   const cells = points.map((p) => p.y * n + p.x)
-  cells.forEach((q, i) => patch.set(q, colors[i]))
+  cells.forEach((q, i) => {
+    if (!points[i].keep) patch.set(q, colors[i])
+  })
   return {
     cells,
     moved: cells.filter((_, i) => !points[i].local),

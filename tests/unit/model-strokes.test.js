@@ -269,3 +269,96 @@ test('paired model marks follow a turning head, stop at occlusion and leave a bl
   assert.ok(blink.every((r) => !r.joint && !r.separate))
   assert.equal(blink[0].reason, 'deformed')
 })
+
+// The right eye normally supplies the last opaque pixel on the cheek.
+function outlineScene({
+  split,
+  wide = false,
+  covered = false,
+  brow = false,
+  lost = false,
+  shifted = false,
+} = {}) {
+  const n = 10,
+    camera = new T.OrthographicCamera(0, n, n, 0, 0.1, 10)
+  camera.position.z = 6
+  camera.updateMatrixWorld()
+  const scene = new T.Scene()
+  function add(tag, x, y, z, width, height, color) {
+    const mesh = new T.Mesh(new T.PlaneGeometry(width, height), new T.MeshBasicMaterial({ color }))
+    mesh.name = tag
+    if (tag === 'e1') {
+      const normals = mesh.geometry.attributes.normal
+      for (let i = 0; i < normals.count; i++) normals.setXYZ(i, 0, 1, 0)
+    }
+    mesh.position.set(x, n - y, z)
+    scene.add(mesh)
+  }
+  add('face', split ? 3.5 : 3.625, 5, 0, split ? 5 : 5.25, 8, 0xeecc88)
+  add('e0', 3.5, 4.5, 1, 1, 1, 0x332211)
+  add('e1', wide ? 7 : split ? 6.625 : 6.5, 4.5, 1, wide ? 2 : split ? 0.75 : 1, 1, 0x332211)
+  add('b0', 3.5, 3.5, 1, 1, 1, 0x553322)
+  add('b1', brow ? 6.5 : 5.5, 3.5, 1, 1, 1, 0x553322)
+  if (covered) add('hand', 6.5, 4.5, 2, 1, 1, 0xaa7744)
+  const cache = captureGeometry(
+    {
+      scene,
+      pose: () => scene.updateMatrixWorld(true),
+      surfaceRef: (o) => ({ tag: (i) => (split && o.name === 'e1' && i === 3 ? split : o.name) }),
+    },
+    1,
+  )
+  const tags = ['e0', 'e1', 'b0', 'b1', 'face']
+  const old = eyePlate(cache, null, camera, n, tags)
+  const probe = eyePlate(cache, null, camera, n, tags, { keepOutline: true })
+  const pass = cacheRaster(cache, null, camera, n, 4)
+  let result
+  pass.project(0)
+  pass.raster(true, (obs) => {
+    const original = structuredClone(obs.automatic)
+    const visibility =
+      lost || shifted
+        ? { ...obs.grid, tags: obs.grid.tags.map((tag) => (tag === 'e1' ? 'face' : tag)) }
+        : obs.grid
+    if (shifted) visibility.tags[16 * 40 + 20] = 'e1'
+    const row = probe(0, obs, visibility)
+    if (!row.reason) assert.notEqual(row.colors[1], original.color[46])
+    result = { baseline: old(0, obs).reason, row, mark: composeEyes([row], n)[0].joint }
+    assert.deepEqual(obs.automatic, original)
+  })
+  return result
+}
+
+test('an existing outer eye stays at its exact position and keeps its original shade', () => {
+  const { baseline, row, mark } = outlineScene()
+  assert.equal(baseline, 'silhouette')
+  assert.deepEqual(mark.cells, [43, 46])
+  assert.deepEqual(
+    row.outline.map((c) => [c.q, c.winners, c.before, c.after]),
+    [[46, ['e1'], 16, 4]],
+  )
+  assert.ok(mark.edits.length)
+  assert.ok(mark.edits.every(([q]) => q !== 46))
+  assert.equal(row.choices[1].length, 1)
+})
+
+test('retained ink cannot stand in for another source, an occluded eye or a second contour cell', () => {
+  for (const options of [
+    { split: 'hair' },
+    { split: 'b1' },
+    { wide: true },
+    { brow: true },
+    { covered: true },
+    { lost: true },
+    { shifted: true },
+  ]) {
+    const { row, mark } = outlineScene(options)
+    assert.equal(mark, undefined, JSON.stringify(options))
+    assert.equal(
+      row.reason,
+      options.covered || options.lost ? 'hidden' : 'silhouette',
+      JSON.stringify(options),
+    )
+    if (options.split) assert.deepEqual(row.outline[0].winners.sort(), ['e1', options.split].sort())
+  }
+})

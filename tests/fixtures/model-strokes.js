@@ -93,7 +93,15 @@ export function modelStrokes(
 
 // The first two tags are the anchors. Any remaining ink can yield space
 // to them, but still participates in the geometric deformation check.
-export function strokePlate(cache, fit, camera, n, tags, { rigid, scoped, onConflict, vertical }, layout) {
+export function strokePlate(
+  cache,
+  fit,
+  camera,
+  n,
+  tags,
+  { rigid, scoped, onConflict, vertical, retain },
+  layout,
+) {
   const face = tags.at(-1),
     names = tags.slice(0, -1)
   const permitted = new Set([...names, face])
@@ -157,21 +165,25 @@ export function strokePlate(cache, fit, camera, n, tags, { rigid, scoped, onConf
           let skin = 0,
             ink = false,
             foreign = false
-          const taps = new Set()
+          const taps = new Set(),
+            winners = new Set(),
+            present = new Set()
           for (let j = 0; j < 16; j++) {
             const k = start + Math.floor(j / 4) * 4 * n + (j % 4)
             if (under.faces[k] && under.tags[k] === face) skin++
+            if (visibility.faces[k]) present.add(visibility.tags[k])
             if (!grid.faces[k]) continue
             taps.add(grid.tags[k])
             if (
               primitive[grid.faces[k]] === primitive[original.face[q]] &&
               grid.rgba[k] === original.color[q]
             ) {
+              winners.add(grid.tags[k])
               if (names.includes(grid.tags[k])) ink = true
               if (!permitted.has(grid.tags[k])) foreign = true
             }
           }
-          info.set(q, { skin, taps, ink, foreign })
+          info.set(q, { skin, taps, ink, foreign, winners, present })
         }
         return info.get(q)
       }
@@ -191,12 +203,16 @@ export function strokePlate(cache, fit, camera, n, tags, { rigid, scoped, onConf
         // only an original ink winner needs erasing. All other pixels stay put.
         if (scoped && (!ink || !opaque)) continue
         if (conflict) {
-          result.reason = conflict
-          return
+          // An existing contour can be kept in place. It is never a new
+          // drawing surface. Inspect all conflicts, including rejected ones.
+          if (retain && opaque && !covered && ink && retain(q, cell(q), result, original, base)) continue
+          result.reason ??= conflict
+          if (!retain) return
+          continue
         }
         removed.push([q, base.color[q]])
       }
-      layout({ result, allowed, removed, colors, original })
+      if (!result.reason) layout({ result, allowed, removed, colors, original })
     })
     return result
   }

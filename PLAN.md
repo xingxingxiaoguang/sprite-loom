@@ -2,11 +2,11 @@
 
 ## 当前进度
 
-2026-12-16 · **P4 [可见性与双眼重绘区间](docs/measurements/eye-contact.md)验证完毕，保留研究。唯一下一步是核对阻止重绘的轮廓格能否原位保留为同侧笔画。**
+2026-12-16 · **P4 [原位保留轮廓眼点](docs/measurements/eye-outline.md)仅保留研究，唯一下一步是验证只标双眼和承接面、保留原眉的版本。**
 
-分支 `codex/sprite-loom`。研究基线 `a481dd1`。局部校验只决定可见性，星际巡逻员受击由 5 段 19 帧变成整段 24 帧。五人十段有 202 帧各自能画，整段求解却只采用 96 帧。原版联动为 111 帧。35 个双眼可见但单帧无解的姿势中，18 个首先遇到轮廓冲突。默认烘焙未改。
+分支 `codex/sprite-loom`，研究基线 `021910a`。18 个轮廓冲突中，9 个来自眼睛，9 个来自眉毛。原位保留使农夫挥手从 0 帧恢复为连续重绘 24 帧。连帽青年受击仍被右眉挡住。正装女士未获整段解。默认烘焙未改。
 
-从 `tests/unit/model-strokes.test.js` 构造外缘眼点、眉毛与其他来源同色共格、真实遮挡。用 `strokePlate` 的冲突回调逐格核对原有笔画和去笔画底图。先查农夫挥手第 23 帧，再查五人十段全部 18 帧。只有现有格能唯一代表同侧笔画、保持透明度且不产生重影，才试作固定落点再求整段。若需跨遮挡、任意删格或逐帧切换，停止该方向，回到可见区间内的画法选择。
+从 `tests/unit/model-strokes.test.js` 的同色共格和轮廓夹具开始，核对眉毛作为受保护来源时不会被擦除、当作眼点或在其上重画。先看朋克歌手左踢第 11 帧，再看六人十二段及未调角色。新增第三个眼点、损失表情、破坏原有可读区间或仅开发角色受益则不推广。若有效，才考虑减少标注。
 
 主题配色停在[分组只读验证](docs/measurements/color-groups.md)，待细节裁决后重判。恢复时从 `tests/unit/palette.test.js` 的同组显示色票序独立性开始。P2 保持收束，[P3 已验收](docs/measurements/directions.md)。
 
@@ -16,10 +16,10 @@
 | --- | --- |
 | 最终交付 | 一份可编辑的角色工程生成可直接切换动作和方向的游戏动画。取景、落点、时间、配色可复用，改一次能重新交回整套。 |
 | 今天能交付什么 | [角色工程](docs/ai-workflow.md#从一个-glb-交付动作集)支持单向或四向、多动作、枢轴、时间编排、锁定取景、细节标注、定向复核和撤销重做。库和普通 GLB 共用交付入口。工作台可直接读 `game/` 的 PNG 与 JSON 或单角色 ZIP。`author/` 留本机。 |
-| 可信起点 | 分支 `codex/sprite-loom`。`3049347` 收束 P2，`9b3478a` 统一四向交付，`48dc128` 交付可选细节权重，`a38ba0d` 分开控制画幅与密度，`fa15f58` 分离可见来源与布局，`66ccbd3` 验证[眉眼间隙](docs/measurements/feature-gap.md)，`a988024` 保留[主次笔画实验](docs/measurements/shared-priority.md)，`9b9efbc` 完成[独立复验](docs/measurements/shared-transfer.md)，`71835c0` 提供[跨帧明暗取证](docs/measurements/structure.md)，`be68179` 提供[分隔带查询](docs/measurements/bands.md)，`59130a3` 验证[跨格落笔](docs/measurements/model-strokes.md)，`c86832c` 验证[双眼联动](docs/measurements/eye-pairs.md)，`be7b764` 提供[同移对照](docs/measurements/visibility.md)，`a481dd1` 验证[局部同移](docs/measurements/contact.md)。无待合入候选。核对 Git 与[库标识](docs/init.md#本批离线复现标识)。 |
-| 关键发现 | [双眼重绘区间](docs/measurements/eye-contact.md#裁决)更完整后，单帧轮廓冲突会牵连整段。正装女士两段仍无整段解。 |
+| 可信起点 | 分支 `codex/sprite-loom`。`3049347` 收束 P2，`9b3478a` 统一四向交付，`48dc128` 交付可选细节权重，`a38ba0d` 分开控制画幅与密度，`fa15f58` 分离可见来源与布局，`66ccbd3` 验证[眉眼间隙](docs/measurements/feature-gap.md)，`a988024` 保留[主次笔画实验](docs/measurements/shared-priority.md)，`9b9efbc` 完成[独立复验](docs/measurements/shared-transfer.md)，`71835c0` 提供[跨帧明暗取证](docs/measurements/structure.md)，`be68179` 提供[分隔带查询](docs/measurements/bands.md)，`59130a3` 验证[跨格落笔](docs/measurements/model-strokes.md)，`c86832c` 验证[双眼联动](docs/measurements/eye-pairs.md)，`be7b764` 提供[同移对照](docs/measurements/visibility.md)，`a481dd1` 验证[局部同移](docs/measurements/contact.md)，`021910a` 分离[可见性与重绘权限](docs/measurements/eye-contact.md)。无待合入候选。核对 Git 与[库标识](docs/init.md#本批离线复现标识)。 |
+| 关键发现 | [原位保留轮廓眼点](docs/measurements/eye-outline.md#裁决)恢复一段。加上留出，19 个冲突中 10 个是眉毛。 |
 | 恢复条件 | [流星号接缝左邻格仍闪动，挑战者号与信使号翻滚候选略增](docs/measurements/area.md#日常回归)。若能在新增位置区分欠采样与真实变化，并保住转光、金色、遮挡和成本，才重开 P2。原留出两段未触发面积采样，补测八段均触发。未做整库盲评或引擎测速。 |
-| 下一裁决 | 保留原有外缘笔画能否恢复整段落点，同时保住轮廓、朝向与遮挡？ |
+| 下一裁决 | 只重画双眼、保留原眉能否减少标注，保护轮廓并恢复连续可读的眼点？ |
 
 ### 接手检查
 
@@ -39,6 +39,7 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 - **模型重绘**用 `node --test tests/unit/model-strokes.test.js`。带库运行 `node tests/fixtures/stroke-study.js`，核对[三人六段](docs/measurements/stroke-runs.md#复验)的完整区间、反跳和双眼错行。
 - **运动补偿遮挡**用 `npm run -s loom -- trace jobs/visibility.json`。核对第 6 帧的 9、0、10 个样本及[同位置复验](docs/measurements/visibility.md#复验)。
 - **局部同移**用 `node tests/fixtures/contact-study.js`，核对[四人八段](docs/measurements/contact.md#复验)的逐格投票与显隐。
+- **轮廓保留**用 `node tests/fixtures/eye-study.js --outline`，核对[六人十二段](docs/measurements/eye-outline.md#复验)的冲突来源、覆盖和双眼落点。
 - **可见性与区间**用 `node tests/fixtures/eye-study.js --contact`，核对[五人十段](docs/measurements/eye-contact.md#复验)的可见性、单帧可行性与整段退回。
 - **双眼联动**用 `node tests/fixtures/eye-study.js`，对照[三人六段的四版结果](docs/measurements/eye-pairs.md#复验)。
 - **结构解析**用 `node --test tests/unit/inner.test.js tests/unit/structure.test.js`。带库按[两人出拳与右踢](docs/measurements/visual-structure.md#复验)核对 96 帧、几何信号及三档来源次序。
@@ -77,7 +78,7 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 | P1 表面追踪 | 已完成。[几何点与胜出色样本回投](docs/measurements/trace.md)，只读 | 若出现跨遮挡借色、错误邻接或失去来源的样本，先查对应关系。几何代表面、颜色贡献面与语义部件应分开。 |
 | P2 局部稳定性 | 已收束。[取证](docs/measurements/votes.md)通过，[同面平均](docs/measurements/footprint.md)撤回，[单档离散面积选色](docs/measurements/area.md)保留 | 新增闪回有可分离的成因且不损失真实转光时再判。 |
 | P3 角色工程 | **已验收。** [1.1 双动作包](docs/measurements/action-set.md)、[1.2 时间与取景](docs/measurements/timing.md)、[1.3 改稿](docs/measurements/revision.md)、[1.4 四向与整库](docs/measurements/directions.md) | 新能力仍按真实交付包独立读回，保护同相位换向和改稿边界。 |
-| P4 角色级创作 | [原生尺度](docs/measurements/native-size.md)与[局部布局重放](docs/measurements/pose-layout.md)已验收。[一次划区](docs/measurements/color-groups.md)通过只读验证，暂停换色。[细节权重](docs/measurements/details.md)保留为可选工具。 | [固定选版](docs/measurements/part-transfer.md)与[共格补点](docs/measurements/shared-transfer.md)未通过推广。[逐格恢复明暗](docs/measurements/structure.md)存在邻边冲突，[几何内线](docs/measurements/visual-structure.md)不能独立解析所有色块关系，保留[分隔带查询](docs/measurements/bands.md)，[逐帧重画](docs/measurements/model-strokes.md)会反复切换，[整段画单侧](docs/measurements/stroke-runs.md)会影响双眼关系，[双眼联动](docs/measurements/eye-pairs.md)暴露补偿遮挡。[局部同移](docs/measurements/contact.md)撤回逐格重投票，[校正可见性](docs/measurements/eye-contact.md)后先查轮廓格保留，再按[重绘条件](docs/production-roadmap.md#从模型信息重绘)重判。恢复换色时核对明暗、色组隔离与冲突处理。 |
+| P4 角色级创作 | [原生尺度](docs/measurements/native-size.md)与[局部布局重放](docs/measurements/pose-layout.md)已验收。[一次划区](docs/measurements/color-groups.md)通过只读验证，暂停换色。[细节权重](docs/measurements/details.md)保留为可选工具。 | [固定选版](docs/measurements/part-transfer.md)与[共格补点](docs/measurements/shared-transfer.md)未通过推广。[逐格恢复明暗](docs/measurements/structure.md)存在邻边冲突，[几何内线](docs/measurements/visual-structure.md)不能独立解析所有色块关系，保留[分隔带查询](docs/measurements/bands.md)，[逐帧重画](docs/measurements/model-strokes.md)会反复切换，[整段画单侧](docs/measurements/stroke-runs.md)会影响双眼关系，[双眼联动](docs/measurements/eye-pairs.md)暴露补偿遮挡。[局部同移](docs/measurements/contact.md)撤回逐格重投票，[校正可见性](docs/measurements/eye-contact.md)后[原位保留轮廓格](docs/measurements/eye-outline.md)仅改善一段，先验保留原眉，再按[重绘条件](docs/production-roadmap.md#从模型信息重绘)重判。恢复换色时核对明暗、色组隔离与冲突处理。 |
 
 原 2.1 的独立对照与局部可见性已进入 P0、P1。原 2.2 的换色隔离有基础夹具，跨动作表面引用、语义色组与完整改色验收仍保留在[手册](docs/production-roadmap.md#表面与配色边界)。单次追踪的面号不能直接作为长期角色标识。
 
@@ -158,3 +159,4 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 | 2026-12-16 | `c86832c` 基线交付[运动补偿遮挡查询](docs/measurements/visibility.md)。眼点投影不变时，20 次单眼样本归零在整幅同移后均恢复。16 档普通补偿仍有 18 次归零。留出只见部分遮挡。13 组查询复验约 14 秒，136 项核心、31 项带库、默认构建、175 组规格形变、48 组起点、148 条目抽烘通过。未改默认烘焙、未全量重建。下一步先查局部共同位移。 |
 | 2026-12-16 | `be7b764` 基线的[局部同移](docs/measurements/contact.md)撤回逐格重投票。四人八段 192 帧，32 次归零恢复 29 次但只赢回 9 次眼色，左踢显隐从 16 增至 20。原图、改格和样本复跑一致，约 10.05 秒。可见性 7 项通过。保留研究夹具，未改生产或做人评。转向单独检验区间。 |
 | 2026-12-16 | `a481dd1` 基线的[可见性与区间](docs/measurements/eye-contact.md)仅作研究。星际巡逻员受击连成整段，五人十段实际重绘 111→96 帧。单帧无解中有 18 帧首先遇到轮廓冲突。两次 240 帧记录一致，首轮约 14.83 秒。139 项无库、31 项带库、默认构建、175 组规格形变、48 组起点、148 条目抽烘通过。未全量重建、未验真实眨眼或盲评。转查原有轮廓笔画。 |
+| 2026-12-16 | `021910a` 基线的[原位保留眼点](docs/measurements/eye-outline.md)让农夫挥手恢复连续 24 帧。六人十二段其余动作不变，留出未获益，暂不推广。19 项定向测试通过，288 帧复跑一致，约 19.74 秒。未验跨风格或盲评。10 个冲突格由眉毛胜出，转查保留原眉。 |

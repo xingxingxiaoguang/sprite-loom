@@ -2,7 +2,9 @@
 
 ## 当前进度
 
-2026-12-16 · **P4 [眼距与倾斜的弹性](docs/measurements/eye-elastic.md)保留研究。唯一下一步是查眉眼四邻相接时，哪些暗点在成品里仍可分辨。**
+2026-12-16 · **P4 [连续可见区域调研](docs/measurements/analytic-visibility.md)完成局部归因，[眼距与倾斜的弹性](docs/measurements/eye-elastic.md)保留研究。唯一下一步是查眉眼四邻相接时，哪些暗点在成品里仍可分辨。**
+
+从 `3ea0655` 开始核对三人六段，至 `3d1eb6d` 生产代码不变。20 次单眼采样归零中，分区补偿后 15 次已无可见面积，5 次剩余面积均低于原来的 4.55%。不扩大采样或替换烘焙器。保留取整前的区域裁切作诊断，像素画法仍需按成品裁决。
 
 分支 `codex/sprite-loom`，研究基线 `050d5cc`，复验入口 `398eef5`。29 个双侧都有位置却配对失败的帧中，水平与垂直距离允许上下整能恢复 22 个，单独取消最小间隔恢复 0 个。逐帧取整产生假伸缩。相同 85 帧共用取整偏差消除了 13 次分量变化，平均倾角误差却从 8.85° 增至 13.45°，留出四段无新增解。正装女士两段未解决。默认烘焙不变。
 
@@ -38,6 +40,7 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 - **分隔带**用 `npm run -s loom -- trace jobs/bands.json`，核对[五段读回](docs/measurements/bands.md#实际动作)。
 - **模型重绘**用 `node --test tests/unit/model-strokes.test.js`。带库运行 `node tests/fixtures/stroke-study.js`，核对[三人六段](docs/measurements/stroke-runs.md#复验)的完整区间、反跳和双眼错行。
 - **运动补偿遮挡**用 `npm run -s loom -- trace jobs/visibility.json`。核对第 6 帧的 9、0、10 个样本及[同位置复验](docs/measurements/visibility.md#复验)。
+- **连续可见区域**用 `node tests/fixtures/visible-area-study.js --synthetic` 核对已知面积。带库按[复验](docs/measurements/analytic-visibility.md#复验)核对 20 项中的 15 次完全遮挡及 5 次碎片漏采。
 - **局部同移**用 `node tests/fixtures/contact-study.js`，核对[四人八段](docs/measurements/contact.md#复验)的逐格投票与显隐。
 - **眼距与倾斜**用 `node tests/fixtures/eye-study.js --elastic` 和 `node tests/fixtures/eye-study.js --holdout`，分别按[复验](docs/measurements/eye-elastic.md#复验)读回 432 帧和 96 帧。
 - **中点路径**用 `node tests/fixtures/eye-study.js --center`，核对[九人十八段](docs/measurements/eye-center.md#复验)的原位保留、逐眼限制和正反可达位置。
@@ -169,3 +172,4 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 | 2026-12-16 | `441429b` 基线的[位移冲突定位](docs/measurements/eye-steps.md)只读通过。七人十四段中四段单帧有解但运动不连通，改看中点可恢复左踢一段。18 项定向测试通过，336 帧复跑一致，约 22.78 秒。转试画中点路径。 |
 | 2026-12-16 | `7dc1184` 基线的[中点约束](docs/measurements/eye-center.md)让朋克歌手左踢连续重画 24 帧，首尾错一列且留出四段未获益，不推广。432 帧复跑一致，首次约 28.31 秒。148 项无库、31 项带库、构建、175 组规格形变、48 组起点和 148 条目抽烘通过，未做全量重建和盲评。转查 29 帧单帧配对失败。 |
 | 2026-12-16 | `050d5cc` 基线的[眼距与倾斜](docs/measurements/eye-elastic.md)保留研究。逐帧版本新增 157 帧伴随 10 次分量反跳，共用偏差新增 85 帧但倾斜过大且未迁移。11 人 22 段 528 帧复跑一致。开发批次约 29.20 秒，留出 6.41 秒。152 项无库、31 项带库、构建、175 组规格形变、48 组起点和 148 条目抽烘通过。未做全量重建或盲评，转查接触处的明暗可辨性。 |
+| 2026-12-16 | [三维可见区域与像素画调研](docs/measurements/analytic-visibility.md)用投影三角形直接裁切，区分分区错位和固定点漏采。288 项中对 20 项消失反例复算，128 档与裁切核对一致，含标定和密采约 3.57 秒、174 MiB。保留只读脚本，不推广新画法。152 项无库、31 项带库及构建通过。无新留出、画质盲评或全库重烘。下一步仍查眉眼相接时的明暗。 |

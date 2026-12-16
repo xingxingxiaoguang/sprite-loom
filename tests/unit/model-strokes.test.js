@@ -1,4 +1,5 @@
 import {
+  stepTrace,
   motionEvidence,
   followEyes,
   solveEyes,
@@ -483,4 +484,31 @@ test('position first alone amplifies subpixel reversals even when each step foll
   const run = [liftingPose(3.001), liftingPose(2.999), liftingPose(3.001)]
   assert.deepEqual(trajectory(run, false), [3, 3, 3])
   assert.deepEqual(trajectory(run, true), [3, 2, 3])
+})
+
+test('spacing can change by a cell while the eye midpoint still follows the model', () => {
+  const pose = (x, spacing, p, q) => ({
+    anchors: [
+      { x, y: 1.5 },
+      { x: x + spacing, y: 1.5 },
+    ],
+    choices: [[p], [q]].map((c) => c.map((x) => ({ x, y: 1, cost: 0 }))),
+  })
+  const rows = [pose(1.05, 2.3, 0, 2), pose(2.5, 2.61, 2, 5)]
+  assert.ok(rows.every((row) => solveEyes([row], true)))
+  assert.equal(followEyes(rows), undefined)
+  const trace = stepTrace(rows)
+  assert.deepEqual(
+    trace.map((r) => r.each),
+    [[0], []],
+  )
+  assert.deepEqual(
+    trace.map((r) => r.center),
+    [[0], [0]],
+  )
+  assert.deepEqual(trace[1].pairs, [[2, 1, 5, 1]])
+  const reverse = stepTrace([pose(1.1, 2, 1, 3), pose(1.2, 2, 0, 2)])
+  assert.deepEqual(reverse[1].center, [])
+  const stop = stepTrace([pose(1.1, 2, 0, 2), pose(1.1, 2, 1, 3)])
+  assert.deepEqual(stop[1].center, [])
 })

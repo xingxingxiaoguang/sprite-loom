@@ -98,6 +98,17 @@ export function solveEyes(rows, joint) {
   return path
 }
 
+function reachablePairs(row) {
+  if (!row.choices) return []
+  const { x, y, choices } = coupled(row)
+  return choices.filter(
+    ({ x: u, y: v, pair: [a, b] }) =>
+      Math.abs(u + 0.5 - x) < 1 &&
+      Math.abs(v + 0.5 - y) < 1 &&
+      Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) >= 2,
+  )
+}
+
 // A pair must be reachable with some allowed rounding offset in this pose.
 // Keep only the best prefix for each endpoint. An edge depends solely on
 // the two adjacent poses, so a more expensive prefix cannot win later.
@@ -108,12 +119,8 @@ export function followEyes(rows, { positionFirst = false } = {}) {
   if (!rows.length || rows.some((r) => !r.choices)) return
   let states = []
   for (const [t, row] of rows.entries()) {
-    const { x, y, choices } = coupled(row)
     const next = []
-    for (const p of choices) {
-      if (Math.abs(p.x + 0.5 - x) >= 1 || Math.abs(p.y + 0.5 - y) >= 1) continue
-      const [a, b] = p.pair
-      if (Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) < 2) continue
+    for (const p of reachablePairs(row)) {
       if (!t) {
         next.push({ pair: p.pair, travel: 0, cost: p.cost })
         continue
@@ -150,6 +157,42 @@ function step(previous, current, a, b) {
       travel += Math.abs(shift)
     }
   return travel
+}
+
+// Forward reachability, without selecting or scoring paths. The center of
+// an odd-width pair and that of an even-width pair differ by half a cell.
+function centerStep(previous, current, a, b) {
+  for (const axis of ['x', 'y']) {
+    const midpoint = (points) => (points[0][axis] + points[1][axis]) / 2
+    const delta = midpoint(b) - midpoint(a)
+    const shift = midpoint(current) - midpoint(previous)
+    if (Math.abs(shift - delta) >= 1 || (shift && shift * delta <= 0)) return false
+  }
+  return true
+}
+
+export function stepTrace(rows) {
+  const pairs = rows.map((row) => reachablePairs(row).map((p) => p.pair))
+  const trace = []
+  for (const [t, current] of pairs.entries()) {
+    function reachable(key, test) {
+      const next = []
+      for (const [j, pair] of current.entries()) {
+        if (
+          !t ||
+          trace[t - 1][key].some((i) => test(pairs[t - 1][i], pair, rows[t - 1].anchors, rows[t].anchors))
+        )
+          next.push(j)
+      }
+      return next
+    }
+    trace.push({
+      pairs: current.map(([a, b]) => [a.x, a.y, b.x, b.y]),
+      each: reachable('each', (...args) => Number.isFinite(step(...args))),
+      center: reachable('center', centerStep),
+    })
+  }
+  return trace
 }
 
 // Diagnostics for a failed fixed phase, never an extra drawing rule.

@@ -11,7 +11,15 @@ import { readActionSet } from './read-action-set.js'
 import { project, verify, eyeWinners } from './stroke-project.js'
 import { modelStrokes, visibleRuns } from './model-strokes.js'
 import { pairPhase } from './stroke-phase.js'
-import { composeEyes, eyePlate, eyeVector, solveEyes, motionEvidence, phaseConflict } from './eye-pairs.js'
+import {
+  stepTrace,
+  composeEyes,
+  eyePlate,
+  eyeVector,
+  solveEyes,
+  motionEvidence,
+  phaseConflict,
+} from './eye-pairs.js'
 import { contactPass } from './contact.js'
 import { contrast } from './structure.js'
 import { hex } from '../../src/pipeline/render/votes.js'
@@ -353,7 +361,21 @@ async function measure(job, tags, action, pack) {
     for (const { start, end } of visibleRuns(limited, (r) => r.choices)) {
       const run = limited.slice(start, end)
       const set = phaseConflict(run)
-      if (set) console.log('motion evidence', start + 1, JSON.stringify(motionEvidence(run)))
+      if (set) {
+        const evidence = motionEvidence(run)
+        console.log('motion evidence', start + 1, JSON.stringify(evidence))
+        if (rank && evidence.blocked) {
+          const [a, b] = evidence.blocked
+          const trace = stepTrace(run)
+          const window = stepTrace(run.slice(a, b + 1))
+          assert.equal(window.at(-1).each.length, 0)
+          for (const [i, entry] of trace.entries()) rows[start + i].reach = entry
+          console.log(
+            'blocked steps',
+            JSON.stringify({ first: start + a + 1, window, centerComplete: !!trace.at(-1).center.length }),
+          )
+        }
+      }
       if (set)
         console.log(
           'incompatible offsets',

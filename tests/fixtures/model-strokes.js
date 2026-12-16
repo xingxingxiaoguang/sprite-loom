@@ -4,25 +4,43 @@ import assert from 'node:assert/strict'
 import { cacheRaster } from '../../src/pipeline/render/raster.js'
 import { primitiveMap } from '../../src/pipeline/render/resolve.js'
 
-export function placeStrokes(n, [a, b], allowed, requireTap) {
-  let best
-  if (b.y <= a.y) return
+function placements(n, [a, b], allowed, width) {
+  assert.ok(width === 1 || width === 2)
+  const options = []
+  if (b.y <= a.y) return options
   for (let y = Math.floor(b.y) - 2; y <= Math.floor(b.y) + 2; y++)
     for (let x = Math.floor(b.x) - 2; x <= Math.floor(b.x) + 2; x++)
-      for (const left of [x - 1, x]) {
-        if (left < 0 || left + 1 >= n || y < 2 || y >= n) continue
+      for (let left = x - width + 1; left <= x; left++) {
+        if (left < 0 || left + width > n || y < 2 || y >= n) continue
         const top = (y - 2) * n + left,
           bottom = y * n + x
-        const da = (left + 1 - a.x) ** 2 + (y - 1.5 - a.y) ** 2
+        const da = (left + width / 2 - a.x) ** 2 + (y - 1.5 - a.y) ** 2
         const db = (x + 0.5 - b.x) ** 2 + (y + 0.5 - b.y) ** 2
-        if (Math.max(da, db) > 1.5 ** 2 || da + db >= (best?.cost ?? Infinity)) continue
-        const cells = [top, top + 1, bottom]
-        if (![...cells, top + n, top + n + 1].every((q) => allowed(q))) continue
-        const moved = cells.filter((q, i) => !allowed(q, i === 2 ? 1 : 0))
-        if (requireTap && moved.length) continue
-        best = { cells, moved, cost: da + db }
+        if (Math.max(da, db) > 1.5 ** 2) continue
+        const upper = width === 1 ? [top] : [top, top + 1]
+        const cells = [...upper, bottom]
+        if (!allowed(bottom) || !upper.every((q) => allowed(q) && allowed(q + n))) continue
+        const moved = cells.filter((q, i) => !allowed(q, i === width ? 1 : 0))
+        options.push({ cells, moved, cost: da + db })
       }
-  return best
+  return options.sort((p, q) => p.cost - q.cost)
+}
+
+export function placeStrokes(n, anchors, allowed, requireTap, width = 2) {
+  return placements(n, anchors, allowed, width).find((p) => !requireTap || !p.moved.length)
+}
+
+// Intervals are half-open. A blocked but visible pose vetoes the entire run.
+export function visibleRuns(rows) {
+  const runs = []
+  for (let t = 0; t < rows.length; t++) {
+    if (!rows[t].visible.every(Boolean)) continue
+    if (runs.at(-1)?.end !== t) runs.push({ start: t, end: t, complete: true })
+    const run = runs.at(-1)
+    run.end++
+    if (!rows[t].free) run.complete = false
+  }
+  return runs
 }
 
 // Only for small, solid, fixed-topology source islands in the experiment.
@@ -39,7 +57,15 @@ export function distanceChange(positions, ids) {
   return max
 }
 
-export function modelStrokes(cache, fit, camera, n, [upper, lower, face], rigid = false) {
+export function modelStrokes(
+  cache,
+  fit,
+  camera,
+  n,
+  [upper, lower, face],
+  rigid = false,
+  { width = 2, scoped = false, onConflict } = {},
+) {
   const names = [upper, lower]
   const permitted = new Set([...names, face])
   assert.equal(permitted.size, 3)
@@ -94,6 +120,7 @@ export function modelStrokes(cache, fit, camera, n, [upper, lower, face], rigid 
         if (!info.has(q)) {
           const start = (Math.floor(q / n) * n * 4 + (q % n)) * 4
           let skin = 0,
+            ink = false,
             foreign = false
           const taps = new Set()
           for (let j = 0; j < 16; j++) {
@@ -103,12 +130,13 @@ export function modelStrokes(cache, fit, camera, n, [upper, lower, face], rigid 
             taps.add(grid.tags[k])
             if (
               primitive[grid.faces[k]] === primitive[original.face[q]] &&
-              grid.rgba[k] === original.color[q] &&
-              !permitted.has(grid.tags[k])
-            )
-              foreign = true
+              grid.rgba[k] === original.color[q]
+            ) {
+              if (names.includes(grid.tags[k])) ink = true
+              if (!permitted.has(grid.tags[k])) foreign = true
+            }
           }
-          info.set(q, { skin, taps, foreign })
+          info.set(q, { skin, taps, ink, foreign })
         }
         return info.get(q)
       }
@@ -119,27 +147,31 @@ export function modelStrokes(cache, fit, camera, n, [upper, lower, face], rigid 
       const removed = []
       for (let q = 0; q < n * n; q++) {
         const covered = base.cover[q] >= 0.5
-        if (covered !== (original.cover[q] >= 0.5)) {
-          result.reason = 'silhouette'
-          return
-        }
-        if (!covered || base.color[q] === original.color[q]) continue
-        if (cell(q).foreign) {
-          result.reason = 'foreign'
+        const opaque = original.cover[q] >= 0.5
+        if (covered === opaque && (!opaque || base.color[q] === original.color[q])) continue
+        const { ink, foreign } = cell(q)
+        const conflict = covered !== opaque ? 'silhouette' : foreign ? 'foreign' : null
+        if (conflict) onConflict?.(q, conflict, grid, under)
+        // A clean plate is a source of replacement colors. In scoped mode
+        // only an original ink winner needs erasing. All other pixels stay put.
+        if (scoped && (!ink || !opaque)) continue
+        if (conflict) {
+          result.reason = conflict
           return
         }
         removed.push(q)
       }
-      function draw(local) {
-        const mark = placeStrokes(n, anchors, allowed, local)
+      function draw(mark) {
         if (!mark) return null
         const patch = new Map(removed.map((q) => [q, base.color[q]]))
-        mark.cells.forEach((q, j) => patch.set(q, colors[j === 2 ? 1 : 0]))
+        mark.cells.forEach((q, j) => patch.set(q, colors[j === width ? 1 : 0]))
         const edits = [...patch].filter(([q, color]) => color !== original.color[q])
         return { ...mark, edits }
       }
-      result.local = draw(true)
-      result.free = draw(false)
+      const options = placements(n, anchors, allowed, width)
+      result.local = draw(options.find((p) => !p.moved.length))
+      result.free = draw(options[0])
+      if (scoped && width === 1) result.options = options.map(draw)
       if (!result.free) result.reason = 'space'
     })
     return result

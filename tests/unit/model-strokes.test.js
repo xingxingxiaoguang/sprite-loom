@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { captureGeometry } from '../../src/inputs/cache.js'
 import { cacheRaster } from '../../src/pipeline/render/raster.js'
-import { distanceChange, modelStrokes, placeStrokes } from '../fixtures/model-strokes.js'
+import { fixedPhase } from '../fixtures/stroke-phase.js'
+import { distanceChange, modelStrokes, placeStrokes, visibleRuns } from '../fixtures/model-strokes.js'
 
 test('model distance is invariant to rigid motion but not local deformation', () => {
   const a = [0, 0, 0, 2, 0, 0, 0, 1, 0]
@@ -86,4 +87,101 @@ test('rebuilding the substrate preserves the model and cancels on hidden or defo
     probe(true).map((r) => r.reason),
     ['deformed', 'deformed'],
   )
+})
+
+test('a compact pair fits a single column and still needs a full gap and signed order', () => {
+  const anchors = [
+    { x: 2.5, y: 1.5 },
+    { x: 2.5, y: 3.5 },
+  ]
+  const allowed = (q) => [6, 10, 14].includes(q)
+  assert.equal(placeStrokes(4, anchors, allowed, false), undefined)
+  const compact = placeStrokes(4, anchors, allowed, false, 1)
+  assert.deepEqual(compact.cells, [6, 14])
+  assert.equal(compact.cost, 0)
+  assert.equal(
+    placeStrokes(4, anchors, (q) => q !== 10 && allowed(q), false, 1),
+    undefined,
+  )
+  assert.equal(placeStrokes(4, anchors.toReversed(), allowed, false, 1), undefined)
+})
+
+test('only lack of visibility splits a one-shot action, never a failed placement', () => {
+  const yes = { visible: [1, 2], free: {} }
+  const blocked = { visible: [2, 2], reason: 'foreign' }
+  const hidden = { visible: [0, 4], reason: 'hidden' }
+  assert.deepEqual(visibleRuns([yes, blocked, yes, hidden, hidden, yes]), [
+    { start: 0, end: 3, complete: false },
+    { start: 5, end: 6, complete: true },
+  ])
+  assert.deepEqual(visibleRuns([hidden, hidden]), [])
+})
+
+test('one rounding phase follows the current pose through a one-frame obstruction', () => {
+  const choice = (x, y) => ({ x, y, cost: y === 2 ? 1 : 0 })
+  const frames = [0, 1, 2].map((i) => ({
+    x: 1.5 + 2 * i,
+    y: 3.1 + 0.03 * i,
+    choices: (i === 1 ? [2] : [3, 2]).map((y) => choice(1 + 2 * i, y)),
+  }))
+  const result = fixedPhase(frames)
+  assert.deepEqual(
+    result.path.map((c) => [c.x, c.y]),
+    [
+      [1, 2],
+      [3, 2],
+      [5, 2],
+    ],
+  )
+  assert.ok(result.margin > 0)
+  frames[1].choices = []
+  assert.equal(fixedPhase(frames), undefined)
+})
+
+test('a complete set of per-frame choices may have no common phase', () => {
+  const pose = (x) => ({ x: 2, y: 4.5, choices: [{ x, y: 4, cost: 0 }] })
+  assert.equal(fixedPhase([pose(1), pose(2)]), undefined)
+  assert.equal(fixedPhase([]), undefined)
+  const row = pose(1)
+  row.choices.push({ x: 2, y: 4, cost: 1 })
+  assert.deepEqual(fixedPhase([row]).offset, [-0.25, 0])
+})
+
+test('a new vote next to the ink cannot overwrite the original foreground', () => {
+  const n = 8,
+    scene = new T.Scene(),
+    camera = new T.OrthographicCamera(0, n, n, 0, 0.1, 10)
+  camera.position.z = 5
+  camera.updateMatrixWorld()
+  function add(tag, x, y, z, w, h, color) {
+    const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color }))
+    m.name = tag
+    m.position.set(x, n - y, z)
+    scene.add(m)
+  }
+  add('base', 4, 4, 0, 8, 8, 0xcca677)
+  add('upper', 4.5, 3.25, 1, 2, 0.5, 0x222222)
+  add('lower', 4.5, 4, 1, 0.5, 0.5, 0x333333)
+  // Right half of (5,3). Without the upper stroke the base ties and wins.
+  add('front', 5.75, 3.5, 2, 0.5, 1, 0x555555)
+  const cache = captureGeometry(
+    {
+      scene,
+      pose: () => scene.updateMatrixWorld(true),
+      surfaceRef: (o) => ({ tag: () => o.name }),
+    },
+    2,
+  )
+  const pass = cacheRaster(cache, null, camera, n, 4)
+  const probe = (scoped) =>
+    modelStrokes(cache, null, camera, n, ['upper', 'lower', 'base'], true, { width: 1, scoped })
+  const all = probe(false),
+    local = probe(true)
+  pass.project(0)
+  pass.raster(true, (obs) => {
+    assert.equal(all(0, obs).reason, 'foreign')
+    const row = local(0, obs)
+    assert.ok(row.free.edits.length)
+    assert.ok(row.options.every((p) => p.edits.every(([q]) => q !== 3 * n + 5)))
+  })
 })

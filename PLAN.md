@@ -2,11 +2,11 @@
 
 ## 当前进度
 
-2026-12-16 · **P4 [模型直接重绘](docs/measurements/model-strokes.md)已验证跨格落笔，逐帧切换方案已撤回。唯一下一步是验证整个可见区间统一用两枚单格笔画，能否持续分开眉眼。**
+2026-12-16 · **P4 [可见区间重绘](docs/measurements/stroke-runs.md)未通过推广。唯一下一步是把双眼作为一个构图单元，验证先安排眼点、允许眉毛让位能否保住眼距、倾斜和表情。**
 
-分支 `codex/sprite-loom`，以 `be68179` 的自动版与[只读分隔带](docs/measurements/bands.md)为基线。[结构解析与重绘](docs/architecture.md#结构解析与重绘)允许重新落笔。正装女士出拳第 12 帧能把眼点画到原本没有眼部样本的格子，但两笔都可见时整段仍切换 10 次。四段共七个连续可见区间，仅一个能全程容纳上宽二格、下宽一格的造型。保留[研究夹具](tests/fixtures/model-strokes.js)，默认烘焙不变。
+分支 `codex/sprite-loom`，研究基线 `59130a3`。保留 `be68179` 的[只读分隔带](docs/measurements/bands.md)和原有自动烘焙。[整段固定偏移](tests/fixtures/stroke-phase.js)消除了正装女士挥手末尾的反跳，但留出的两段与就近落笔完全相同。朋克歌手交互有 20 帧能定位到两个眼点，重画单侧后全部错开一行。停止在单侧两点间调位置。
 
-先在正装女士出拳第 1–13 帧对照原版和两种固定造型。遮挡处分段，姿态决定每帧落点，按整段决定画法。只缩短上笔，保留留白、承接面和位移上限。若能连贯表达，再以未调角色和动作复查。若无新增完整区间、看不出眉眼区别、伤及表情或发缘、出现新跳动或需逐帧换版，停止推广。
+从 `tests/unit/model-strokes.test.js` 增加偏头、单眼受挡和单眼闭合的夹具。锁定同一姿态下双眼的相对位置，保留真实倾斜，不能一律画成水平。再用[交互第 8–20 帧](docs/measurements/stroke-runs.md#分开的点仍可能读错)对照原版和单侧重绘，检查双眼辨识、眼距、发缘、表情和原速运动。若改善可复验，再查未调角色。若需要强制拉平、越过遮挡、牺牲表情或新添跳变，撤回候选，保留自动版。
 
 主题配色停在[分组只读验证](docs/measurements/color-groups.md)，待细节裁决后重判。恢复时从 `tests/unit/palette.test.js` 的同组显示色票序独立性开始。P2 保持收束，[P3 已验收](docs/measurements/directions.md)。
 
@@ -16,10 +16,10 @@
 | --- | --- |
 | 最终交付 | 一份可编辑的角色工程生成可直接切换动作和方向的游戏动画。取景、落点、时间、配色可复用，改一次能重新交回整套。 |
 | 今天能交付什么 | [角色工程](docs/ai-workflow.md#从一个-glb-交付动作集)支持单向或四向、多动作、枢轴、时间编排、锁定取景、细节标注、定向复核和撤销重做。库和普通 GLB 共用交付入口。工作台可直接读 `game/` 的 PNG 与 JSON 或单角色 ZIP。`author/` 留本机。 |
-| 可信起点 | 分支 `codex/sprite-loom`。`3049347` 收束 P2，`9b3478a` 统一四向交付，`48dc128` 交付可选细节权重，`a38ba0d` 分开控制画幅与密度，`fa15f58` 分离可见来源与布局，`66ccbd3` 验证[眉眼间隙](docs/measurements/feature-gap.md)，`a988024` 保留[主次笔画实验](docs/measurements/shared-priority.md)，`9b9efbc` 完成[独立复验](docs/measurements/shared-transfer.md)，`71835c0` 提供[跨帧明暗取证](docs/measurements/structure.md)，`be68179` 提供[分隔带查询](docs/measurements/bands.md)。无待合入候选。核对 Git 与[库标识](docs/init.md#本批离线复现标识)。 |
-| 关键发现 | 正装女士出拳第 12 帧 (68, 30) 到下格，[32 列中 29 列有眉肤眼次序](docs/measurements/visual-structure.md#两段边与一个混合位置)，另有 2 列直接接触。成品两格同色。[独立落笔](docs/measurements/model-strokes.md#结果与裁决)能留出一行肤色，但逐帧使用会反复切换画法。 |
+| 可信起点 | 分支 `codex/sprite-loom`。`3049347` 收束 P2，`9b3478a` 统一四向交付，`48dc128` 交付可选细节权重，`a38ba0d` 分开控制画幅与密度，`fa15f58` 分离可见来源与布局，`66ccbd3` 验证[眉眼间隙](docs/measurements/feature-gap.md)，`a988024` 保留[主次笔画实验](docs/measurements/shared-priority.md)，`9b9efbc` 完成[独立复验](docs/measurements/shared-transfer.md)，`71835c0` 提供[跨帧明暗取证](docs/measurements/structure.md)，`be68179` 提供[分隔带查询](docs/measurements/bands.md)，`59130a3` 验证[跨格落笔](docs/measurements/model-strokes.md)。无待合入候选。核对 Git 与[库标识](docs/init.md#本批离线复现标识)。 |
+| 关键发现 | 朋克歌手交互第 12 帧，两只眼原在第 31 行。单独画开右侧眉眼会让眼点下移一格，眼距也缩短一列。第 8–20 帧[没有能保持原行的合法落点](docs/measurements/stroke-runs.md#分开的点仍可能读错)。 |
 | 恢复条件 | [流星号接缝左邻格仍闪动，挑战者号与信使号翻滚候选略增](docs/measurements/area.md#日常回归)。若能在新增位置区分欠采样与真实变化，并保住转光、金色、遮挡和成本，才重开 P2。原留出两段未触发面积采样，补测八段均触发。未做整库盲评或引擎测速。 |
-| 下一裁决 | 同一可见区间只选一次画法，能否新增完整可画区间并保留辨识度与动作？ |
+| 下一裁决 | 双眼联动能否在原尺寸、原速下保住朝向和表情，并允许真实闭眼与遮挡？ |
 
 ### 接手检查
 
@@ -36,7 +36,7 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 - **细节复验**用 `node --test tests/integration/details.test.js` 与[七个资产的核对记录](docs/measurements/details.md)。按[命令](docs/measurements/details.md#复验)生成扫描页和标注成品。
 - **明暗复验**用 `node --test tests/unit/structure.test.js`。带库按[两人六段](docs/measurements/structure.md#复验)核对 144 帧、三维贡献点、邻边与 32 × 32 复投票。避免把筛出的相邻格对数当作闪烁次数。
 - **分隔带**用 `npm run -s loom -- trace jobs/bands.json`，核对[五段读回](docs/measurements/bands.md#实际动作)。
-- **模型重绘**用 `node --test tests/unit/model-strokes.test.js`。带库按[复验](docs/measurements/model-strokes.md#复验)核对两人四段的逐帧落笔、可见区间与切换。
+- **模型重绘**用 `node --test tests/unit/model-strokes.test.js`。带库运行 `node tests/fixtures/stroke-study.js`，核对[三人六段](docs/measurements/stroke-runs.md#复验)的完整区间、反跳和双眼错行。
 - **结构解析**用 `node --test tests/unit/inner.test.js tests/unit/structure.test.js`。带库按[两人出拳与右踢](docs/measurements/visual-structure.md#复验)核对 96 帧、几何信号及三档来源次序。
 - **分组复验**用 `npm run -s loom -- trace jobs/group-trace.json`。首帧 1,043 个可见格，其中单组 556 格、同组多色 83 格。六段独立读回、留出与改源对照见[复验命令](docs/measurements/color-groups.md#复验)。
 - **有资产库**先用 `npm run -s loom -- trace jobs/palette-trace.json` 核对首格的 5 / 3 张精确票，详见[复验](docs/measurements/palette-sources.md#复验)。用 `npm run test:library` 复验真实动作与交付，再用 `npm run -s loom -- trace jobs/trace.json`。当前版本的流星号应得到 `ok=true`、`count=25`，取点方式为 `color`。若读数不同，先查提交、源哈希、镜头、动作和参数，记录差异后再比较。详细口径见[追踪命令](docs/ai-workflow.md#追踪实际表面点)。
@@ -73,7 +73,7 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 | P1 表面追踪 | 已完成。[几何点与胜出色样本回投](docs/measurements/trace.md)，只读 | 若出现跨遮挡借色、错误邻接或失去来源的样本，先查对应关系。几何代表面、颜色贡献面与语义部件应分开。 |
 | P2 局部稳定性 | 已收束。[取证](docs/measurements/votes.md)通过，[同面平均](docs/measurements/footprint.md)撤回，[单档离散面积选色](docs/measurements/area.md)保留 | 新增闪回有可分离的成因且不损失真实转光时再判。 |
 | P3 角色工程 | **已验收。** [1.1 双动作包](docs/measurements/action-set.md)、[1.2 时间与取景](docs/measurements/timing.md)、[1.3 改稿](docs/measurements/revision.md)、[1.4 四向与整库](docs/measurements/directions.md) | 新能力仍按真实交付包独立读回，保护同相位换向和改稿边界。 |
-| P4 角色级创作 | [原生尺度](docs/measurements/native-size.md)与[局部布局重放](docs/measurements/pose-layout.md)已验收。[一次划区](docs/measurements/color-groups.md)通过只读验证，暂停换色。[细节权重](docs/measurements/details.md)保留为可选工具。 | [固定选版](docs/measurements/part-transfer.md)与[共格补点](docs/measurements/shared-transfer.md)未通过推广。[逐格恢复明暗](docs/measurements/structure.md)存在邻边冲突，[几何内线](docs/measurements/visual-structure.md)不能独立解析所有色块关系，保留[分隔带查询](docs/measurements/bands.md)，[逐帧重画](docs/measurements/model-strokes.md)会反复切换，按[重绘条件](docs/production-roadmap.md#从模型信息重绘)选整段画法。恢复换色时核对明暗、色组隔离与冲突处理。 |
+| P4 角色级创作 | [原生尺度](docs/measurements/native-size.md)与[局部布局重放](docs/measurements/pose-layout.md)已验收。[一次划区](docs/measurements/color-groups.md)通过只读验证，暂停换色。[细节权重](docs/measurements/details.md)保留为可选工具。 | [固定选版](docs/measurements/part-transfer.md)与[共格补点](docs/measurements/shared-transfer.md)未通过推广。[逐格恢复明暗](docs/measurements/structure.md)存在邻边冲突，[几何内线](docs/measurements/visual-structure.md)不能独立解析所有色块关系，保留[分隔带查询](docs/measurements/bands.md)，[逐帧重画](docs/measurements/model-strokes.md)会反复切换，[整段画单侧](docs/measurements/stroke-runs.md)会影响双眼关系，按[重绘条件](docs/production-roadmap.md#从模型信息重绘)复查成组构图。恢复换色时核对明暗、色组隔离与冲突处理。 |
 
 原 2.1 的独立对照与局部可见性已进入 P0、P1。原 2.2 的换色隔离有基础夹具，跨动作表面引用、语义色组与完整改色验收仍保留在[手册](docs/production-roadmap.md#表面与配色边界)。单次追踪的面号不能直接作为长期角色标识。
 
@@ -149,3 +149,4 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 | 2026-12-16 | [视觉结构解析调研](docs/measurements/visual-structure.md)用两人出拳与右踢检查几何内线和来源关系。1,309 条明暗减弱或反向的格边中，539 条在 16、32 档都能找到直接接触但无几何响应。仅接触无法判断重要性。优先验证投票前的来源次序。96 帧读回一致，带库 29 项、内线与结构 12 项通过。含标定与重采约 12.84 秒。仅更新研究与计划，未实现通用跟踪或验证画质和人评。 |
 | 2026-12-16 | `9c19eac` 调整 P4 架构，允许模型直接重绘。交付[可见分隔带只读查询](docs/measurements/bands.md)。同覆盖异次序、闭合与遮挡对照通过。五段 120 帧独立读回一致，2,690 条相邻帧对应中 2,609 条两端均能局部复现，眉眼仍难连帧。保留自动版，转向由模型重新落笔。122 项无库、30 项带库与默认构建通过，未测语义误报率和人评。 |
 | 2026-12-16 | `be68179` 基线的[模型重绘试验](docs/measurements/model-strokes.md)保留跨格表达，撤回逐帧切换。同系列两人四段 96 帧，刚性探索中同格限制下可画 32 帧，放开后 46 帧，但整段切换从 16 次增到 32 次。屏幕间距条件和反例均保留。原图与逐帧记录复跑一致，两次复验分别约 6.83 秒、4.61 秒。125 项无库、30 项带库、默认构建、175 组规格形变、48 组起点、148 条目抽烘通过。未验真实眨眼、跨风格或人评，未全量重建。 |
+| 2026-12-16 | 从 `59130a3` 验证[按可见区间重绘](docs/measurements/stroke-runs.md)。三人六段 144 帧中整段可重画 64 帧。固定偏移消除挥手末尾两处重叠反跳，留出两段未增加收益。朋克歌手 20 帧双眼错行，暂停单侧重画。两次复验约 8 秒，浏览器 720 帧校验一致。130 项核心、30 项带库、默认构建、175 组规格形变、48 组起点及 148 条目抽烘通过。只保留研究夹具，未验跨风格、真实眨眼或人评，未全量重建。 |

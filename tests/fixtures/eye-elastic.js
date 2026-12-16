@@ -1,0 +1,75 @@
+// Study only. All rows already have the same visibility and surface permissions as C.
+import { eyeVector, followEyes, drawPair } from './eye-pairs.js'
+import { visibleRuns } from './model-strokes.js'
+
+export const variants = ['width', 'tilt', 'both']
+
+// Removing a constraint is diagnostic only. For the actual paths a component
+// must equal floor(u + d) - floor(u) for some common grid offset u.
+export function pairOptions(row) {
+  if (!row.choices) return
+  const [left, right] = row.choices
+  const [a, b] = row.anchors
+  const [dx, dy] = eyeVector(row.anchors)
+  const audit = {
+    total: left.length * right.length,
+    exact: 0,
+    noX: 0,
+    noY: 0,
+    noGap: 0,
+    noCenter: 0,
+    free: 0,
+  }
+  const options = { width: [], tilt: [], both: [] }
+  for (const p of left)
+    for (const q of right) {
+      const x = q.x - p.x,
+        y = q.y - p.y
+      const center = Math.abs(p.x + q.x + 1 - (a.x + b.x)) < 2 && Math.abs(p.y + q.y + 1 - (a.y + b.y)) < 2
+      const gap = Math.max(Math.abs(x), Math.abs(y)) >= 2
+      if (x === dx && y === dy) {
+        if (center) audit.noGap++
+        if (gap) audit.noCenter++
+        if (gap && center) audit.exact++
+      }
+      if (!center || !gap) continue
+      audit.free++
+      if (y === dy) audit.noX++
+      if (x === dx) audit.noY++
+      if (Math.abs(x - (b.x - a.x)) >= 1 || Math.abs(y - (b.y - a.y)) >= 1) continue
+      const option = { pair: [p, q], cost: p.cost + q.cost }
+      if (y === dy) options.width.push(option)
+      if (x === dx) options.tilt.push(option)
+      options.both.push(option)
+    }
+  for (const key of variants) audit[key] = options[key].length
+  return { audit, options }
+}
+
+export function comparePairs(samples, rows, n) {
+  const poses = samples.map((r, t) => {
+    const result = pairOptions(r)
+    if (result) rows[t].audit = result.audit
+    return { ...r, options: result?.options }
+  })
+  for (const { start, end, complete } of visibleRuns(poses, (r) => r.choices)) {
+    if (!complete) continue
+    const run = poses.slice(start, end)
+    for (const key of variants) {
+      if (rows[start].center) {
+        for (let t = start; t < end; t++) rows[t][key] = rows[t].center
+        continue
+      }
+      const candidates = (r) => r.options[key]
+      const solve = (center) => followEyes(run, { positionFirst: true, center, candidates })
+      const each = solve(false)
+      const path = each ?? solve(true)
+      if (!path) continue
+      for (const [i, pair] of path.entries()) {
+        const row = rows[start + i]
+        row[key] = drawPair(run[i], pair, n)
+        row[key].via = each ? 'each' : 'center'
+      }
+    }
+  }
+}

@@ -21,6 +21,7 @@ import {
   motionEvidence,
   phaseConflict,
 } from './eye-pairs.js'
+import { variants as elasticVariants, comparePairs } from './eye-elastic.js'
 import { contactPass } from './contact.js'
 import { contrast } from './structure.js'
 import { hex } from '../../src/pipeline/render/votes.js'
@@ -35,7 +36,10 @@ const samples = [
   ],
 ]
 
-const center = process.argv.includes('--center')
+const holdout = process.argv.includes('--holdout')
+const elastic = holdout || process.argv.includes('--elastic')
+const extra = elastic ? elasticVariants : []
+const center = elastic || process.argv.includes('--center')
 const rank = center || process.argv.includes('--rank')
 const paths = rank ? ['motion', 'position'] : ['motion']
 if (center) paths.push('center')
@@ -71,6 +75,14 @@ if (center)
     ['mengl-punk', ['2/1/1', '2/1/0', '2/2/1', '2/2/0', '2/0/0'], { kick: 'Kick_Left', hit: 'HitRecieve' }],
   )
 
+if (holdout) {
+  samples.length = 0
+  samples.push(
+    ['mengl-worker', ['2/4/1', '2/4/0', '2/1/2', '2/1/1', '2/0/0'], { kick: 'Kick_Left', hit: 'HitRecieve' }],
+    ['womgl-suit', ['2/2/1', '2/2/0', '2/1/1', '2/1/0', '2/0/0'], { kick: 'Kick_Left', hit: 'HitRecieve' }],
+  )
+}
+
 function location(r, key) {
   const d = r[key]
   if (d && key !== 'single') return d.cells
@@ -101,7 +113,7 @@ function report(rows, images) {
   const eligible = (r) => r && (contact || r.joint)
   const variants = contact ? ['base', 'joint', 'corrected'] : ['base', 'single', 'separate', 'joint']
   if (outline) {
-    variants.push('retained', 'eyesOnly', ...paths)
+    variants.push('retained', 'eyesOnly', ...paths, ...extra)
     console.log(
       'outline conflicts, feasible, drawn',
       rows.filter((r) => r.boundary.cells).length,
@@ -215,20 +227,43 @@ function reportRanking(rows) {
 }
 
 // Check the actual drawn cells, independently of how the path was found.
-function verifyCenter(last, row) {
-  row.steps = []
+function verifyCenter(last, row, key) {
+  const steps = []
   for (const axis of ['x', 'y']) {
     const cell = (q) => (axis === 'x' ? q % n : Math.floor(q / n))
-    const shifts = row.center.cells.map((q, i) => cell(q) - cell(last.center.cells[i]))
+    const shifts = row[key].cells.map((q, i) => cell(q) - cell(last[key].cells[i]))
     const deltas = row.anchors.map((p, i) => p[axis] - last.anchors[i][axis])
     const total = shifts[0] + shifts[1]
     const model = deltas[0] + deltas[1]
     assert.ok(Math.abs(total - model) < 2 && (total === 0 || total * model > 0))
     for (const [side, shift] of shifts.entries()) {
       const delta = deltas[side]
-      if (Math.abs(shift - delta) >= 1) row.steps.push({ side, axis, shift, delta })
+      if (Math.abs(shift - delta) >= 1) steps.push({ side, axis, shift, delta })
     }
   }
+  if (key === 'center') row.steps = steps
+  else row[key].steps = steps
+}
+
+function checkElastic(row, key) {
+  const draw = row[key]
+  if (row.center) assert.deepEqual(draw, row.center)
+  const [p, q] = draw.cells
+  const x = (q % n) - (p % n),
+    y = Math.floor(q / n) - Math.floor(p / n)
+  const [a, b] = row.anchors
+  assert.ok(Math.max(Math.abs(x), Math.abs(y)) >= 2)
+  for (const [axis, offset] of [
+    ['x', x],
+    ['y', y],
+  ]) {
+    const d = b[axis] - a[axis]
+    assert.ok(offset === Math.floor(d) || offset === Math.ceil(d))
+    const cell = (v) => (axis === 'x' ? v % n : Math.floor(v / n))
+    assert.ok(Math.abs(cell(p) + cell(q) + 1 - (a[axis] + b[axis])) < 2)
+  }
+  if (key === 'width') assert.equal(y, row.target[1])
+  if (key === 'tilt') assert.equal(x, row.target[0])
 }
 
 async function measure(job, tags, action, pack) {
@@ -322,6 +357,13 @@ async function measure(job, tags, action, pack) {
         rows[i][key] = r.joint
       }
     }
+    if (elastic) {
+      comparePairs(limited, rows, n)
+      for (const r of rows) {
+        assert.equal(!!r.audit?.exact, r.scope.feasible)
+        if (r.center) for (const key of extra) assert.deepEqual(r[key], r.center)
+      }
+    }
     console.log('motion frames', rows.filter((r) => r.motion).length)
   }
   for (const { start, end, complete } of visibleRuns(old)) {
@@ -335,10 +377,19 @@ async function measure(job, tags, action, pack) {
     r.feasible = !!solveEyes([samples[t]], true)
     pass.project(t)
     pass.raster(true, (obs) => {
-      for (const key of ['single', 'separate', 'joint', 'corrected', 'retained', 'eyesOnly', ...paths]) {
+      for (const key of [
+        'single',
+        'separate',
+        'joint',
+        'corrected',
+        'retained',
+        'eyesOnly',
+        ...paths,
+        ...extra,
+      ]) {
         const draw = r[key]
         if (!draw) continue
-        const path = paths.includes(key)
+        const path = paths.includes(key) || extra.includes(key)
         const limitedInk = key === 'eyesOnly' || path
         const allowed = key === 'single' ? [brow, right, face] : limitedInk ? narrowTags : tags
         verify(draw, images[t], obs, primitive, allowed)
@@ -368,8 +419,12 @@ async function measure(job, tags, action, pack) {
           }
         }
         assert.ok((key === 'corrected' || check ? r.contact.visible : r.visible).every(Boolean))
-        if (key === 'center' && !r.position && rows[t - 1]?.center) {
-          verifyCenter(rows[t - 1], r)
+        if (extra.includes(key)) {
+          checkElastic(r, key)
+          if (r.center) continue
+        }
+        if (((key === 'center' && !r.position) || draw.via === 'center') && rows[t - 1]?.[key]) {
+          verifyCenter(rows[t - 1], r, key)
         } else if (path && !r.eyesOnly && rows[t - 1]?.[key]) {
           for (const [side, cell] of draw.cells.entries()) {
             const last = rows[t - 1]
@@ -381,7 +436,7 @@ async function measure(job, tags, action, pack) {
           }
         }
         const [p, q] = draw.cells
-        if (key !== 'separate')
+        if (key !== 'separate' && !extra.includes(key))
           assert.deepEqual([(q % n) - (p % n), Math.floor(q / n) - Math.floor(p / n)], r.target)
       }
     })

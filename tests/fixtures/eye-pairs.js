@@ -112,7 +112,10 @@ function reachablePairs(row) {
 // A pair must be reachable with some allowed rounding offset in this pose.
 // Keep only the best prefix for each endpoint. An edge depends solely on
 // the two adjacent poses, so a more expensive prefix cannot win later.
-export function followEyes(rows, { positionFirst = false, center = false } = {}) {
+export function followEyes(
+  rows,
+  { positionFirst = false, center = false, candidates = reachablePairs } = {},
+) {
   const compare = positionFirst
     ? (a, b) => a.cost - b.cost || a.travel - b.travel
     : (a, b) => a.travel - b.travel || a.cost - b.cost
@@ -120,7 +123,7 @@ export function followEyes(rows, { positionFirst = false, center = false } = {})
   let states = []
   for (const [t, row] of rows.entries()) {
     const next = []
-    for (const p of reachablePairs(row)) {
+    for (const p of candidates(row)) {
       if (!t) {
         next.push({ pair: p.pair, travel: 0, cost: p.cost })
         continue
@@ -285,7 +288,7 @@ export function phaseConflict(rows) {
   })
 }
 
-function draw({ removed, previous, colors }, points, n) {
+export function drawPair({ removed, previous, colors }, points, n) {
   const patch = new Map(removed)
   const cells = points.map((p) => p.y * n + p.x)
   cells.forEach((q, i) => {
@@ -315,8 +318,8 @@ export function composeEyes(
     for (const [i, s] of run.entries()) {
       const r = rows[start + i]
       r.run = [start + 1, end]
-      if (joint) r.joint = draw(s, joint[i], n)
-      if (separate) r.separate = draw(s, separate[i], n)
+      if (joint) r.joint = drawPair(s, joint[i], n)
+      if (separate) r.separate = drawPair(s, separate[i], n)
     }
   }
   return rows

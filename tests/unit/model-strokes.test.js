@@ -1,3 +1,4 @@
+import { pairOptions, comparePairs } from '../fixtures/eye-elastic.js'
 import {
   stepTrace,
   centerEvidence,
@@ -534,4 +535,48 @@ test('forward-reachable eye pairs can be excluded by later locked poses', () => 
     centerEvidence([liftingPose(3.1, [3]), liftingPose(3.2, [2])]).map((r) => r.viable),
     [[], []],
   )
+})
+
+test('integer separation, half-cell ties and reflected tilt have distinct rounding envelopes', () => {
+  const count = (dx, dy, x, y) =>
+    pairOptions({
+      anchors: [
+        { x: 2.5, y: 2.5 },
+        { x: 2.5 + dx, y: 2.5 + dy },
+      ],
+      choices: [[{ x: 2, y: 2, cost: 0 }], [{ x: 2 + x, y: 2 + y, cost: 0 }]],
+    }).audit
+  for (const sign of [-1, 1]) {
+    assert.equal(count(3, sign * 0.49, 3, sign).tilt, 1)
+    assert.equal(count(3, sign * 0.49, 3, sign).exact, 0)
+    assert.equal(count(3, sign * 0.5, 3, sign).exact, 1)
+    assert.equal(count(3, sign * 0.51, 3, 0).tilt, 1)
+    assert.equal(count(3, sign * 0.51, 3, -sign).both, 0)
+    assert.equal(count(3, sign, 3, 0).both, 0)
+    assert.equal(count(3 + sign * 0.01, 0, 3 + sign, 0).width, 1)
+    assert.equal(count(3, 0, 3 + sign, 0).both, 0)
+  }
+  const gap = count(1.2, 0.8, 1, 1)
+  assert.equal(gap.noGap, 1)
+  assert.equal(gap.both, 0)
+  const joint = count(2.6, -0.7, 2, 0)
+  assert.deepEqual([joint.width, joint.tilt, joint.both], [0, 0, 1])
+})
+
+test('elastic pairs respect locked contour ink, missing permission and actual gaps in visibility', () => {
+  const { row } = outlineScene()
+  const forced = {
+    ...row,
+    anchors: row.anchors.map((p, i) => ({ ...p, x: i ? row.anchors[0].x + 2.4 : p.x })),
+    choices: row.choices.map((side, i) => side.filter((p) => p.x === (i ? 6 : 3) && p.y === 4)),
+  }
+  const blocked = { visible: [true, true], reason: 'foreign' }
+  const hidden = { visible: [false, true], reason: 'hidden' }
+  const poses = [forced, blocked, forced, hidden, forced]
+  const rows = poses.map(() => ({}))
+  comparePairs(poses, rows, 10)
+  assert.ok(rows.slice(0, 4).every((r) => !r.both))
+  assert.equal(rows[4].audit.exact, 0)
+  assert.deepEqual(rows[4].width.cells, [43, 46])
+  assert.ok(rows[4].width.edits.every(([q]) => q !== 46))
 })

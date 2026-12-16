@@ -8,7 +8,7 @@ import { innerEdges } from './inner.js'
 // testing, palette and coverage filtering. Only the sampling phase changes.
 const temp = new T.Vector3(),
   normal = new T.Vector3()
-const light = new T.Vector3(-0.55, 0.725, 0.416).normalize()
+export const light = Object.freeze(new T.Vector3(-0.55, 0.725, 0.416).normalize())
 function screenMatrix(camera, n) {
   const vp = new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
   const viewport = new T.Matrix4().makeScale(n / 2, -n / 2, -1)

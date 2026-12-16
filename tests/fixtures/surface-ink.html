@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>眉眼对照 · SpriteLoom</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f6f5f1;color:#182e41;font:15px/1.5 system-ui,sans-serif;max-width:1080px;margin:auto;padding:20px}
+header,nav,.timeline,.row{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header,.row{justify-content:space-between}
+header{border-bottom:1px solid #bdc9cc;padding-bottom:12px;font-weight:650;letter-spacing:1px}
+header b:before{content:"";display:inline-block;background:#078471;width:10px;height:10px;box-shadow:4px 4px #efa950;margin-right:12px}
+h1{font-size:25px;margin:15px 0}
+button,select{font:inherit;color:inherit;border:1px solid #b7c8ce;border-radius:6px;background:white;padding:6px 11px;cursor:pointer}
+button:hover,select:hover{border-color:#087674}
+button[aria-pressed=true],#play{color:white;background:#173c51;border-color:#173c51}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #d9942c;outline-offset:2px}
+main{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:15px}
+article{border:1px solid #d6dbdc;border-radius:9px;overflow:hidden;background:white;text-align:center;min-width:0}
+h2{font-size:16px;margin:9px 0}
+small,p,summary{color:#506676}
+small{font-size:13px}
+figure{padding:0;margin:0;background:#dee4e6}
+canvas{display:block;margin:auto;image-rendering:pixelated}
+.full{width:128px;height:128px}
+.zoom{width:min(288px,100%);margin:10px auto}
+.timeline{padding:14px 0;gap:8px}
+input[type=range]{accent-color:#087767;min-width:85px;flex:1}
+output{font-variant-numeric:tabular-nums;min-width:68px;text-align:center}
+#marks{display:flex;gap:4px;padding:2px 0}
+#marks button{flex:1;min-width:0;padding:3px 0;font-size:12px;font-variant-numeric:tabular-nums}
+p{margin:6px 0}
+details{margin-top:13px;padding:12px 16px;background:#e6efe9;border-left:3px solid #268272}
+summary{cursor:pointer}
+@media(max-width:650px){body{padding:10px}main{gap:3px}h2{font-size:13px}.full{width:min(100%,128px);height:auto}#marks{display:grid;grid-template-columns:repeat(12,1fr)}button,select{padding:5px;font-size:14px}}
+</style>
+<header><b>SPRITELOOM</b><small>表面绑定实验　/　01</small></header>
+<div class="row"><h1>同一对眼睛，试用最深色</h1><nav id="actors"></nav></div>
+<div class="row"><small>上排看完整动作，下排看固定位置的放大细节。S 与 D 使用相同的候选位置。</small><label>回放速度　<select id="speed"><option value="1">原速</option><option value=".25">¼ 速</option></select></label></div>
+<main id="views"></main>
+<div class="timeline"><button id="play">播放</button><button id="back" aria-label="上一帧">←</button><input type="range" id="time" min="1" max="24" step="1" value="1" aria-label="动作帧"><button id="next" aria-label="下一帧">→</button><output id="frame"></output></div>
+<div id="marks"></div>
+<p id="note"></p>
+<details id="details"><summary>查看这一帧的来源与眉眼接触</summary><div id="proof"></div><nav id="events"></nav></details>
+<small>空格播放或暂停，方向键逐帧。单次动作播完停在末姿。数据为本机游戏包和实验改格，未更改交付版本。</small>
+<script>
+const clips = [] /*CLIPS*/
+const $=id=>document.getElementById(id)
+const variants=['base','shared','ink']
+const labels=['A　自动烘焙','S　双眼基线','D　深色参考']
+const views=labels.map((name,i)=>{
+  const item=document.createElement('article')
+  item.innerHTML='<h2>'+name+'</h2><figure><canvas class="full" width="128" height="128"></canvas></figure><canvas class="zoom" width="24" height="18"></canvas>'
+  $('views').append(item)
+  const [full,zoom]=item.querySelectorAll('canvas')
+  return {full,zoom,key:variants[i]}
+})
+let clip, frames, x, y, index, elapsed, start, request
+function draw(i) {
+  index=i
+  const f=clip.frames[i]
+  for(const {key,full,zoom} of views){
+    const buf=frames[i].slice()
+    const bytes=new DataView(buf.buffer)
+    for(const [q,color] of f[key]?.edits??[]) bytes.setUint32(4*q,color,true)
+    full.getContext('2d').putImageData(new ImageData(buf,128,128),0,0)
+    const ctx=zoom.getContext('2d')
+    ctx.clearRect(0,0,24,18)
+    ctx.drawImage(full,x,y,24,18,0,0,24,18)
+  }
+  $('time').value=i+1
+  $('frame').value=(i+1)+' / '+clip.frames.length
+  Array.from($('marks').children).forEach((b,k)=>b.setAttribute('aria-pressed',k===i))
+  $('note').textContent=f.ink?'两版沿用同一组位置。对比眼点和眉毛能否分开，以及头部的倾斜是否自然。':f.shared?'D 缺少整段可见证据，沿用 A。':'没有整段可用的位置，S 和 D 都沿用 A。'
+  const info=['未补偿投影，按画面左、右眼列出。','可见面积　'+f.area.map(v=>v.toFixed(4)).join(' / ')+' px²　　4×4 命中　'+f.samples.join(' / ')+'　　代表面格数　'+f.representative.join(' / ')]
+  for(const [variant,label] of [['shared','S'],['ink','D']]) if(f[variant]) {
+    const edges=f[variant].edges.filter(e=>e.brow)
+    info.push(label+'　'+(edges.length?edges.map(e=>e.eye+' → '+e.other+'　明度差 '+e.light.toFixed(3)).join('　'):'没有四邻贴眉'))
+  }
+  if(f.fixed?.some(q=>q!=null)) info.push('轮廓上的眼点保留原色。')
+  $('proof').replaceChildren(...info.map(t=>{const p=document.createElement('p');p.textContent=t;return p}))
+}
+function pause() {
+  cancelAnimationFrame(request)
+  request=null
+  $('play').textContent=index===23?'重播':'播放'
+}
+function seek(i) {
+  draw(Math.min(23,Math.max(0,i)))
+  elapsed=clip.frames.slice(0,index).reduce((s,f)=>s+f.durationUs,0)
+  pause()
+}
+function tick(now) {
+  elapsed+=Math.max(0,now-start)*1000*Number($('speed').value)
+  start=now
+  let t=elapsed,i=0
+  while(i<24&&t>=clip.frames[i].durationUs)t-=clip.frames[i++].durationUs
+  if(i===24){draw(23);pause();return}
+  if(index!==i)draw(i)
+  request=requestAnimationFrame(tick)
+}
+function toggle(){
+  if(request!=null){pause();return}
+  if(index===23)seek(0)
+  start=performance.now()
+  $('play').textContent='暂停'
+  request=requestAnimationFrame(tick)
+}
+for(let i=0;i<24;i++){
+  const b=document.createElement('button')
+  b.textContent=i+1
+  b.onclick=()=>seek(i)
+  $('marks').append(b)
+}
+for(const c of clips){
+  const b=document.createElement('button')
+  b.textContent=c.label+' · '+({HitRecieve:'受击',Wave:'挥手',Interact:'交互'}[c.clip])
+  b.onclick=()=>{
+    clip=c
+    for(const el of $('actors').children)el.setAttribute('aria-pressed',el===b)
+    frames=c.rgba.map(s=>Uint8ClampedArray.from(atob(s),ch=>ch.charCodeAt(0)))
+    const points=c.frames.flatMap(f=>f.anchors)
+    const center=k=>Math.floor((Math.min(...points.map(p=>p[k]))+Math.max(...points.map(p=>p[k])))/2)
+    x=center('x')-12
+    y=center('y')-9
+    $('events').replaceChildren()
+    for(const [sign,label] of [[1,'明度差增大'],[-1,'明度差缩小']]){
+      const pos=c.frames.findIndex(f=>f.ink?.edges.some((e,j)=>e.brow && sign*(Math.abs(e.light)-Math.abs(f.shared.edges[j].light))>0))
+      if(pos<0) continue
+      const jump=document.createElement('button')
+      jump.textContent=label+' · 第 '+(pos+1)+' 帧'
+      jump.onclick=()=>seek(pos)
+      $('events').append(jump)
+    }
+    seek(0)
+  }
+  $('actors').append(b)
+}
+$('back').onclick=()=>seek(index-1)
+$('next').onclick=()=>seek(index+1)
+$('time').oninput=e=>seek(+e.target.value-1)
+$('play').onclick=toggle
+window.onkeydown=e=>{
+  if(e.target.matches('select,input,summary,button'))return
+  if(e.code==='Space'){e.preventDefault();toggle()}
+  if(e.code==='ArrowLeft')seek(index-1)
+  if(e.code==='ArrowRight')seek(index+1)
+}
+$('actors').firstChild?.click()
+</script>
+</html>

@@ -171,3 +171,26 @@ test('the untargeted band scan finds a lost strip between equal-colored marks an
   }
   assert.ok(links > 0)
 })
+
+test('a common shift identifies new occlusion even with the target held in the same place', async () => {
+  const result = await traceJob('jobs/visibility.json')
+  assert.equal(result.selection, 'visibility')
+  assert.equal(result.visibility, '2/2/0')
+  assert.equal(result.asset, result.framing.sourceHash)
+  assert.equal(result.count, 24)
+  const removed = result.traces.filter((r) => r.aligned === 0)
+  assert.deepEqual(
+    removed.map((r) => r.frame),
+    [4, 6, 13, 14, 20],
+  )
+  assert.equal(result.traces[5].raw, 9)
+  for (const row of removed) {
+    assert.equal(row.together, 10)
+    assert.deepEqual(row.lostTo, [{ tag: '2/0/0', samples: 10 }])
+  }
+  const size = (items) => items.reduce((n, r) => n + r.samples, 0)
+  for (const row of result.traces) {
+    assert.equal(row.status, 'compared')
+    assert.equal(row.together - size(row.lostTo) + size(row.gainedFrom), row.aligned)
+  }
+})

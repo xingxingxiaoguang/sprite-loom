@@ -2,6 +2,7 @@ import { cacheRaster, depthEpsilon, snap, toneBand } from './raster.js'
 import { centerFirst, colorDistance, primitiveMap } from './resolve.js'
 import { hex, voteInspector } from './votes.js'
 import { bindColorGroups, groupVotes, summarizeGroups } from './color-groups.js'
+import { traceVisibility } from './visibility.js'
 import { traceBands } from './bands.js'
 import { fitRegions } from '../motion/rigid.js'
 
@@ -322,6 +323,13 @@ export function traceSurface(
   if (typeof votes !== 'boolean') throw Error('votes 应为 true 或 false')
   if (!['raw', 'aligned'].includes(space)) throw Error('space 只能是 raw 或 aligned')
   if (!['geometry', 'color'].includes(anchor)) throw Error('anchor 只能是 geometry 或 color')
+  if (points && typeof points === 'object' && !Array.isArray(points) && 'visibility' in points) {
+    if (Object.keys(points).length !== 1 || typeof points.visibility !== 'string' || !points.visibility)
+      throw Error('visibility 需要单个来源标识')
+    if (space !== 'aligned' || votes || colorGroups !== undefined || anchor !== 'geometry')
+      throw Error('visibility 需要 aligned，不接受选色、投票或色组选项')
+    return traceVisibility(cache, camera, fitRegions(cache, camera, n), n, S, points.visibility)
+  }
   if (points === 'bands') {
     if (space !== 'aligned' || votes || colorGroups !== undefined || anchor !== 'geometry')
       throw Error('bands 需要 aligned，不接受选色、投票或色组选项')

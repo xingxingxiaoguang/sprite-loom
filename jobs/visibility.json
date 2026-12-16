@@ -1,0 +1,22 @@
+{
+  "source": "library:womgl-scifi",
+  "clip": "HitRecieve",
+  "loop": false,
+  "size": 128,
+  "framing": {
+    "extent": 2.597767245481622,
+    "offset": [
+      -0.03042329123316518,
+      -0.9013843156474203,
+      -0.019388949387165032
+    ],
+    "yaw": -0.77,
+    "pitch": 0.09,
+    "size": 128,
+    "sourceHash": "1f7da2195a3078291f8212d8441615775ffec39e26f9f3aee87f0f6a525eaa0e"
+  },
+  "space": "aligned",
+  "points": {
+    "visibility": "2/2/0"
+  }
+}

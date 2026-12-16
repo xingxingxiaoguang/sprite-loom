@@ -56,6 +56,8 @@ export async function traceJob(file) {
   }
   if (options.model !== 'glb' && (job.sourceSeconds !== undefined || job.includeEnd !== undefined))
     throw Error('自定源时刻仅适用于 GLB 内置动画')
+  const visibility = points && Object.hasOwn(points, 'visibility')
+  if (visibility && (!asset || job.anchor !== undefined)) throw Error('visibility 需要 GLB，请省略 anchor')
   const bands = points === 'bands'
   if (bands && (!asset || job.anchor !== undefined))
     throw Error('bands 需要 GLB，起点取自可见子样本，请省略 anchor')
@@ -64,7 +66,7 @@ export async function traceJob(file) {
     frames,
     size,
     loop,
-    details: bands ? 'scan' : undefined,
+    details: bands || visibility ? 'scan' : undefined,
     traceSources: !!colorGroups || job.votes === true,
     includeEnd: job.includeEnd,
     sourceSeconds: job.sourceSeconds,
@@ -92,10 +94,11 @@ export async function traceJob(file) {
     frames,
     loop,
     space,
-    anchor: bands ? 'samples' : anchor,
+    anchor: bands || visibility ? 'samples' : anchor,
+    ...(visibility && { visibility: points.visibility }),
     ...(job.votes && { votes: true }),
     ...(colorGroups && { colorGroups }),
-    selection: typeof points === 'string' ? points : 'manual',
+    selection: visibility ? 'visibility' : typeof points === 'string' ? points : 'manual',
     count: traces.length,
     traces,
   }

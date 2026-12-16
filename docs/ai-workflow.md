@@ -144,6 +144,14 @@ echo '{"type":"redo"}' | npm run -s loom -- revise "$run/back" - "$run/again"
 
 用 `npm run -s loom -- bake jobs/hover.json assets/runs/hover` 烘焙六艘飞船。先看 `striker/sheet.png` 第 15–17 帧的金色面板和翼尖，再看挑战者号的舱盖与亮边。局部选色已在原始与稳定渲染中同时启用。`compare.png` 对比运动补偿及成品设置。用 `npm run test:library` 核对六艘飞船悬停、翻滚的[交付图集、闪回与显隐计数](measurements/area.md#日常回归)。单帧透明度跳变可另试 `edgeStrength`，不要用它调整机身内部颜色。
 
+### 检查运动补偿引起的遮挡
+
+运行 `npm run -s loom -- trace jobs/visibility.json` 查看星际巡逻员受击。第 6 帧右眼在原始投影中有 9 个可见样本，普通补偿后为 0，其他部件一起移动时有 10 个。此处的 `lostTo` 指向脸部。用[细节扫描](#细节权重)里的来源标识替换 `points` 中的 `{"visibility":"2/2/0"}`，可以检查其他小部件。仅支持无贴图 GLB，指定 `space: "aligned"`，省略 `anchor`、`votes`、`colorGroups`。复用工程时使用同一源、镜头、动作和源时刻。
+
+- `traces` 每帧一项。按投票前每格 4 × 4 的可见样本统计。看 `raw` 原始投影、`aligned` 初次运动补偿、`together` 整幅使用目标的共同屏幕偏移。后两者的目标投影位置和深度相同。`shift` 以目标像素为单位，右下为正。
+- 从整幅同移到普通补偿，`lostTo` 按新遮住目标的来源计数，`gainedFrom` 按让出位置的来源计数。两者可同时发生。目标顶点位移不一致时返回 `status: "mixed"`，只报告前两种计数，其余比较项为 `null`。
+- 这是[只读对照](measurements/visibility.md)，不含重拟合、人工选择或后续画风处理。样本恢复不能证明最终成品可辨，也不能直接授权覆盖其他部件。若样本仍在而像素粘连，再查分隔带与选色。
+
 ### 查看分隔带
 
 `npm run -s loom -- trace jobs/bands.json` 扫描正装女士整段出拳。也可提供无贴图 GLB、动作、`size`、`loop`、`space: "aligned"`、`points: "bands"`。复用工程时带上首向 `framing` 和同一时钟。省略 `anchor`、`votes` 和 `colorGroups`。与常规 trace 一样，不包含重拟合、手动决定与最终风格。查询不改图。

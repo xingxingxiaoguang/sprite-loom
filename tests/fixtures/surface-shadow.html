@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:," />
+  <title>SpriteLoom · 三维投影对照</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #1b2a2c;
+      background: #f6f6f2;
+      font:
+        14px/1.55 system-ui,
+        sans-serif;
+    }
+    main {
+      max-width: 1080px;
+      padding: 32px 24px;
+      margin: auto;
+    }
+    header,
+    .toolbar,
+    .controls,
+    .tabs {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    header {
+      justify-content: space-between;
+      margin-bottom: 24px;
+    }
+    small {
+      font:
+        600 11px/1.8 ui-monospace,
+        monospace;
+      letter-spacing: 1.5px;
+      color: #38746a;
+    }
+    h1 {
+      font-size: 25px;
+      letter-spacing: 0.2px;
+      margin: 2px 0 0;
+    }
+    button,
+    select {
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      border: 1px solid #ccd4cf;
+      border-radius: 7px;
+      background: white;
+      padding: 6px 13px;
+      min-height: 36px;
+    }
+    button:hover,
+    select:hover {
+      border-color: #257060;
+    }
+    button[aria-pressed='true'],
+    #play {
+      background: #165d52;
+      border-color: #165d52;
+      color: white;
+    }
+    .toolbar {
+      justify-content: space-between;
+      margin: 0 0 16px;
+    }
+    .controls {
+      margin: 16px 0 10px;
+    }
+    input {
+      flex: 1;
+      accent-color: #165d52;
+      min-width: 85px;
+      cursor: pointer;
+    }
+    #at {
+      font:
+        13px ui-monospace,
+        monospace;
+    }
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1px;
+      background: #ccd4cf;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid #ccd4cf;
+    }
+    .board.grid {
+      grid-template-columns: 1.25fr repeat(3, minmax(0, 1fr));
+    }
+    .board > div {
+      background: white;
+      padding: 12px 0;
+      text-align: center;
+      font-weight: 600;
+      font-size: 13px;
+    }
+    b {
+      display: inline-block;
+      font:
+        600 12px ui-monospace,
+        monospace;
+      color: #337365;
+      margin-right: 8px;
+    }
+    .stage {
+      background: #e1e6ec !important;
+      display: grid;
+      place-items: center;
+      min-height: 108px;
+      gap: 10px;
+    }
+    .dark .stage {
+      background: #202733 !important;
+    }
+    canvas {
+      display: block;
+      image-rendering: pixelated;
+      max-width: 100%;
+      height: auto;
+    }
+    .jump {
+      text-align: left;
+      border: 0;
+      border-radius: 0;
+      font-weight: 600;
+      padding: 14px 18px;
+    }
+    .jump:hover {
+      background: #e7f4f0;
+    }
+    span {
+      display: block;
+      font-weight: 400;
+      color: #5b696b;
+      font-size: 12px;
+      margin-top: 3px;
+    }
+    p {
+      color: #546366;
+      font-size: 13px;
+      margin: 8px 0;
+    }
+    details {
+      border-top: 1px solid #ccd4cf;
+      margin-top: 22px;
+      padding-top: 14px;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    [hidden] {
+      display: none;
+    }
+    @media (max-width: 660px) {
+      main {
+        padding: 16px 8px;
+      }
+      .jump {
+        padding: 6px;
+      }
+      .board > div,
+      button,
+      select {
+        font-size: 12px;
+      }
+      b {
+        display: block;
+        margin: auto;
+      }
+      .board.grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <div>
+        <small>SPRITELOOM &nbsp; / &nbsp; LIGHT STUDY</small>
+        <h1>三维遮光与像素色块</h1>
+      </div>
+      <div class="tabs"><button id="all">整组原尺寸</button><button id="one">单段放大</button></div>
+    </header>
+    <div class="toolbar">
+      <div class="tabs">
+        <select id="which" aria-label="动作"></select>
+        <select id="versions" aria-label="对比版本">
+          <option value="fill">A / C / D · 阴影强度</option>
+          <option value="cut">A / B / C · 成片选色</option>
+        </select>
+        <button id="diff" aria-pressed="false">标出改色</button
+        ><button id="dark" aria-pressed="false">深色背景</button>
+      </div>
+      <select id="speed" aria-label="播放速度">
+        <option value="1">原速</option>
+        <option value=".5">半速</option>
+        <option value=".25">四分之一速</option>
+      </select>
+    </div>
+    <section class="board" id="board"></section>
+    <div class="controls">
+      <button id="play">暂停</button><button id="prev" aria-label="上一帧">←</button
+      ><button id="next" aria-label="下一帧">→</button>
+      <input id="scrub" type="range" min="0" max="23" step="1" value="0" aria-label="逐帧" /><output
+        id="at"
+      ></output>
+    </div>
+    <p id="hint"></p>
+    <details>
+      <summary>如何判断画面变化</summary>
+      <p>
+        A 直接读回游戏图集。B 在原有色板上把超过半数贡献点被遮光的格子压低一档。C
+        使用同一批光线，把相邻颜色及前后帧的对应关系一起考虑。D 保留 C
+        的位置，只取原色与阴影色的中间色。所有版本保留原始的透明轮廓与构图。
+      </p>
+      <p>
+        可重点观察摆臂经过躯干时的层次、帽檐或护甲下的暗部、四足前后腿的交替，以及机翼翻滚时亮面的连续性。橘色表示相对
+        A 改动的位置。单次动作结束后会重新播放，求解时不连接首尾。
+      </p>
+    </details>
+  </main>
+  <script>
+    const { custom, clips } = __STUDY__
+    const el = (id) => document.getElementById(id)
+    const n = 64
+    let variants
+    let selected = 0,
+      group = !custom,
+      second = false,
+      playing = true,
+      elapsed = 0,
+      then = performance.now(),
+      rows = []
+    function button(id, v) {
+      el(id).setAttribute('aria-pressed', v)
+    }
+    function toggle(id) {
+      button(id, el(id).getAttribute('aria-pressed') !== 'true')
+    }
+    function reset() {
+      elapsed = 0
+      then = performance.now()
+      build()
+    }
+    function fillSelect() {
+      el('which').replaceChildren()
+      const labels = group
+        ? ['第一组 · 行走与悬停', '第二组 · 出拳、奔跑与翻滚']
+        : clips.map((c) => c.label + ' · ' + c.motion)
+      labels.forEach((label, i) => el('which').add(new Option(label, i)))
+      el('which').value = group ? +second : selected
+    }
+    function openClip(index) {
+      selected = index
+      second = !!(index % 2)
+      group = false
+      reset()
+    }
+    function build() {
+      fillSelect()
+      button('all', group)
+      button('one', !group)
+      const board = el('board')
+      board.classList.toggle('grid', group)
+      const fill = el('versions').value === 'fill'
+      variants = fill ? ['base', 'joint', 'half'] : ['base', 'local', 'joint']
+      board.innerHTML =
+        (group ? '<div>64 × 64</div>' : '') +
+        '<div><b>A</b>原版</div>' +
+        (fill
+          ? '<div><b>C</b>整段选色 · 一档</div><div><b>D</b>整段选色 · 半档</div>'
+          : '<div><b>B</b>逐格遮光</div><div><b>C</b>整段选色</div>')
+      rows = []
+      for (const [i, clip] of clips.entries()) {
+        if (group ? i % 2 !== +second : i !== selected) continue
+        let status
+        if (group) {
+          const jump = document.createElement('button')
+          jump.className = 'jump'
+          jump.textContent = clip.label + ' ↗'
+          status = document.createElement('span')
+          jump.append(status)
+          jump.onclick = () => openClip(i)
+          board.append(jump)
+        }
+        const stages = variants.map(() => {
+          const stage = document.createElement('div')
+          stage.className = 'stage'
+          board.append(stage)
+          return (group ? [1] : [5, 1]).map((z) => {
+            const canvas = document.createElement('canvas')
+            canvas.width = canvas.height = n
+            canvas.style.width = z * n + 'px'
+            stage.append(canvas)
+            return canvas.getContext('2d')
+          })
+        })
+        const images = clip.rgba.map((str) => Uint8ClampedArray.from(atob(str), (v) => v.charCodeAt(0)))
+        rows.push({ clip, images, stages, status })
+      }
+      for (const name of ['prev', 'next', 'scrub', 'at']) el(name).hidden = group
+      el('hint').textContent = group
+        ? '各段按原时间表同步对照。点击左侧名称放大，切换上方分组可查看另外四段。'
+        : '上方放大查看，下方保留 64 × 64 原图。空格播放或暂停，左右方向键逐帧。'
+      draw()
+    }
+    function draw() {
+      for (const row of rows) {
+        const { clip, images, stages, status } = row
+        const { durationUs, endsUs } = clip.timeline
+        const t = endsUs.findIndex((v) => v > elapsed % durationUs)
+        if (t === row.last) continue
+        row.last = t
+        if (status) status.textContent = clip.motion + ' · ' + (t + 1) + '/24'
+        else {
+          el('scrub').value = t
+          el('at').textContent = String(t + 1).padStart(2, '0') + ' / 24'
+        }
+        for (const [i, v] of variants.entries()) {
+          const pixels = images[t].slice()
+          for (const [q, c] of clip.edits[t][v] ?? []) {
+            const value = el('diff').getAttribute('aria-pressed') === 'true' ? 0xff356aff : c
+            pixels.set([value & 255, (value >>> 8) & 255, (value >>> 16) & 255, 255], 4 * q)
+          }
+          const image = new ImageData(pixels, n, n)
+          for (const ctx of stages[i]) ctx.putImageData(image, 0, 0)
+        }
+      }
+    }
+    function play(v) {
+      playing = v
+      el('play').textContent = v ? '暂停' : '播放'
+      then = performance.now()
+    }
+    function seek(t) {
+      play(false)
+      t = Math.min(23, Math.max(0, t))
+      elapsed = t ? clips[selected].timeline.endsUs[t - 1] : 0
+      draw()
+    }
+    function tick(now) {
+      if (playing) {
+        elapsed += Math.max(0, now - then) * 1000 * Number(el('speed').value)
+        draw()
+      }
+      then = now
+      requestAnimationFrame(tick)
+    }
+    el('all').onclick = () => {
+      group = true
+      reset()
+    }
+    el('one').onclick = () => openClip(selected)
+    el('which').onchange = (e) => {
+      const i = Number(e.target.value)
+      if (group) {
+        second = !!i
+        selected = selected - (selected % 2) + i
+        reset()
+      } else openClip(i)
+    }
+    el('versions').onchange = build
+    el('diff').onclick = () => {
+      toggle('diff')
+      for (const r of rows) r.last = null
+      draw()
+    }
+    el('dark').onclick = () => {
+      toggle('dark')
+      el('board').classList.toggle('dark')
+    }
+    el('play').onclick = () => play(!playing)
+    el('prev').onclick = () => seek(rows[0].last - 1)
+    el('next').onclick = () => seek(rows[0].last + 1)
+    el('scrub').oninput = (e) => seek(Number(e.target.value))
+    document.addEventListener('keydown', (e) => {
+      if (['INPUT', 'SELECT'].includes(e.target.tagName)) return
+      if (e.key === ' ') {
+        e.preventDefault()
+        play(!playing)
+      }
+      if (!group && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+        e.preventDefault()
+        seek(rows[0].last + (e.key === 'ArrowLeft' ? -1 : 1))
+      }
+    })
+    if (custom) {
+      el('all').hidden = true
+      el('one').hidden = true
+    }
+    build()
+    requestAnimationFrame(tick)
+  </script>
+</html>

@@ -159,6 +159,38 @@
       cursor: pointer;
       font-weight: 600;
     }
+    #phase .tabs {
+      margin: 12px 0;
+    }
+    #phase select {
+      max-width: 100%;
+    }
+    #crops .stage {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    #crops span {
+      position: relative;
+      width: min(46%, 132px);
+      margin: 0;
+    }
+    #crops canvas {
+      width: 100%;
+    }
+    #crops span::after {
+      content: '';
+      position: absolute;
+      inset: 45.4545%;
+      outline: 1px solid #ff6635;
+      box-shadow: 0 0 0 2px white;
+    }
+    @media (max-width: 620px) {
+      #crops span {
+        width: 92%;
+      }
+    }
     [hidden] {
       display: none;
     }
@@ -228,36 +260,152 @@
         A 改动的位置。单次动作结束后会重新播放，求解时不连接首尾。
       </p>
     </details>
+    <details hidden id="phase">
+      <summary>固定姿态微移 · 查看新增跳色</summary>
+      <div class="tabs">
+        <select id="spot" aria-label="微移位置"></select>
+        <button id="advance">下一处</button>
+      </div>
+      <p>
+        首帧只移动相机采样位置。每组依次展示原位、微移后的 11 × 11 局部。橙框标出同一屏幕位置，数字为 RGB
+        单通道最大变化。
+      </p>
+      <section class="board" id="crops"></section>
+    </details>
   </main>
   <script>
     const { custom, clips, name: studyName } = __STUDY__
+    const regions = studyName === 'surface-regions'
     const tones = studyName === 'tone-selection'
     const el = (id) => document.getElementById(id)
-    const comparisons = tones
+    const comparisons = regions
       ? [
           [
-            ['span', 'D', '保护转光及相邻帧'],
-            ['run', 'E', '保持连续同色'],
+            ['pre', 'C', '投票前归并'],
+            ['shared', 'E', '动作共用'],
           ],
           [
-            ['guarded', 'C', '保护转光'],
-            ['span', 'D', '保护转光及相邻帧'],
+            ['late', 'F', '投票后归并＋保护'],
+            ['shared', 'E', '投票前归并＋保护'],
           ],
           [
-            ['blind', 'B', '联合选色'],
-            ['guarded', 'C', '保护转光'],
+            ['safe', 'D', '逐段保护'],
+            ['shared', 'E', '动作共用'],
+          ],
+          [
+            ['pre', 'C', '投票前归并'],
+            ['safe', 'D', '保护邻接对比'],
+          ],
+          [
+            ['post', 'B', '投票后归并'],
+            ['pre', 'C', '投票前归并'],
           ],
         ]
-      : [
-          [
-            ['joint', 'C', '整段选色 · 一档'],
-            ['half', 'D', '整段选色 · 半档'],
-          ],
-          [
-            ['local', 'B', '逐格遮光'],
-            ['joint', 'C', '整段选色'],
-          ],
-        ]
+      : tones
+        ? [
+            [
+              ['span', 'D', '保护转光及相邻帧'],
+              ['run', 'E', '保持连续同色'],
+            ],
+            [
+              ['guarded', 'C', '保护转光'],
+              ['span', 'D', '保护转光及相邻帧'],
+            ],
+            [
+              ['blind', 'B', '联合选色'],
+              ['guarded', 'C', '保护转光'],
+            ],
+          ]
+        : [
+            [
+              ['joint', 'C', '整段选色 · 一档'],
+              ['half', 'D', '整段选色 · 半档'],
+            ],
+            [
+              ['local', 'B', '逐格遮光'],
+              ['joint', 'C', '整段选色'],
+            ],
+          ]
+    if (regions) {
+      document.querySelector('h1').textContent = '表面色块与像素选色'
+      document.querySelector('small').textContent = 'SPRITELOOM  /  SURFACE STUDY'
+      document.title = 'SpriteLoom · 表面色块对照'
+      el('versions').replaceChildren(
+        new Option('A / C / E · 整体效果', 'shared'),
+        new Option('A / F / E · 同条件对比', 'matched'),
+        new Option('A / D / E · 换动作', 'switch'),
+        new Option('A / C / D · 对比保护', 'safe'),
+        new Option('A / B / C · 归并顺序', 'order'),
+      )
+      document.querySelector('details p').textContent =
+        'A 直接读取原图集。B 沿用原来胜出的像素，在三维表面的连通区域内统一底色。C 先让同一区域的可见样本使用相同底色，再决定每格颜色。D 在 C 的基础上，整段统一撤回破坏相邻对比的换色。E 让同一模型的所有入选动作共用换色决定。F 把相同的共用保护应用到 B，便于单独比较归并顺序。各版保留原有光照档、构图和透明轮廓。'
+      document.querySelector('details p:last-child').textContent =
+        '点击名称查看放大动画，检查帽带、金边、薄片和转光。打开改色标记可查看与 A 的差异，单次动作播完后会自动重播。'
+      const examples = clips.flatMap((c) =>
+        c.examples.map((e) => ({ ...e, title: c.label + ' · ' + c.motion })),
+      )
+      const phase = el('phase'),
+        spot = el('spot')
+      phase.hidden = !examples.length
+      for (const [i, { title, x, y, dx, dy }] of examples.entries()) {
+        const direction = dx > 0 ? '右' : dx < 0 ? '左' : dy > 0 ? '下' : '上'
+        spot.add(
+          new Option(
+            i +
+              1 +
+              ' / ' +
+              examples.length +
+              '　' +
+              title +
+              '　(' +
+              x +
+              ', ' +
+              y +
+              ')　' +
+              direction +
+              '移 ⅛ 格',
+            i,
+          ),
+        )
+      }
+      function showExample() {
+        const board = el('crops')
+        const labels = ['A 原版', 'F 投票后归并', 'E 投票前归并']
+        const { pairs } = examples[spot.selectedIndex]
+        board.replaceChildren()
+        for (const [i, [delta]] of pairs.entries()) {
+          const title = document.createElement('div')
+          title.textContent = labels[i] + '　Δ ' + delta
+          board.append(title)
+        }
+        for (const [, before, after] of pairs) {
+          const stage = document.createElement('div')
+          stage.className = 'stage'
+          for (const src of [before, after]) {
+            const box = document.createElement('span')
+            const canvas = document.createElement('canvas')
+            canvas.width = canvas.height = 11
+            const data = Uint8ClampedArray.from(atob(src), (v) => v.charCodeAt(0))
+            canvas.getContext('2d').putImageData(new ImageData(data, 11, 11), 0, 0)
+            box.append(canvas)
+            stage.append(box)
+          }
+          board.append(stage)
+        }
+      }
+      phase.ontoggle = () => {
+        if (phase.open) {
+          play(false)
+          showExample()
+        } else el('crops').replaceChildren()
+      }
+      spot.onchange = showExample
+      el('advance').onclick = () => {
+        spot.selectedIndex = (spot.selectedIndex + 1) % examples.length
+        showExample()
+      }
+      if (examples.length && location.hash === '#phase') phase.open = true
+    }
     if (tones) {
       document.querySelector('h1').textContent = '原色板上的跨帧选色'
       document.querySelector('small').textContent = 'SPRITELOOM  /  TONE STUDY'
@@ -352,11 +500,11 @@
         rows.push({ clip, images, stages, status })
       }
       for (const name of ['prev', 'next', 'scrub', 'at']) el(name).hidden = group
-      el('change').hidden = group || !tones
+      el('change').hidden = group || (!tones && !regions)
       el('hint').textContent = group
-        ? '各段按原时间表同步对照。点击左侧名称放大，切换上方分组可查看另外四段。'
+        ? '各段按原时间表同步对照。点击左侧名称放大，切换上方分组可查看另一组动作。'
         : '上方放大查看，下方保留 64 × 64 原图。空格播放或暂停，左右方向键逐帧。'
-      if (!group && tones) {
+      if (!group && (tones || regions)) {
         const { edits } = clips[selected]
         const changed = (k) => edits.filter((e) => e[k].length).length
         el('change').disabled = !changed(variants[2]) && !changed(variants[1])

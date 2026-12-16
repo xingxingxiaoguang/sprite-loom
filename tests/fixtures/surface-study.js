@@ -68,11 +68,12 @@ export async function study(id, clip, pack, evidence, analyze) {
     })
   }
 
-  const { edits, report, solveMs } = analyze({
+  const { edits, report, solveMs, pending } = analyze({
     id,
     clip,
     opaque,
     sampled,
+    collect,
     frames,
     images,
     cache,
@@ -85,6 +86,7 @@ export async function study(id, clip, pack, evidence, analyze) {
   console.log(id, clip, Math.round(probeMs), Math.round(solveMs))
   return {
     report,
+    pending,
     view: {
       id,
       clip,
@@ -136,7 +138,7 @@ function deliver(root, id, pack, clips, variant) {
   }
 }
 
-export async function runStudy({ name, variant, pilot, holdout, validation, evidence, analyze }) {
+export async function runStudy({ name, variant, pilot, holdout, validation, evidence, analyze, finish }) {
   const group = process.argv[2] ?? 'pilot'
   const sets = validation ? { pilot, holdout, validation } : { pilot, holdout }
   const custom = /^library:[a-z0-9_-]+$/i.test(group)
@@ -157,12 +159,13 @@ export async function runStudy({ name, variant, pilot, holdout, validation, evid
   for (const [id, ...clips] of cases) {
     const file = library + id
     const pack = readActionData(JSON.parse(readFileSync(file + '.json')), readFileSync(file + '.png'))
-    for (const clip of clips) {
-      const { report, view } = await study(id, clip, pack, evidence, analyze)
-      reports.push(report)
-      views.push(view)
-    }
-    deliver(root, id, pack, views.slice(-clips.length), variant)
+    const results = []
+    for (const clip of clips) results.push(await study(id, clip, pack, evidence, analyze))
+    finish?.(results, n)
+    const bundle = results.map(({ view }) => view)
+    reports.push(...results.map(({ report }) => report))
+    views.push(...bundle)
+    deliver(root, id, pack, bundle, variant)
   }
   writeFileSync(root + '/stats.json', JSON.stringify(reports, null, 2))
   const template = readFileSync(new URL('./surface-study.html', import.meta.url), 'utf8')

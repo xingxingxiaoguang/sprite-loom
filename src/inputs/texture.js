@@ -87,22 +87,31 @@ export function textureSampler(geometry, material) {
     const y = texel(coords[a + 1] * r + coords[b + 1] * u + coords[c + 1] * w, map.wrapT, height)
     return (y * width + x) * stride
   }
-  function sample(a, b, c, r, u, w, tone) {
-    const k = address(a, b, c, r, u, w),
-      p = tone * 768
+  function shade(k, tone) {
+    const p = tone * 768
     return (
       table[p + data[k]] |
       table[p + 256 + data[stride < 3 ? k : k + 1]] |
       table[p + 512 + data[stride < 3 ? k : k + 2]]
     )
   }
+  function sample(a, b, c, r, u, w, tone) {
+    return shade(address(a, b, c, r, u, w), tone)
+  }
+  function pigment(k) {
+    return stride < 3 ? data[k] * 0x010101 : (data[k] << 16) | (data[k + 1] << 8) | data[k + 2]
+  }
   // Only read by local traces. Never infer the source by inverting the
   // quantized, lit color. Grayscale and gray-alpha use the first channel.
   sample.size = [width, height]
+  // Read-only surface studies use the same UV transform and material ramp.
+  sample.uvAt = (vertex) => [coords[2 * vertex] * width, coords[2 * vertex + 1] * height]
+  sample.pigmentAt = (index) => pigment(index * stride)
+  sample.shadeAt = (index, band) => shade(index * stride, band) >>> 0
   sample.texel = (a, b, c, r, u, w) => address(a, b, c, r, u, w) / stride
   sample.source = (a, b, c, r, u, w) => {
     const k = address(a, b, c, r, u, w)
-    const rgb = stride < 3 ? data[k] * 0x010101 : (data[k] << 16) | (data[k + 1] << 8) | data[k + 2]
+    const rgb = pigment(k)
     const index = k / stride
     return { color: '#' + rgb.toString(16).padStart(6, '0'), x: index % width, y: Math.floor(index / width) }
   }

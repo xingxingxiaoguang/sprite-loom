@@ -105,3 +105,25 @@ export function comparePairs(samples, rows, n) {
     }
   }
 }
+
+export function sharedBias({ shared, target }, n) {
+  const [p, q] = shared.cells
+  return [(q % n) - (p % n) - target[0], Math.floor(q / n) - Math.floor(p / n) - target[1]]
+}
+
+// Replay only the selected relation and step rule. Count touches on
+// complete paths, never feed brow positions into the original ranking.
+export function gapEvidence(run, bias, center, touches) {
+  const poses = run.map((r, i) => {
+    const options = pairOptions(r)
+      .options.both.filter((c) => c.bias[0] === bias[0] && c.bias[1] === bias[1])
+      .map(({ pair }) => ({ pair, cost: Number(touches(pair, i)) }))
+    return { ...r, options }
+  })
+  const candidates = (r) => r.options
+  const path = followEyes(poses, { positionFirst: true, center, candidates })
+  if (!path) throw new Error('Selected eye relation is unreachable')
+  const blocked = poses.flatMap((r, i) => (r.options.every((p) => p.cost) ? [i] : []))
+  const minimum = path.filter(touches).length
+  return { blocked, minimum }
+}

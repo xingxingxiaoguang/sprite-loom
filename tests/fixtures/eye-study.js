@@ -21,7 +21,7 @@ import {
   motionEvidence,
   phaseConflict,
 } from './eye-pairs.js'
-import { variants as elasticVariants, comparePairs } from './eye-elastic.js'
+import { variants as elasticVariants, comparePairs, gapEvidence, sharedBias } from './eye-elastic.js'
 import { contactPass } from './contact.js'
 import { contrast } from './structure.js'
 import { hex } from '../../src/pipeline/render/votes.js'
@@ -245,6 +245,12 @@ function verifyCenter(last, row, key) {
   else row[key].steps = steps
 }
 
+function nextToBrow(q, brows) {
+  return brows.some(
+    (p) => Math.abs((p % n) - (q % n)) + Math.abs(Math.floor(p / n) - Math.floor(q / n)) === 1,
+  )
+}
+
 function checkElastic(row, key) {
   const draw = row[key]
   const [p, q] = draw.cells
@@ -370,6 +376,7 @@ async function measure(job, tags, action, pack) {
     const phase = pairPhase(old.slice(start, end), n)
     phase?.path.forEach((v, i) => (rows[start + i].single = v.mark))
   }
+  const originalBrows = []
   for (const [t, r] of rows.entries()) {
     r.winners = sources[t]
     r.target = eyeVector(r.anchors)
@@ -395,10 +402,8 @@ async function measure(job, tags, action, pack) {
         if (key === 'single') continue
         if (limitedInk) {
           // Brow labels belong to this post-hoc audit only. They are never passed to the three-tag solver.
-          const brows = eyeWinners(obs, primitive, tags[2], tags[3]).flat()
-          const adjacent = (p, q) =>
-            Math.abs((p % n) - (q % n)) + Math.abs(Math.floor(p / n) - Math.floor(q / n)) === 1
-          const touching = draw.cells.some((p) => brows.some((q) => adjacent(p, q)))
+          const brows = (originalBrows[t] ??= eyeWinners(obs, primitive, tags[2], tags[3]).flat())
+          const touching = draw.cells.some((p) => nextToBrow(p, brows))
           if (path) r[key + 'Touching'] = touching
           else r.scope.touching = touching
           assert.ok(draw.cells.every((p) => !brows.includes(p)))
@@ -421,16 +426,8 @@ async function measure(job, tags, action, pack) {
         if (extra.includes(key)) {
           checkElastic(r, key)
           if (r.center) continue
-          if (key === 'shared' && rows[t - 1]?.shared) {
-            const last = rows[t - 1]
-            const offset = ({
-              shared: {
-                cells: [p, q],
-              },
-              target,
-            }) => [(q % n) - (p % n) - target[0], Math.floor(q / n) - Math.floor(p / n) - target[1]]
-            assert.deepEqual(offset(r), offset(last))
-          }
+          if (key === 'shared' && rows[t - 1]?.shared)
+            assert.deepEqual(sharedBias(r, n), sharedBias(rows[t - 1], n))
         }
         if (((key === 'center' && !r.position) || draw.via === 'center') && rows[t - 1]?.[key]) {
           verifyCenter(rows[t - 1], r, key)
@@ -463,6 +460,15 @@ async function measure(job, tags, action, pack) {
   if (outline)
     for (const { start, end } of visibleRuns(limited, (r) => r.choices)) {
       const run = limited.slice(start, end)
+      const row = rows[start]
+      if (row.shared?.via) {
+        const touches = (pair, i) => pair.some((p) => nextToBrow(p.y * n + p.x, originalBrows[start + i]))
+        const evidence = gapEvidence(run, sharedBias(row, n), row.shared.via === 'center', touches)
+        const actual = rows.slice(start, end).filter((r) => r.sharedTouching).length
+        assert.ok(evidence.blocked.length <= evidence.minimum && evidence.minimum <= actual)
+        row.gap = { actual, minimum: evidence.minimum, blocked: evidence.blocked.map((i) => i + start + 1) }
+        console.log('brow gap', start + 1, end, JSON.stringify(row.gap))
+      }
       const set = phaseConflict(run)
       if (set) {
         const evidence = motionEvidence(run)

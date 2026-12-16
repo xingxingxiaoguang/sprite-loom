@@ -1,4 +1,4 @@
-import { pairOptions, comparePairs } from '../fixtures/eye-elastic.js'
+import { pairOptions, comparePairs, gapEvidence } from '../fixtures/eye-elastic.js'
 import {
   stepTrace,
   centerEvidence,
@@ -623,4 +623,23 @@ test('a shared bias moves with a changing eye vector but rejects a transient til
   assert.ok(turn.every((r) => r.both && !r.shared))
   const crossing = solve([pose(3.9, -0.2, [-1]), pose(4, 0, [0])])
   assert.ok(crossing.every((r) => r.both && !r.shared))
+})
+
+test('a one-row gap may exist in every pose without a single continuous clear path', () => {
+  const poses = [liftingPose(3), liftingPose(3)]
+  // The projected pair is stationary. A change of row would violate either step rule.
+  for (const center of [false, true]) {
+    assert.deepEqual(
+      gapEvidence(poses, [0, 0], center, ([p], i) => p.y === 2 + i),
+      { blocked: [], minimum: 1 },
+    )
+    assert.deepEqual(
+      gapEvidence(poses, [0, 0], center, (_, i) => i === 1),
+      { blocked: [1], minimum: 1 },
+    )
+    assert.deepEqual(
+      gapEvidence(poses, [0, 0], center, ([p]) => p.y === 2),
+      { blocked: [], minimum: 0 },
+    )
+  }
 })

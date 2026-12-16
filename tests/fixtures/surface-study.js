@@ -73,6 +73,10 @@ export async function study(id, clip, pack, evidence, analyze) {
     clip,
     opaque,
     sampled,
+    poseAt(t) {
+      const i = ordinary?.good.indexOf(t) ?? -1
+      return i < 0 ? { cache, fit, t } : { cache: ordinary.normal, fit: ordinary.fit, t: i }
+    },
     collect,
     frames,
     images,

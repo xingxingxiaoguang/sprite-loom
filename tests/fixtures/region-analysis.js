@@ -20,6 +20,10 @@ export function outputs(frame, original) {
       row[key][q] = c
     }
   }
+  if (frame.support) {
+    row.support = frame.support
+    row.litBatch = frame.litBatch
+  }
   return row
 }
 export function metric(rows, key, n, loop) {
@@ -111,26 +115,33 @@ export function metric(rows, key, n, loop) {
 }
 // Keep only the color buffers for the phase probe. No camera offsets enter
 // the graph, and we can release all geometry before reading the next clip.
-export function perturb(cache, world, fit, n, collect, row) {
+export function perturb(cache, world, fit, n, collect, row, t = 0, diagonal = false) {
   const probes = []
-  for (const [dx, dy] of [
-    [0, 0],
-    [1, 0],
-    [-1, 0],
-    [0, 1],
-    [0, -1],
-  ]) {
+  const offsets = diagonal
+    ? [
+        [0.5, 0.5],
+        [-0.5, 0.5],
+        [0.5, -0.5],
+        [-0.5, -0.5],
+      ]
+    : [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ]
+  for (const [dx, dy] of [[0, 0], ...offsets]) {
     const camera = world.camera.clone()
     camera.projectionMatrix.elements[12] += dx / (4 * n)
     camera.projectionMatrix.elements[13] -= dy / (4 * n)
     const pass = cacheRaster(cache, fit, camera, n, 4)
-    pass.project(0)
+    pass.project(t)
     pass.raster(true, (v) => {
       const { cover, color } = v.automatic
       const base = color.map((c, q) => (cover[q] >= 0.5 ? c : 0))
-      const shifted = outputs(collect(0, v), base)
+      const shifted = outputs(collect(t, v), base)
       if (!dx && !dy) {
-        for (const k of ['base', 'post', 'pre']) assert.deepEqual(shifted[k], row[k])
+        for (const k of Object.keys(shifted)) assert.deepEqual(shifted[k], row[k])
       } else probes.push({ dx, dy, shifted })
     })
   }
@@ -141,4 +152,26 @@ export function apply(row, key, guard) {
   row[key] = row.base.slice()
   for (const [q, c] of edits) row[key][q] = c
   return edits
+}
+
+// Small unfiltered crops only. The viewer marks the center with a CSS
+// outline so it cannot affect any color on either side of the comparison.
+export function examples(row, probes, samples, n, variants = ['base', 'late', 'shared']) {
+  return samples.map(({ dx, dy, x, y }) => {
+    const { shifted } = probes.find((p) => p.dx === dx && p.dy === dy)
+    function crop(pixels) {
+      const data = Buffer.alloc(11 * 11 * 4)
+      for (let i = 0; i < 121; i++) {
+        const a = x + (i % 11) - 5,
+          b = y + Math.floor(i / 11) - 5
+        if (a >= 0 && a < n && b >= 0 && b < n) data.writeUInt32LE(pixels[b * n + a], 4 * i)
+      }
+      return data.toString('base64')
+    }
+    const pairs = variants.map((key) => {
+      const q = y * n + x
+      return [colorDistance(row[key][q], shifted[key][q]), crop(row[key]), crop(shifted[key])]
+    })
+    return { dx, dy, x, y, pairs }
+  })
 }

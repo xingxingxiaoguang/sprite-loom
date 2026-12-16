@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { colorDistance } from '../../src/pipeline/render/resolve.js'
-import { pilot, holdout, outputs, metric, perturb, apply } from './region-analysis.js'
+import { pilot, holdout, outputs, metric, perturb, apply, examples } from './region-analysis.js'
 import { runStudy } from './surface-study.js'
 import { regionContrast } from './region-contrast.js'
 import { regionEvidence } from './region-votes.js'
@@ -53,28 +53,6 @@ function analyze({ id, clip, n, world, cache, fit, collect, frames, images, opaq
     edits: frames.map((f) => f.edits),
     pending: { rows, probes, loop: timeline.loop },
   }
-}
-
-// Small unfiltered crops only. The viewer marks the center with a CSS
-// outline so it cannot affect any color on either side of the comparison.
-function examples(row, probes, samples, n) {
-  return samples.map(({ dx, dy, x, y }) => {
-    const { shifted } = probes.find((p) => p.dx === dx && p.dy === dy)
-    function crop(pixels) {
-      const data = Buffer.alloc(11 * 11 * 4)
-      for (let i = 0; i < 121; i++) {
-        const a = x + (i % 11) - 5,
-          b = y + Math.floor(i / 11) - 5
-        if (a >= 0 && a < n && b >= 0 && b < n) data.writeUInt32LE(pixels[b * n + a], 4 * i)
-      }
-      return data.toString('base64')
-    }
-    const pairs = ['base', 'late', 'shared'].map((key) => {
-      const q = y * n + x
-      return [colorDistance(row[key][q], shifted[key][q]), crop(row[key]), crop(shifted[key])]
-    })
-    return { dx, dy, x, y, pairs }
-  })
 }
 
 function finish(results, n) {

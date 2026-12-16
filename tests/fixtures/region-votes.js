@@ -4,15 +4,17 @@ import { regionAtlas } from './region-atlas.js'
 
 // Replay identical depth-tested slots and primitive ownership at the exact
 // production density. The alternate vote cannot add coverage or a light band.
-export function regionEvidence(cache, camera, n) {
+export function regionEvidence(cache, camera, n, refine) {
   const start = performance.now()
-  const atlas = regionAtlas(cache)
+  const atlas = regionAtlas(cache, refine)
   const mapMs = performance.now() - start
   const { primitive, textured } = primitiveMap(cache)
   const orders = new Map([4, 8, 16].map((s) => [s, centerFirst(n, s)]))
   const raw = new Uint32Array(256),
     mapped = new Uint32Array(256),
     bands = new Uint8Array(256)
+  const zones = refine ? new Float64Array(256) : null
+  const alternatives = refine ? ['center', 'small'].map((key) => ({ key, colors: new Uint32Array(256) })) : []
   const choose = colorVote(256),
     indices = Uint16Array.from({ length: 256 }, (_, i) => i)
   function collect(t, views, observe) {
@@ -20,7 +22,13 @@ export function regionEvidence(cache, camera, n) {
     const { sampleAt, materialAt } = surfaceSamples(cache, views)
     const cells = new Map(),
       edits = { post: [], pre: [] }
+    const support = refine ? new Map() : undefined
+    const litBatch = refine ? new Uint32Array(n * n) : undefined
     const skips = { ambiguous: 0, light: 0, distance: 0 }
+    for (const { key } of alternatives) {
+      edits[key] = []
+      skips[key] = 0
+    }
     function votes(q, s, id) {
       const stride = n * s,
         buffer = s === 4 ? grid : details[s]
@@ -37,6 +45,13 @@ export function regionEvidence(cache, camera, n) {
         if (batch.sample.shadeAt(texel, band) !== buffer.rgba[k]) throw Error('原贴图采样不一致')
         raw[hits] = buffer.rgba[k]
         mapped[hits] = batch.sample.shadeAt(rep, band)
+        for (const { key, colors } of alternatives) {
+          colors[hits] = batch.sample.shadeAt(atlas.representative(face, texel, key), band)
+        }
+        if (refine) {
+          const zone = atlas.representative(face, texel, 'zone')
+          zones[hits] = zone ? zone * 4 + band : 0
+        }
         bands[hits++] = band
       }
       return hits
@@ -53,7 +68,9 @@ export function regionEvidence(cache, camera, n) {
       const band = bands[first],
         post = mapped[first]
       let ambiguous = false
+      if (refine) litBatch[q] = id * 4 + band
       for (let i = 0; i < hits; i++) {
+        if (refine && raw[i] === base && bands[i] !== band) litBatch[q] = 0
         if (raw[i] === base && (mapped[i] !== post || bands[i] !== band)) ambiguous = true
       }
       if (ambiguous) {
@@ -73,9 +90,21 @@ export function regionEvidence(cache, camera, n) {
       }
       if (base !== post) edits.post.push([q, post])
       if (base !== pre) edits.pre.push([q, pre])
+      if (refine) {
+        const keys = new Set()
+        for (let i = 0; i < hits; i++) if (raw[i] === base) keys.add(zones[i])
+        if (!keys.has(0)) support.set(q, keys)
+      }
+      for (const { key, colors } of alternatives) {
+        const c = colors[first]
+        let unique = true
+        for (let i = 0; i < hits; i++) if (raw[i] === base && colors[i] !== c) unique = false
+        if (!unique || colorDistance(c, base) > 24) skips[key]++
+        else if (c !== base) edits[key].push([q, c])
+      }
       if (base !== post || base !== pre) cells.set(q, { band, post, pre })
     }
-    return { cells, edits, skips }
+    return { cells, edits, skips, support, litBatch }
   }
   return Object.assign(collect, { stats: atlas.stats, mapMs })
 }

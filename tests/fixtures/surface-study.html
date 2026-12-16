@@ -275,57 +275,105 @@
   </main>
   <script>
     const { custom, clips, name: studyName } = __STUDY__
-    const regions = studyName === 'surface-regions'
+    const boundaries = studyName === 'region-boundaries'
+    const regions = studyName === 'surface-regions' || boundaries
     const tones = studyName === 'tone-selection'
     const el = (id) => document.getElementById(id)
-    const comparisons = regions
+    const comparisons = boundaries
       ? [
           [
-            ['pre', 'C', '投票前归并'],
-            ['shared', 'E', '动作共用'],
+            ['late', 'F', '固定色块'],
+            ['anchored', 'J', '表面共用色'],
           ],
           [
-            ['late', 'F', '投票后归并＋保护'],
-            ['shared', 'E', '投票前归并＋保护'],
+            ['global', 'K', '全局常用色'],
+            ['anchored', 'J', '表面共用色'],
           ],
           [
-            ['safe', 'D', '逐段保护'],
-            ['shared', 'E', '动作共用'],
+            ['whole', 'I', '同色共用'],
+            ['anchored', 'J', '表面共用色'],
           ],
           [
-            ['pre', 'C', '投票前归并'],
-            ['safe', 'D', '保护邻接对比'],
+            ['late', 'F', '固定色块'],
+            ['whole', 'I', '同色共用'],
           ],
           [
-            ['post', 'B', '投票后归并'],
-            ['pre', 'C', '投票前归并'],
+            ['bounded', 'H', '按误差细分'],
+            ['whole', 'I', '同色共用'],
+          ],
+          [
+            ['uniform', 'Q', '直接四位减色'],
+            ['whole', 'I', '同色共用'],
+          ],
+          [
+            ['late', 'F', '固定色块'],
+            ['bounded', 'H', '按误差细分'],
+          ],
+          [
+            ['central', 'G', '重选代表色'],
+            ['bounded', 'H', '按误差细分'],
+          ],
+          [
+            ['uniform', 'Q', '直接四位减色'],
+            ['bounded', 'H', '按误差细分'],
+          ],
+          [
+            ['shared', 'E', '上一轮试播'],
+            ['bounded', 'H', '按误差细分'],
+          ],
+          [
+            ['small', '原始 H', '仅细分'],
+            ['bounded', 'H', '细分后保护'],
           ],
         ]
-      : tones
+      : regions
         ? [
             [
-              ['span', 'D', '保护转光及相邻帧'],
-              ['run', 'E', '保持连续同色'],
+              ['pre', 'C', '投票前归并'],
+              ['shared', 'E', '动作共用'],
             ],
             [
-              ['guarded', 'C', '保护转光'],
-              ['span', 'D', '保护转光及相邻帧'],
+              ['late', 'F', '投票后归并＋保护'],
+              ['shared', 'E', '投票前归并＋保护'],
             ],
             [
-              ['blind', 'B', '联合选色'],
-              ['guarded', 'C', '保护转光'],
+              ['safe', 'D', '逐段保护'],
+              ['shared', 'E', '动作共用'],
+            ],
+            [
+              ['pre', 'C', '投票前归并'],
+              ['safe', 'D', '保护邻接对比'],
+            ],
+            [
+              ['post', 'B', '投票后归并'],
+              ['pre', 'C', '投票前归并'],
             ],
           ]
-        : [
-            [
-              ['joint', 'C', '整段选色 · 一档'],
-              ['half', 'D', '整段选色 · 半档'],
-            ],
-            [
-              ['local', 'B', '逐格遮光'],
-              ['joint', 'C', '整段选色'],
-            ],
-          ]
+        : tones
+          ? [
+              [
+                ['span', 'D', '保护转光及相邻帧'],
+                ['run', 'E', '保持连续同色'],
+              ],
+              [
+                ['guarded', 'C', '保护转光'],
+                ['span', 'D', '保护转光及相邻帧'],
+              ],
+              [
+                ['blind', 'B', '联合选色'],
+                ['guarded', 'C', '保护转光'],
+              ],
+            ]
+          : [
+              [
+                ['joint', 'C', '整段选色 · 一档'],
+                ['half', 'D', '整段选色 · 半档'],
+              ],
+              [
+                ['local', 'B', '逐格遮光'],
+                ['joint', 'C', '整段选色'],
+              ],
+            ]
     if (regions) {
       document.querySelector('h1').textContent = '表面色块与像素选色'
       document.querySelector('small').textContent = 'SPRITELOOM  /  SURFACE STUDY'
@@ -341,6 +389,28 @@
         'A 直接读取原图集。B 沿用原来胜出的像素，在三维表面的连通区域内统一底色。C 先让同一区域的可见样本使用相同底色，再决定每格颜色。D 在 C 的基础上，整段统一撤回破坏相邻对比的换色。E 让同一模型的所有入选动作共用换色决定。F 把相同的共用保护应用到 B，便于单独比较归并顺序。各版保留原有光照档、构图和透明轮廓。'
       document.querySelector('details p:last-child').textContent =
         '点击名称查看放大动画，检查帽带、金边、薄片和转光。打开改色标记可查看与 A 的差异，单次动作播完后会自动重播。'
+      if (boundaries) {
+        document.title = 'SpriteLoom · 表面色块细分'
+        document.querySelector('h1').textContent = '色块边界与微移'
+        el('versions').replaceChildren(
+          new Option('A / F / J · 表面共用色', 'anchored'),
+          new Option('A / K / J · 表面限制', 'global'),
+          new Option('A / I / J · 候选范围', 'choice'),
+          new Option('A / F / I · 整体效果', 'whole'),
+          new Option('A / H / I · 同色关系', 'same'),
+          new Option('A / Q / I · 直接减色', 'cheap'),
+          new Option('A / F / H · 区域细分', 'bounded'),
+          new Option('A / G / H · 代表色', 'central'),
+          new Option('A / Q / H · 直接减色', 'uniform'),
+          new Option('A / E / H · 前后两轮', 'prior'),
+          new Option('A / 原始 H / H · 保护', 'raw'),
+        )
+        document.querySelector('details p').textContent =
+          'A 是原图集。F 选原区域的种子色，G 改选能控制四档受光下最大偏差的真实底色。H 将偏差仍大的表面区域继续细分。三个版本都保留选票原有的受光档，再对整套动作统一保护相邻颜色。I 让整套动作里同一原色只有一个去向，意见不一致时保留原色。J 只并入各处所在表面和受光档都支持的常用原色。K 取消表面限制，只按颜色和频数选择。Q 直接把每个颜色通道压到四位。E 是上一轮先归并再投票的试播版。'
+        document.querySelector('#phase summary').textContent = '固定姿态微移 · 对照 F 和 J 的跳色位置'
+        document.querySelector('#phase p').textContent =
+          '固定首帧。每组为原位和移动 ⅛ 格后的局部，橙框标出同一位置，数字是 RGB 单通道最大变化。列出原版变化小于 18，F 或 J 达到 18 的所有位置。'
+      }
       const examples = clips.flatMap((c) =>
         c.examples.map((e) => ({ ...e, title: c.label + ' · ' + c.motion })),
       )
@@ -370,7 +440,9 @@
       }
       function showExample() {
         const board = el('crops')
-        const labels = ['A 原版', 'F 投票后归并', 'E 投票前归并']
+        const labels = boundaries
+          ? ['A 原版', 'F 固定色块', 'J 表面共用色']
+          : ['A 原版', 'F 投票后归并', 'E 投票前归并']
         const { pairs } = examples[spot.selectedIndex]
         board.replaceChildren()
         for (const [i, [delta]] of pairs.entries()) {

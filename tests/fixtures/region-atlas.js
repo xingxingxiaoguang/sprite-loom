@@ -30,7 +30,7 @@ export function spans(points, visit) {
 
 // A component uses only covered texels, in its own bounding rectangle.
 // 0 = outside, -1 = unclaimed, otherwise (absolute source index + 1).
-function paint(component, sample, stats) {
+function paint(component, sample, stats, refine) {
   const [width] = sample.size
   let x = Infinity,
     y = Infinity,
@@ -70,6 +70,7 @@ function paint(component, sample, stats) {
     bucket.count++
   }
   const queue = new Int32Array(size)
+  const split = refine?.({ sample, raw, stride, absolute, stats })
   for (const { rgb, first } of [...colors.values()].sort((a, b) => b.count - a.count || a.rgb - b.rgb)) {
     for (let seed = first; seed >= 0; seed = next[seed]) {
       if (owner[seed] !== -1) continue
@@ -92,20 +93,31 @@ function paint(component, sample, stats) {
         if (q >= stride) grow(q - stride, raw[q])
         if (q + stride < size) grow(q + stride, raw[q])
       }
+      split?.partition(queue, count)
     }
   }
-  return (index) => {
+  const chart = stats.charts
+  const center = split?.center,
+    small = split?.small
+  return (index, variant) => {
     const dx = (index % width) - x,
       dy = Math.floor(index / width) - y
-    if (dx < 0 || dx >= stride || dy < 0 || dy >= bottom - y) return index
-    const hit = owner[dy * stride + dx]
+    if (dx < 0 || dx >= stride || dy < 0 || dy >= bottom - y) return variant === 'zone' ? 0 : index
+    if (variant === 'zone') {
+      const hit = small[dy * stride + dx]
+      // Each chart owns a distinct range, even if two UV islands overlap.
+      return hit ? chart * 0x1000000 + hit - 1 : 0
+    }
+    const map = variant === 'center' ? center : variant === 'small' ? small : owner
+    const hit = map[dy * stride + dx]
     return hit > 0 ? hit - 1 : index
   }
 }
 
-export function regionAtlas(cache) {
+export function regionAtlas(cache, refine) {
   const charts = new Map()
   const stats = { charts: 0, faces: 0, skipped: 0, texels: 0, regions: 0, mapped: 0 }
+  if (refine) Object.assign(stats, { leaves: 0, centerError: 0, leafError: 0 })
   for (const mesh of cache.layouts)
     for (const { sample, start, count } of mesh.batches) {
       if (!sample) continue
@@ -152,9 +164,13 @@ export function regionAtlas(cache) {
       }
       for (const component of components.values()) {
         stats.charts++
-        const representative = paint(component, sample, stats)
+        const representative = paint(component, sample, stats, refine)
         for (const face of component) charts.set(face.id, representative)
       }
     }
-  return { stats, representative: (face, index) => charts.get(face)?.(index) ?? index }
+  return {
+    stats,
+    representative: (face, index, variant) =>
+      charts.get(face)?.(index, variant) ?? (variant === 'zone' ? 0 : index),
+  }
 }

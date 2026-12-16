@@ -1,4 +1,11 @@
-import { solveEyes, eyePlate, composeEyes, phaseConflict } from '../fixtures/eye-pairs.js'
+import {
+  motionEvidence,
+  followEyes,
+  solveEyes,
+  eyePlate,
+  composeEyes,
+  phaseConflict,
+} from '../fixtures/eye-pairs.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -409,4 +416,44 @@ test('an incompatible pair of poses can rule out a shared offset without any blo
   ])
   assert.equal(phaseConflict([pose(2), pose(2)]), undefined)
   assert.equal(phaseConflict([pose(0), pose(2)]), undefined)
+})
+
+test('motion can follow a changing rounding offset but cannot borrow a hidden or unreachable pose', () => {
+  const pose = (x, allowed) => ({
+    anchors: [
+      { x, y: 2.5 },
+      { x: x + 3, y: 2.5 },
+    ],
+    choices: [0, 3].map((dx) => allowed.map((p) => ({ x: p + dx, y: 2, cost: (p + 0.5 - x) ** 2 }))),
+  })
+  const slow = [pose(2.1, [1]), pose(2.2, [1, 2]), pose(2.3, [2])]
+  const turn = [pose(2.2, [1]), pose(2.6, [1]), pose(2.1, [2])]
+  assert.deepEqual(
+    followEyes(slow).map(([a]) => a.x),
+    [1, 2, 2],
+  )
+  assert.equal(followEyes(turn), undefined)
+  for (const rows of [
+    [pose(2.2, [1]), pose(2.2, [2])],
+    [pose(2.2, [2]), pose(2.3, [1])],
+    [pose(2.2, [1]), pose(2.3, [3])],
+    [pose(2.2, [1]), {}, pose(2.3, [2])],
+    [pose(2.2, [0])],
+  ])
+    assert.equal(followEyes(rows), undefined)
+  const loop = [pose(2.2, [1]), pose(2.8, [2]), pose(2.1, [2])]
+  assert.equal(solveEyes(loop, true), undefined)
+  assert.deepEqual(motionEvidence(loop).matching, [])
+  assert.equal(motionEvidence(loop).chosen.travel, 2)
+  assert.deepEqual(motionEvidence([pose(2.2, [2]), pose(2.3, [1])]), { blocked: [0, 1] })
+  const evidence = motionEvidence([...loop, pose(1.9, [1])])
+  assert.deepEqual(evidence.matching[0].cells, [
+    [1, 2],
+    [4, 2],
+  ])
+  assert.equal(evidence.matching[0].travel, 4)
+  assert.deepEqual(
+    followEyes(loop).map(([a]) => a.x),
+    [1, 2, 2],
+  )
 })

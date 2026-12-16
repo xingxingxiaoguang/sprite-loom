@@ -98,6 +98,93 @@ export function solveEyes(rows, joint) {
   return path
 }
 
+// A pair must be reachable with some allowed rounding offset in this pose.
+// Keep only the best prefix for each endpoint. An edge depends solely on
+// the two adjacent poses, so a more expensive prefix cannot win later.
+export function followEyes(rows) {
+  if (!rows.length || rows.some((r) => !r.choices)) return
+  let states = []
+  for (const [t, row] of rows.entries()) {
+    const { x, y, choices } = coupled(row)
+    const next = []
+    for (const p of choices) {
+      if (Math.abs(p.x + 0.5 - x) >= 1 || Math.abs(p.y + 0.5 - y) >= 1) continue
+      const [a, b] = p.pair
+      if (Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) < 2) continue
+      if (!t) {
+        next.push({ pair: p.pair, travel: 0, cost: p.cost })
+        continue
+      }
+      let best
+      for (const prev of states) {
+        const travel = prev.travel + step(prev.pair, p.pair, rows[t - 1].anchors, row.anchors)
+        if (!Number.isFinite(travel)) continue
+        const cost = prev.cost + p.cost
+        if (!best || travel < best.travel || (travel === best.travel && cost < best.cost))
+          best = { pair: p.pair, travel, cost, prev }
+      }
+      if (best) next.push(best)
+    }
+    if (!next.length) return
+    states = next
+  }
+  const path = []
+  let current = states.sort((a, b) => a.travel - b.travel || a.cost - b.cost)[0]
+  while (current) {
+    path.push(current.pair)
+    current = current.prev
+  }
+  return path.reverse()
+}
+
+function step(previous, current, a, b) {
+  let travel = 0
+  for (const side of [0, 1])
+    for (const axis of ['x', 'y']) {
+      const delta = b[side][axis] - a[side][axis]
+      const shift = current[side][axis] - previous[side][axis]
+      if (shift !== Math.floor(delta) && shift !== Math.ceil(delta)) return Infinity
+      travel += Math.abs(shift)
+    }
+  return travel
+}
+
+// Diagnostics for a failed fixed phase, never an extra drawing rule.
+export function motionEvidence(rows) {
+  if (!rows.length || rows.some((r) => !solveEyes([r], true)) || solveEyes(rows, true)) return
+  const chosen = followEyes(rows)
+  if (!chosen) {
+    for (let length = 2; length <= rows.length; length++)
+      for (let i = 0; i <= rows.length - length; i++) {
+        if (!followEyes(rows.slice(i, i + length))) return { blocked: [i, i + length - 1] }
+      }
+  }
+  // Can any path return to both original cells? Pin only the endpoints and
+  // solve again. A result here does not imply this animation should loop.
+  const same = (a, b) => a.x === b.x && a.y === b.y
+  const last = rows.at(-1)
+  function score(path) {
+    const travel = path
+      .slice(1)
+      .reduce((sum, pair, i) => sum + step(path[i], pair, rows[i].anchors, rows[i + 1].anchors), 0)
+    const error = path.reduce((sum, [a, b]) => sum + a.cost + b.cost, 0)
+    return { travel, error }
+  }
+  const matching = []
+  for (const { pair } of coupled(rows[0]).choices) {
+    const end = last.choices.map((side, i) => side.filter((p) => same(p, pair[i])))
+    if (end.some((side) => !side.length)) continue
+    const trial = [
+      { ...rows[0], choices: pair.map((p) => [p]) },
+      ...rows.slice(1, -1),
+      { ...last, choices: end },
+    ]
+    const path = followEyes(trial)
+    if (path) matching.push({ cells: pair.map((p) => [p.x, p.y]), ...score(path) })
+  }
+  return { chosen: score(chosen), matching }
+}
+
 // Return one irreducible conflict, not necessarily the shortest one.
 // Coordinates are half-open ranges of the SAME offset, in cells.
 export function phaseConflict(rows) {
@@ -137,11 +224,11 @@ function draw({ removed, previous, colors }, points, n) {
   }
 }
 
-export function composeEyes(samples, n) {
+export function composeEyes(samples, n, { follow = false } = {}) {
   const rows = samples.map(({ anchors, visible, reason, change }) => ({ anchors, visible, reason, change }))
   for (const { start, end, complete } of visibleRuns(samples, (r) => r.choices)) {
     const run = samples.slice(start, end)
-    const joint = complete && solveEyes(run, true)
+    const joint = complete && (solveEyes(run, true) ?? (follow && followEyes(run)))
     const separate = complete && solveEyes(run, false)
     for (const [i, s] of run.entries()) {
       const r = rows[start + i]

@@ -243,7 +243,20 @@ test('paired model marks follow a turning head, stop at occlusion and leave a bl
     const samples = []
     for (let i = 0; i < 3; i++) {
       pass.project(i)
-      pass.raster(true, (obs) => samples.push(inspect(i, obs)))
+      pass.raster(true, (obs) => {
+        const sample = inspect(i, obs)
+        samples.push(sample)
+        if (blink || i !== 0) return
+        // A visibility pass encodes presence only. Its other tags must never
+        // change the clean plate, the primary anchors or the legal choices.
+        const { faces, tags } = obs.grid
+        const eyes = tags.map((tag) => (tag === 'e0' || tag === 'e1' ? tag : null))
+        assert.deepEqual(inspect(i, obs, { faces, tags: eyes }), sample)
+        const hidden = inspect(i, obs, { faces, tags: eyes.map((tag) => (tag === 'e0' ? null : tag)) })
+        assert.equal(hidden.reason, 'hidden')
+        assert.equal(hidden.visible[0], 0)
+        assert.deepEqual(hidden.anchors, sample.anchors)
+      })
     }
     return composeEyes(samples, n)
   }

@@ -128,7 +128,8 @@ export function strokePlate(cache, fit, camera, n, tags, { rigid, scoped, onConf
     : null
   const clean = cacheRaster({ ...cache, layouts }, fit, camera, n, 4)
   const { primitive } = primitiveMap(cache)
-  return (t, { grid, automatic: original, data, delta }) => {
+  // A second depth test may change presence, never drawing permissions or the clean plate.
+  return (t, { grid, automatic: original, data, delta }, visibility = grid) => {
     const anchors = vertices.slice(0, 2).map((set) => {
       const mid = (axis) => {
         const coords = Array.from(set, (i) => data[4 * i + axis] + (delta?.[2 * i + axis] ?? 0))
@@ -137,9 +138,9 @@ export function strokePlate(cache, fit, camera, n, tags, { rigid, scoped, onConf
       return { x: mid(0), y: mid(1) }
     })
     const visible = [0, 0]
-    for (let k = 0; k < grid.faces.length; k++)
-      if (grid.faces[k]) {
-        const side = names.indexOf(grid.tags[k])
+    for (let k = 0; k < visibility.faces.length; k++)
+      if (visibility.faces[k]) {
+        const side = names.indexOf(visibility.tags[k])
         if (side === 0 || side === 1) visible[side]++
       }
     const result = { anchors, visible, change }

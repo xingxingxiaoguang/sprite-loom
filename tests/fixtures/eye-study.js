@@ -12,7 +12,7 @@ import { project, verify, eyeWinners } from './stroke-project.js'
 import { modelStrokes, visibleRuns } from './model-strokes.js'
 import { pairPhase } from './stroke-phase.js'
 import { composeEyes, eyePlate, eyeVector, solveEyes } from './eye-pairs.js'
-
+import { contactPass } from './contact.js'
 import { contrast } from './structure.js'
 import { hex } from '../../src/pipeline/render/votes.js'
 const n = 128
@@ -26,6 +26,17 @@ const samples = [
   ],
 ]
 
+const contact = process.argv.includes('--contact')
+if (contact)
+  samples.push(
+    ['mengl-farmer', ['2/4/1', '2/4/0', '2/1/2', '2/1/1', '2/0/0'], { hit: 'HitRecieve', wave: 'Wave' }],
+    [
+      'mengl-adventurer',
+      ['2/3/1', '2/3/0', '2/1/1', '2/1/0', '2/0/0'],
+      { hit: 'HitRecieve', interact: 'Interact' },
+    ],
+  )
+
 function location(r, key) {
   const d = r[key]
   if (d && key !== 'single') return d.cells
@@ -35,8 +46,8 @@ function location(r, key) {
   if (b.length === 1) return [a[0], b[0]]
 }
 
-// Evaluate on frames actually redrawn by G. Missing and ambiguous winners
-// never score zero cost. A shared winner does not prove semantic identity.
+// Historical comparison uses frames drawn by G. The contact experiment
+// compares all output frames including fallbacks. Only locate unique pairs.
 function report(rows, images) {
   console.log(
     'visible, feasible, E, F, G',
@@ -48,14 +59,20 @@ function report(rows, images) {
     'joint runs',
     rows.filter((r, i) => r.joint && r.run[0] === i + 1).map((r) => r.run),
   )
-  for (const k of ['base', 'single', 'separate', 'joint']) {
+  if (contact)
+    console.log(
+      'corrected runs',
+      rows.filter((r, i) => r.corrected && r.contact.run[0] === i + 1).map((r) => r.contact.run),
+    )
+  const eligible = (r) => r && (contact || r.joint)
+  for (const k of contact ? ['base', 'joint', 'corrected'] : ['base', 'single', 'separate', 'joint']) {
     let count = 0,
       edge = 0,
       light = 0,
       error = 0,
       bounce = 0
     for (const [t, r] of rows.entries()) {
-      if (!r.joint) continue
+      if (!eligible(r)) continue
       const pts = location(r, k)
       if (!pts) continue
       count++
@@ -70,7 +87,7 @@ function report(rows, images) {
       const around = (q) => [q - n, q + 1, q + n, q - 1].map(color)
       if (pts.some((q) => border(q) || around(q).includes(0))) edge++
       else if (pts.every((q) => around(q).every((c) => contrast(hex(color(q)), hex(c)).light > 0.1))) light++
-      if (!rows[t - 1]?.joint || !rows[t + 1]?.joint) continue
+      if (!eligible(rows[t - 1]) || !eligible(rows[t + 1])) continue
       const tri = rows.slice(t - 1, t + 2)
       const cells = tri.map((s) => location(s, k))
       if (!cells.every(Boolean)) continue
@@ -84,16 +101,36 @@ function report(rows, images) {
             bounce++
         }
     }
-    if (count)
+    if (count || contact)
       console.log(
         k,
         'located, edge, bright, vector RMS, reversals',
         count,
         edge,
         light,
-        Math.sqrt(error / count).toFixed(3),
+        count ? Math.sqrt(error / count).toFixed(3) : 'n/a',
         bounce,
       )
+  }
+}
+
+// Diagnostic only. Keep a single phase across gaps in drawing permission.
+// Count the transitions that would remain even if that phase existed.
+function inspectRuns(samples, rows) {
+  for (const { start, end } of visibleRuns(samples, (r) => r.choices)) {
+    const run = samples.slice(start, end)
+    const can = rows.slice(start, end).map((r) => r.contact.feasible)
+    const usable = run.filter((_, i) => can[i])
+    if (usable.length === run.length && rows[start].corrected) continue
+    const changes = can.filter((v, i) => i > 0 && v !== can[i - 1]).length
+    console.log(
+      'visible interval, feasible poses, shared phase, switches',
+      start + 1,
+      end,
+      usable.length,
+      !!solveEyes(usable, true),
+      changes,
+    )
   }
 }
 
@@ -115,12 +152,13 @@ async function measure(job, tags, action, pack) {
   const [left, right, , brow, face] = tags
   const single = modelStrokes(cache, fit, w.camera, n, [brow, right, face], true, { width: 1, scoped: true })
   const both = eyePlate(cache, fit, w.camera, n, tags)
+  const recheck = contact && contactPass(cache, fit, w.camera, n, [left, right], face)
+  const corrected = []
   const old = [],
     samples = [],
     sources = []
   for (let t = 0; t < images.length; t++) {
-    pass.project(t)
-    pass.raster(true, (obs) => {
+    const collect = (obs, visibility) => {
       const s = obs.automatic
       for (let q = 0; q < n * n; q++)
         assert.equal(images[t].readUInt32LE(q * 4), s.cover[q] >= 0.5 ? s.color[q] : 0)
@@ -129,9 +167,24 @@ async function measure(job, tags, action, pack) {
       old.push(prev)
       samples.push(cur)
       sources.push(eyeWinners(obs, primitive, left, right))
-    })
+      if (visibility) corrected.push(both(t, obs, visibility))
+    }
+    if (recheck) recheck(t, ({ base, local }) => collect(base, local.grid))
+    else {
+      pass.project(t)
+      pass.raster(true, collect)
+    }
   }
   const rows = composeEyes(samples, n)
+  if (contact)
+    for (const [i, { visible, run, reason, joint }] of composeEyes(corrected, n).entries()) {
+      rows[i].contact = { visible, run, reason, feasible: !!solveEyes([corrected[i]], true) }
+      if (samples[i].visible.every(Boolean) && visible.every(Boolean)) {
+        assert.deepEqual(corrected[i].choices, samples[i].choices)
+        assert.deepEqual(corrected[i].removed, samples[i].removed)
+      }
+      rows[i].corrected = joint
+    }
   for (const { start, end, complete } of visibleRuns(old)) {
     if (!complete) continue
     const phase = pairPhase(old.slice(start, end), n)
@@ -143,20 +196,21 @@ async function measure(job, tags, action, pack) {
     r.feasible = !!solveEyes([samples[t]], true)
     pass.project(t)
     pass.raster(true, (obs) => {
-      for (const key of ['single', 'separate', 'joint']) {
+      for (const key of ['single', 'separate', 'joint', 'corrected']) {
         const draw = r[key]
         if (!draw) continue
         verify(draw, images[t], obs, primitive, key === 'single' ? [brow, right, face] : tags)
         if (key === 'single') continue
-        assert.ok(r.visible.every(Boolean))
+        assert.ok((key === 'corrected' ? r.contact.visible : r.visible).every(Boolean))
         const [p, q] = draw.cells
-        if (key === 'joint')
+        if (key === 'joint' || key === 'corrected')
           assert.deepEqual([(q % n) - (p % n), Math.floor(q / n) - Math.floor(p / n)], r.target)
       }
     })
   }
   console.log(action.id)
   report(rows, images)
+  if (contact) inspectRuns(corrected, rows)
   return rows
 }
 

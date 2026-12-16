@@ -11,7 +11,7 @@ import { readActionSet } from './read-action-set.js'
 import { project, verify, eyeWinners } from './stroke-project.js'
 import { modelStrokes, visibleRuns } from './model-strokes.js'
 import { pairPhase } from './stroke-phase.js'
-import { composeEyes, eyePlate, eyeVector, solveEyes } from './eye-pairs.js'
+import { composeEyes, eyePlate, eyeVector, solveEyes, phaseConflict } from './eye-pairs.js'
 import { contactPass } from './contact.js'
 import { contrast } from './structure.js'
 import { hex } from '../../src/pipeline/render/votes.js'
@@ -75,12 +75,18 @@ function report(rows, images) {
   const eligible = (r) => r && (contact || r.joint)
   const variants = contact ? ['base', 'joint', 'corrected'] : ['base', 'single', 'separate', 'joint']
   if (outline) {
-    variants.push('retained')
+    variants.push('retained', 'eyesOnly')
     console.log(
       'outline conflicts, feasible, drawn',
       rows.filter((r) => r.boundary.cells).length,
       rows.filter((r) => r.boundary.feasible).length,
       rows.filter((r) => r.retained).length,
+    )
+    console.log(
+      'eyes only, feasible, drawn, touching original brow',
+      rows.filter((r) => r.scope.feasible).length,
+      rows.filter((r) => r.eyesOnly).length,
+      rows.filter((r) => r.scope.touching).length,
     )
     for (const [i, r] of rows.entries())
       if (r.boundary.cells) console.log('outline', i + 1, JSON.stringify(r.boundary))
@@ -174,6 +180,9 @@ async function measure(job, tags, action, pack) {
   const both = eyePlate(cache, fit, w.camera, n, tags)
   const recheck = contact && contactPass(cache, fit, w.camera, n, [left, right], face)
   const preserve = outline && eyePlate(cache, fit, w.camera, n, tags, { keepOutline: true })
+  const narrowTags = [left, right, face]
+  const narrow = outline && eyePlate(cache, fit, w.camera, n, narrowTags, { keepOutline: true })
+  const limited = []
   const held = []
   const corrected = []
   const old = [],
@@ -190,7 +199,10 @@ async function measure(job, tags, action, pack) {
       samples.push(cur)
       sources.push(eyeWinners(obs, primitive, left, right))
       if (visibility) corrected.push(both(t, obs, visibility))
-      if (preserve) held.push(preserve(t, obs, visibility))
+      if (outline) {
+        held.push(preserve(t, obs, visibility))
+        limited.push(narrow(t, obs, visibility))
+      }
     }
     if (recheck) recheck(t, ({ base, local }) => collect(base, local.grid))
     else {
@@ -208,17 +220,25 @@ async function measure(job, tags, action, pack) {
       }
       rows[i].corrected = joint
     }
-  if (outline)
-    for (const [i, r] of composeEyes(held, n).entries()) {
-      assert.deepEqual(r.run, rows[i].contact.run)
-      assert.deepEqual(r.visible, rows[i].contact.visible)
-      const entry = held[i]
-      const feasible = !!solveEyes([entry], true)
-      if (!entry.outline) assert.deepEqual(entry, corrected[i])
-      if (rows[i].corrected) assert.deepEqual(r.joint, rows[i].corrected)
-      rows[i].boundary = { cells: entry.outline, reason: r.reason, feasible }
-      rows[i].retained = r.joint
+  if (outline) {
+    for (const [variant, info, poses] of [
+      ['retained', 'boundary', held],
+      ['eyesOnly', 'scope', limited],
+    ]) {
+      for (const [i, r] of composeEyes(poses, n).entries()) {
+        assert.deepEqual(r.run, rows[i].contact.run)
+        assert.deepEqual(r.visible, rows[i].contact.visible)
+        assert.deepEqual(r.anchors, rows[i].anchors)
+        const entry = poses[i]
+        if (variant === 'retained') {
+          if (!entry.outline) assert.deepEqual(entry, corrected[i])
+          if (rows[i].corrected) assert.deepEqual(r.joint, rows[i].corrected)
+        }
+        rows[i][info] = { cells: entry.outline, reason: r.reason, feasible: !!solveEyes([entry], true) }
+        rows[i][variant] = r.joint
+      }
     }
+  }
   for (const { start, end, complete } of visibleRuns(old)) {
     if (!complete) continue
     const phase = pairPhase(old.slice(start, end), n)
@@ -230,17 +250,27 @@ async function measure(job, tags, action, pack) {
     r.feasible = !!solveEyes([samples[t]], true)
     pass.project(t)
     pass.raster(true, (obs) => {
-      for (const key of ['single', 'separate', 'joint', 'corrected', 'retained']) {
+      for (const key of ['single', 'separate', 'joint', 'corrected', 'retained', 'eyesOnly']) {
         const draw = r[key]
         if (!draw) continue
-        verify(draw, images[t], obs, primitive, key === 'single' ? [brow, right, face] : tags)
+        const allowed = key === 'single' ? [brow, right, face] : key === 'eyesOnly' ? narrowTags : tags
+        verify(draw, images[t], obs, primitive, allowed)
         if (key === 'single') continue
-        if (key === 'retained') {
-          if (!r.corrected)
+        if (key === 'eyesOnly') {
+          // Brow labels belong to this post-hoc audit only. They are never passed to the three-tag solver.
+          const brows = eyeWinners(obs, primitive, tags[2], tags[3]).flat()
+          const adjacent = (p, q) =>
+            Math.abs((p % n) - (q % n)) + Math.abs(Math.floor(p / n) - Math.floor(q / n)) === 1
+          r.scope.touching = draw.cells.some((p) => brows.some((q) => adjacent(p, q)))
+          assert.ok(draw.cells.every((p) => !brows.includes(p)))
+        }
+        const check = key === 'retained' ? r.boundary : key === 'eyesOnly' ? r.scope : null
+        if (check) {
+          if (!r.corrected || key === 'eyesOnly')
             for (const q of r.winners.flat()) {
               assert.ok(draw.cells.includes(q) || draw.edits.some(([p]) => p === q), 'stale eye')
             }
-          for (const c of r.boundary.cells ?? []) {
+          for (const c of check.cells ?? []) {
             const side = tags.indexOf(c.winners[0])
             assert.ok(c.eligible && c.before >= 8 && c.after < 8)
             assert.equal(draw.cells[side], c.q)
@@ -248,7 +278,7 @@ async function measure(job, tags, action, pack) {
             assert.ok(!draw.edits.some(([q]) => q === c.q))
           }
         }
-        assert.ok((key === 'corrected' || key === 'retained' ? r.contact.visible : r.visible).every(Boolean))
+        assert.ok((key === 'corrected' || check ? r.contact.visible : r.visible).every(Boolean))
         const [p, q] = draw.cells
         if (key !== 'separate')
           assert.deepEqual([(q % n) - (p % n), Math.floor(q / n) - Math.floor(p / n)], r.target)
@@ -258,6 +288,15 @@ async function measure(job, tags, action, pack) {
   console.log(action.id)
   report(rows, images)
   if (contact) inspectRuns(corrected, rows)
+  if (outline)
+    for (const { start, end } of visibleRuns(limited, (r) => r.choices)) {
+      const set = phaseConflict(limited.slice(start, end))
+      if (set)
+        console.log(
+          'incompatible offsets',
+          JSON.stringify(set.map(({ i, boxes }) => ({ frame: start + i + 1, boxes }))),
+        )
+    }
   return rows
 }
 

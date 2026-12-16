@@ -1,4 +1,4 @@
-import { solveEyes, eyePlate, composeEyes } from '../fixtures/eye-pairs.js'
+import { solveEyes, eyePlate, composeEyes, phaseConflict } from '../fixtures/eye-pairs.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -278,6 +278,7 @@ function outlineScene({
   brow = false,
   lost = false,
   shifted = false,
+  eyesOnly = false,
 } = {}) {
   const n = 10,
     camera = new T.OrthographicCamera(0, n, n, 0, 0.1, 10)
@@ -310,7 +311,9 @@ function outlineScene({
   )
   const tags = ['e0', 'e1', 'b0', 'b1', 'face']
   const old = eyePlate(cache, null, camera, n, tags)
-  const probe = eyePlate(cache, null, camera, n, tags, { keepOutline: true })
+  const probe = eyePlate(cache, null, camera, n, eyesOnly ? ['e0', 'e1', 'face'] : tags, {
+    keepOutline: true,
+  })
   const pass = cacheRaster(cache, null, camera, n, 4)
   let result
   pass.project(0)
@@ -361,4 +364,49 @@ test('retained ink cannot stand in for another source, an occluded eye or a seco
     )
     if (options.split) assert.deepEqual(row.outline[0].winners.sort(), ['e1', options.split].sort())
   }
+})
+
+test('restricting the edit scope preserves brow pixels without using them as eyes', () => {
+  const { row, mark } = outlineScene({ brow: true, eyesOnly: true })
+  assert.deepEqual(mark.cells, [43, 46])
+  assert.deepEqual(
+    row.removed.map(([q]) => q),
+    [43],
+  )
+  assert.ok(row.choices.flat().every((p) => ![33, 36].includes(p.y * 10 + p.x)))
+  assert.ok(mark.edits.every(([q]) => q !== 33 && q !== 36))
+  for (const extra of [{ split: 'b1' }, { covered: true }])
+    assert.equal(outlineScene({ ...extra, eyesOnly: true }).mark, undefined)
+})
+
+test('an incompatible pair of poses can rule out a shared offset without any blocked pose', () => {
+  const pose = (x) => ({
+    anchors: [
+      { x: 2, y: 2.5 },
+      { x: 5, y: 2.5 },
+    ],
+    choices: [[{ x, y: 2, cost: 0 }], [{ x: x + 3, y: 2, cost: 0 }]],
+  })
+  assert.deepEqual(phaseConflict([pose(1), pose(2), pose(1)]), [
+    {
+      i: 0,
+      boxes: [
+        [
+          [-0.5, 0],
+          [-0.5, 0.5],
+        ],
+      ],
+    },
+    {
+      i: 1,
+      boxes: [
+        [
+          [0, 0.5],
+          [-0.5, 0.5],
+        ],
+      ],
+    },
+  ])
+  assert.equal(phaseConflict([pose(2), pose(2)]), undefined)
+  assert.equal(phaseConflict([pose(0), pose(2)]), undefined)
 })

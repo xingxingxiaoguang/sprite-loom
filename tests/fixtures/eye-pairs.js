@@ -17,7 +17,7 @@ function positions(anchor, n, allowed, side, fixed) {
   return result
 }
 
-// Input order: two eyes, the corresponding brows, and the supporting surface.
+// Input order: two eyes, optional erasable brows, and the supporting surface.
 export function eyePlate(cache, fit, camera, n, tags, { keepOutline = false } = {}) {
   function retain(q, { winners, present }, result, original, base) {
     const [source] = winners
@@ -96,6 +96,32 @@ export function solveEyes(rows, joint) {
   }
   if (path.some(([a, b]) => Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) < 2)) return
   return path
+}
+
+// Return one irreducible conflict, not necessarily the shortest one.
+// Coordinates are half-open ranges of the SAME offset, in cells.
+export function phaseConflict(rows) {
+  if (!rows.length || rows.some((r) => !solveEyes([r], true)) || solveEyes(rows, true)) return
+  let indices = rows.map((_, i) => i)
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const test = indices.filter((j) => j !== i)
+    if (
+      test.length &&
+      !solveEyes(
+        test.map((j) => rows[j]),
+        true,
+      )
+    )
+      indices = test
+  }
+  const range = (v, p) => [Math.max(-0.5, p - v), Math.min(0.5, p + 1 - v)]
+  return indices.map((i) => {
+    const { x, y, choices } = coupled(rows[i])
+    const boxes = choices
+      .map((p) => [range(x, p.x), range(y, p.y)])
+      .filter((pair) => pair.every(([lo, hi]) => lo < hi))
+    return { i, boxes }
+  })
 }
 
 function draw({ removed, previous, colors }, points, n) {

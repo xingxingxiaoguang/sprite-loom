@@ -16,6 +16,12 @@ const holdout = [
   ['flyinggl-dragon', 'Flying_Idle', 'Fast_Flying'],
 ]
 
+const validation = [
+  ['biggl-yeti', 'Duck', 'Wave'],
+  ['blobgl-cat', 'Bite_Front', 'Dance'],
+  ['flyinggl-pigeon', 'Headbutt', 'HitReact'],
+  ['mechgl-george', 'Hello', 'Pickup'],
+]
 const pixel = (c, n) => [c.t + 1, c.q % n, Math.floor(c.q / n)]
 const reversal = (a, b, c) => a === c && a !== b
 function measure(frames, n, { edits, links, candidates, lit }, key, images) {
@@ -27,6 +33,7 @@ function measure(frames, n, { edits, links, candidates, lit }, key, images) {
     brighter: 0,
     darker: 0,
     turnEdits: 0,
+    splitLinks: 0,
     boundaries: 0,
     triples: 0,
     flips: 0,
@@ -65,6 +72,7 @@ function measure(frames, n, { edits, links, candidates, lit }, key, images) {
       }
       const c = links.get(b),
         d = links.get(c)
+      if (c && b.color === c.color && y !== tint(c)) r.splitLinks++
       if (!d) continue
       r.triples++
       const before = reversal(b.color, c.color, d.color)
@@ -93,8 +101,9 @@ function measure(frames, n, { edits, links, candidates, lit }, key, images) {
     r.changed,
     changes.reduce((sum, c) => sum + c.size, 0),
   )
-  if (key === 'guarded' || key === 'span') assert.equal(r.turnEdits, 0)
-  if (key === 'span') assert.ok([...r.removed, ...r.added].every((event) => !event.turn))
+  if (key === 'run') assert.equal(r.splitLinks, 0)
+  if (key === 'guarded' || key === 'span' || key === 'run') assert.equal(r.turnEdits, 0)
+  if (key === 'span' || key === 'run') assert.ok([...r.removed, ...r.added].every((event) => !event.turn))
   return r
 }
 
@@ -126,7 +135,7 @@ function microShifts(cache, camera, fit, n) {
     const selection = selectTones(frames, n, false)
     assert.equal(selection.lit.size, 0)
     const base = measure(frames, n, selection, 'base'),
-      after = measure(frames, n, selection, 'span')
+      after = measure(frames, n, selection, 'run')
     return {
       dx,
       dy,
@@ -134,8 +143,39 @@ function microShifts(cache, camera, fit, n) {
       before: base.flips,
       after: after.flips,
       added: after.added.length,
+      correctedMiddle: after.removed.filter(({ path }) => path[1][3] !== path[1][4]).length,
+      changedEnds: after.removed.filter(({ path }) => path[0][3] !== path[0][4] || path[2][3] !== path[2][4])
+        .length,
     }
   })
+}
+
+// Diagnostic only. Uncompensated screen-space ABA includes real motion
+// and previously untrackable pixels. Never use this count to edit the clip.
+function screenChanges(images, edits, loop) {
+  const after = images.map((image, t) => {
+    const result = image.slice()
+    for (const [q, value] of edits[t].run) result[q] = value
+    return result
+  })
+  const report = { before: 0, removed: 0, added: 0, first: null }
+  const count = images.length
+  for (let t = loop ? 0 : 1; t < count - (loop ? 0 : 1); t++) {
+    const a = (t + count - 1) % count,
+      b = (t + 1) % count
+    for (let q = 0; q < images[t].length; q++) {
+      if (!images[a][q] || !images[t][q] || !images[b][q]) continue
+      const first = reversal(images[a][q], images[t][q], images[b][q])
+      const last = reversal(after[a][q], after[t][q], after[b][q])
+      if (first) report.before++
+      if (first && !last) report.removed++
+      if (!first && last) {
+        report.added++
+        report.first ??= [t + 1, q]
+      }
+    }
+  }
+  return report
 }
 
 function analyze({ id, clip, opaque, sampled, frames, images, cache, world, fit, n, timeline }) {
@@ -157,14 +197,16 @@ function analyze({ id, clip, opaque, sampled, frames, images, cache, world, fit,
     candidates: candidates.size,
     protected: [...candidates].filter((c) => lit.has(c)).length,
   }
-  for (const key of ['base', 'blind', 'guarded', 'span'])
+  for (const key of ['base', 'blind', 'guarded', 'span', 'run'])
     report[key] = measure(frames, n, choice, key, images)
+  report.screen = screenChanges(images, edits, timeline.loop)
   report.phase = microShifts(cache, world.camera, fit, n)
   return { report, edits, solveMs }
 }
 await runStudy({
   name: 'tone-selection',
-  variant: 'span',
+  variant: 'run',
+  validation,
   pilot,
   holdout,
   evidence: toneEvidence,

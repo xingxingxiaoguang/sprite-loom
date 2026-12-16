@@ -230,17 +230,45 @@
     </details>
   </main>
   <script>
-    const { custom, clips, name: studyName, group: batch } = __STUDY__
+    const { custom, clips, name: studyName } = __STUDY__
     const tones = studyName === 'tone-selection'
     const el = (id) => document.getElementById(id)
+    const comparisons = tones
+      ? [
+          [
+            ['span', 'D', '保护转光及相邻帧'],
+            ['run', 'E', '保持连续同色'],
+          ],
+          [
+            ['guarded', 'C', '保护转光'],
+            ['span', 'D', '保护转光及相邻帧'],
+          ],
+          [
+            ['blind', 'B', '联合选色'],
+            ['guarded', 'C', '保护转光'],
+          ],
+        ]
+      : [
+          [
+            ['joint', 'C', '整段选色 · 一档'],
+            ['half', 'D', '整段选色 · 半档'],
+          ],
+          [
+            ['local', 'B', '逐格遮光'],
+            ['joint', 'C', '整段选色'],
+          ],
+        ]
     if (tones) {
       document.querySelector('h1').textContent = '原色板上的跨帧选色'
       document.querySelector('small').textContent = 'SPRITELOOM  /  TONE STUDY'
       document.title = 'SpriteLoom · 原色板对照'
-      el('versions').options[0].textContent = 'A / C / D · 保护范围'
-      el('versions').options[1].textContent = 'A / B / C · 受光判断'
+      el('versions').replaceChildren(
+        new Option('A / D / E · 连续同色', 'run'),
+        new Option('A / C / D · 保护范围', 'span'),
+        new Option('A / B / C · 受光判断', 'turn'),
+      )
       document.querySelector('details p').textContent =
-        'A 为原图集。B 让相邻像素和相邻帧共同决定用哪一档。C 还检查三维表面各点的受光变化，遇到转光时保留原画。D 同时保留转光点前后的相邻帧。各版本逐帧色板完全相同。'
+        'A 为原图集。B 让相邻像素和相邻帧共同决定用哪一档。C 还检查三维表面各点的受光变化，遇到转光时保留原画。D 同时保留转光点前后的相邻帧。E 沿着能双向确认的表面路径，保留原本连续同色的关系。各版本逐帧色板完全相同。'
       document.querySelector('details p:last-child').textContent =
         '点击名称放大。下一处变化优先定位右列的改色帧，若整段右列未触发则定位中列。橙色标记表示相对 A 有变化。单次动作播完重放，求解时不将首尾相连。'
     }
@@ -267,9 +295,12 @@
     function fillSelect() {
       el('which').replaceChildren()
       const labels = group
-        ? tones && batch === 'holdout'
-          ? ['第一组 · 舞蹈、起身、进食与悬飞', '第二组 · 跳跃、挑衅与飞行']
-          : ['第一组 · 行走与悬停', '第二组 · 出拳、奔跑与翻滚']
+        ? [0, 1].map(
+            (k) =>
+              ['第一组', '第二组'][k] +
+              ' · ' +
+              [...new Set(clips.filter((_, i) => i % 2 === k).map((c) => c.motion))].join('、'),
+          )
         : clips.map((c) => c.label + ' · ' + c.motion)
       labels.forEach((label, i) => el('which').add(new Option(label, i)))
       el('which').value = group ? +second : selected
@@ -286,24 +317,12 @@
       button('one', !group)
       const board = el('board')
       board.classList.toggle('grid', group)
-      const fill = el('versions').value === 'fill'
-      variants = tones
-        ? fill
-          ? ['base', 'guarded', 'span']
-          : ['base', 'blind', 'guarded']
-        : fill
-          ? ['base', 'joint', 'half']
-          : ['base', 'local', 'joint']
+      const pair = comparisons[el('versions').selectedIndex]
+      variants = ['base', ...pair.map(([key]) => key)]
       board.innerHTML =
         (group ? '<div>64 × 64</div>' : '') +
         '<div><b>A</b>原版</div>' +
-        (tones
-          ? fill
-            ? '<div><b>C</b>保护转光</div><div><b>D</b>保护转光及相邻帧</div>'
-            : '<div><b>B</b>联合选色</div><div><b>C</b>联合选色 · 保护转光</div>'
-          : fill
-            ? '<div><b>C</b>整段选色 · 一档</div><div><b>D</b>整段选色 · 半档</div>'
-            : '<div><b>B</b>逐格遮光</div><div><b>C</b>整段选色</div>')
+        pair.map(([, id, title]) => '<div><b>' + id + '</b>' + title + '</div>').join('')
       rows = []
       for (const [i, clip] of clips.entries()) {
         if (group ? i % 2 !== +second : i !== selected) continue
@@ -342,13 +361,9 @@
         const changed = (k) => edits.filter((e) => e[k].length).length
         el('change').disabled = !changed(variants[2]) && !changed(variants[1])
         el('hint').textContent =
-          '24 帧中，B 改了 ' +
-          changed('blind') +
-          ' 帧，C 改了 ' +
-          changed('guarded') +
-          ' 帧，D 改了 ' +
-          changed('span') +
-          ' 帧。下方为原尺寸。'
+          '24 帧中，' +
+          pair.map(([key, id]) => id + ' 改了 ' + changed(key) + ' 帧').join('，') +
+          '。下方为原尺寸。'
       }
       draw()
     }

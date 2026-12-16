@@ -133,3 +133,42 @@ test('a real turn followed by a phase shift retains the duration of the displaye
   assert.deepEqual(labels(ramp(), 'span'), [false, false, false])
   assert.deepEqual(labels(ramp('turn'), 'span'), [false, true, false])
 })
+
+test('equal neighboring labels cannot split at the seam under opposing spatial pressure', () => {
+  // Two 9/16 highlights straddle the seam. Only their spatial surroundings
+  // disagree. The other frames contain the dark shade alone.
+  const frames = [9, 0, 0, 9].map((bright, t) => {
+    function cell(q, count) {
+      const taps = Array.from({ length: 16 }, (_, i) => ({
+        a: i < count ? 4 : 0,
+        b: 0,
+        c: 0,
+        w: [1, 0, 0],
+        band: i < count ? 3 : 2,
+      }))
+      return {
+        q,
+        t,
+        id: 1,
+        pigment: 1,
+        face: 1,
+        taps,
+        bright: count,
+        min: count === 16 ? 3 : 2,
+        max: count ? 3 : 2,
+        high: count ? 20 : 10,
+        low: count === 16 ? 20 : 10,
+        color: count > 8 ? 20 : 10,
+      }
+    }
+    const cells = new Map([[4, cell(4, bright)]])
+    for (const q of [3, 5, 7]) cells.set(q, cell(q, t === 0 ? 16 : 0))
+    return { cells, fixed: new Set([10, 20]), match: (c) => cells.get(c.q), v: [0, 0, 0, 0.4, 0, 0, 0, 0.8] }
+  })
+  const { edits } = selectTones(frames, 3, true)
+  const colors = (k) => frames.map((f, t) => new Map(edits[t][k]).get(4) ?? f.cells.get(4).color)
+  assert.deepEqual(colors('span'), [20, 10, 10, 10])
+  assert.equal(colors('run')[0], colors('run')[3])
+  assert.deepEqual(labels(ramp(), 'run'), [false, false, false])
+  assert.deepEqual(labels(ramp('combined'), 'run'), [false, true, false])
+})

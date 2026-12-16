@@ -162,9 +162,9 @@ export function selectTones(frames, n, loop) {
     if (links.has(c)) protectedSpan.add(links.get(c))
     if (incoming.has(c)) protectedSpan.add(incoming.get(c))
   }
-  const edits = frames.map(() => ({ blind: [], guarded: [], span: [] }))
-  for (const name of ['blind', 'guarded', 'span']) {
-    const lock = name === 'span' ? protectedSpan : lit
+  const edits = frames.map(() => ({ blind: [], guarded: [], span: [], run: [] }))
+  for (const name of ['blind', 'guarded', 'span', 'run']) {
+    const lock = name === 'guarded' ? lit : protectedSpan
     const list = [...candidates].filter((c) => name === 'blind' || !lock.has(c))
     const ids = new Map(list.map((c, i) => [c, i]))
     const pairs = []
@@ -176,14 +176,21 @@ export function selectTones(frames, n, loop) {
       if (j === undefined) margins[i] += d.color === c.high ? weight : -weight
       else if (i < j) pairs.push([i, j, weight])
     }
+    // Keeping all original labels is feasible. A single violation must
+    // cost more than all unary and finite pair costs together. Each node
+    // contributes at most 1 + epsilon + 4 * .22 + 2 * .35 < 3.
+    const hard = 3 * list.length + 1
+    function temporal(c, d) {
+      connect(c, d, name === 'run' && c.color === d?.color ? hard : 0.35)
+    }
     for (const c of list) {
       const { cells } = frames[c.t]
       for (const q of [c.q - n, c.q + n, c.q % n ? c.q - 1 : -1, c.q % n < n - 1 ? c.q + 1 : -1]) {
         const d = cells.get(q)
         if (d?.face === c.face) connect(c, d, 0.22)
       }
-      connect(c, incoming.get(c), 0.35)
-      if (links.get(c) !== incoming.get(c)) connect(c, links.get(c), 0.35)
+      temporal(c, incoming.get(c))
+      if (links.get(c) !== incoming.get(c)) temporal(c, links.get(c))
     }
     const cut = binaryCut(margins, pairs)
     for (const [i, c] of list.entries()) {

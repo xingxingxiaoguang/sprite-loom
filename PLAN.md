@@ -2,11 +2,11 @@
 
 ## 当前进度
 
-2026-12-17 · **P4 [原色板跨帧选择](docs/measurements/tone-selection.md)完成研究，E 保留试播，默认沿用 A。唯一下一步是只读测量多底色格中，同一来源能否提供可用的相邻明暗档。**
+2026-12-17 · **P4 [三维表面色块](docs/measurements/surface-regions.md)已完成开发与留出复验，E 保留试播，默认沿用 A。唯一下一步是只读测量同一格内共同投过票的底色能否提前暴露微移后新增的跳色。**
 
-独立分支 `codex/surface-guided-pixel-art` 从 `codex/sprite-loom` 的 `9a6e5f4` 分出。本轮基线 `ed5e48e`，`c8ff852` 完成转光对照，`62d3c37` 共享普通姿态重拟合，`28f671b` 保护连续同色。12 个资产、24 段、576 帧的逐帧色板均不变。固定姿态的同面往返 385 → 3，真实动作 158 → 121，独立组的六次改善集中在团子猫舞蹈。实际只改 143 格，固定屏幕坐标另有三次新增往返。原库与默认交付不变。
+独立分支 `codex/surface-guided-pixel-art` 从 `codex/sprite-loom` 的 `9a6e5f4` 分出。本轮基线 `2d7a72e`，`1458d17` 验证[逐格选色上限](docs/measurements/pigment-support.md)，`29e2fe5` 完成 UV 连通分区、整套动作共用换色和微移对照。四个贴图资产、八段 192 帧的孤格减少 36.0%，两艘飞船换动作时相同首帧的色差归零。固定姿态微移仍新增 28 次强变化，按相同首帧去重后 20 次。未证明提前改票优于选色后归并，原库与默认交付不变。
 
-从 [投票取证](tests/fixtures/tone-selection.js)和[同色异来源反例](tests/unit/tone-selection.test.js)开始，保留绘制批次和原始贴图底色。用 `node tests/fixtures/tone-study.js pilot` 核对星帽法师与流星号。只统计多底色格里胜出显示色唯一对应一种底色、相邻明暗档也在本格投过票、逐帧色板可保留并能双向追踪的数量。若两类都能覆盖原有的非转光往返，才试画；否则停止按格择档，评估在离散前按可见表面区域组织色块。无库可跑合成反例，真实复验需本批库。
+从[可见选票](tests/fixtures/region-votes.js)开始，按[复验命令](docs/measurements/surface-regions.md#复验)重放原动作。只用原位深度测试后的同格样本，记录同一光照档下共同出现过的「原色 → 区域色」组合，先封存配对再对照 20 次去重反例，禁止将偏移输入用于建表。核对新增覆盖和需要撤回的并块数。若两类资产的已知反例都被覆盖且各段仍能减少孤格和内部边，再用新姿态、新偏移独立复验。否则停止追加屏幕邻接规则，转查表面色块自身的边界。无库先跑合成夹具，真实验证需本批库。
 
 按用户要求暂停[眉眼联合配色](docs/measurements/surface-ink.md)，只在重新聚焦局部造型时恢复原位置上限验证。主题配色停在[分组只读验证](docs/measurements/color-groups.md)，恢复时核对同组显示色票序独立性。P2 保持收束，[P3 已验收](docs/measurements/directions.md)。
 
@@ -17,9 +17,9 @@
 | 最终交付 | 一份可编辑的角色工程生成可直接切换动作和方向的游戏动画。取景、落点、时间、配色可复用，改一次能重新交回整套。 |
 | 今天能交付什么 | [角色工程](docs/ai-workflow.md#从一个-glb-交付动作集)支持单向或四向、多动作、枢轴、时间编排、锁定取景、细节标注、定向复核和撤销重做。库和普通 GLB 共用交付入口。工作台可直接读 `game/` 的 PNG 与 JSON 或单角色 ZIP。`author/` 留本机。 |
 | 可信起点 | 原分支 `codex/sprite-loom`。`3049347` 收束 P2，`9b3478a` 统一四向交付，`48dc128` 交付可选细节权重，`a38ba0d` 分开控制画幅与密度，`fa15f58` 分离可见来源与布局，`66ccbd3` 验证[眉眼间隙](docs/measurements/feature-gap.md)，`a988024` 保留[主次笔画实验](docs/measurements/shared-priority.md)，`9b9efbc` 完成[独立复验](docs/measurements/shared-transfer.md)，`71835c0` 提供[跨帧明暗取证](docs/measurements/structure.md)，`be68179` 提供[分隔带查询](docs/measurements/bands.md)，`59130a3` 验证[跨格落笔](docs/measurements/model-strokes.md)，`c86832c` 验证[双眼联动](docs/measurements/eye-pairs.md)，`be7b764` 提供[同移对照](docs/measurements/visibility.md)，`a481dd1` 验证[局部同移](docs/measurements/contact.md)，`021910a` 分离[可见性与重绘权限](docs/measurements/eye-contact.md)，`b84f4e6` 验证[轮廓眼点](docs/measurements/eye-outline.md)，`c523de1` 验证[标注范围](docs/measurements/eye-scope.md)。无待合入候选。核对 Git 与[库标识](docs/init.md#本批离线复现标识)。 |
-| 关键发现 | [跨帧原色板对照](docs/measurements/tone-selection.md#机制与覆盖范围)在同票夹具上分清相位偏移与真实转光。星帽法师和流星号两类共 54,239 格，52,847 格先遇到多底色，实际两类均未触发。 |
+| 关键发现 | [表面区域与跨动作对照](docs/measurements/surface-regions.md#为什么暂缓推广)中，E 与 F 仅 2.42% 的不透明格不同。微移新增的 20 次去重强变化中 19 次来自已见映射的新组合。 |
 | 恢复条件 | [流星号接缝左邻格仍闪动，挑战者号与信使号翻滚候选略增](docs/measurements/area.md#日常回归)。若能在新增位置区分欠采样与真实变化，并保住转光、金色、遮挡和成本，才重开 P2。原留出两段未触发面积采样，补测八段均触发。未做整库盲评或引擎测速。 |
-| 下一裁决 | 贴图中多个底色落到同一格时，按胜出色追溯的真实来源能否为两类资产同时提供另一档，并保留受光、运动和色板？ |
+| 下一裁决 | 用原位共同投票的信息能否预测微移后的新相邻颜色，同时保留两类资产的并块收益？ |
 
 ### 接手检查
 
@@ -38,6 +38,7 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 - **分隔带**用 `npm run -s loom -- trace jobs/bands.json`，核对[五段读回](docs/measurements/bands.md#实际动作)。
 - **模型重绘**用 `node --test tests/unit/model-strokes.test.js`。带库运行 `node tests/fixtures/stroke-study.js`，核对[三人六段](docs/measurements/stroke-runs.md#复验)的完整区间、反跳和双眼错行。
 - **运动补偿遮挡**用 `npm run -s loom -- trace jobs/visibility.json`。核对第 6 帧的 9、0、10 个样本及[同位置复验](docs/measurements/visibility.md#复验)。
+- **表面区域**用 `node --test tests/unit/surface-regions.test.js`。有库按[微移与换动作复验](docs/measurements/surface-regions.md#复验)核对五组对照、两艘飞船相同首帧、微移反例和无贴图赤狐。
 - **原色板跨帧选择**用 `node --test tests/unit/tone-selection.test.js`。有库按[三组复验](docs/measurements/tone-selection.md#复验)检查 576 帧、雄鹿接缝及[三个固定坐标](docs/measurements/tone-selection.md#固定屏幕坐标的反例)。
 - **全帧色块**用 `node --test tests/unit/surface-shadows.test.js tests/unit/trace.test.js`。有库按[开发与留出复验](docs/measurements/surface-shadows.md#复验)生成 16 段原速对照和八套实验图集。
 - **表面与眼色**用 `node --test tests/unit/surface-ink.test.js`。带库从[四人复验](docs/measurements/surface-ink.md#复验)读回自动版、共用偏差版和最深眼色版。
@@ -85,7 +86,7 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 | P1 表面追踪 | 已完成。[几何点与胜出色样本回投](docs/measurements/trace.md)，只读 | 若出现跨遮挡借色、错误邻接或失去来源的样本，先查对应关系。几何代表面、颜色贡献面与语义部件应分开。 |
 | P2 局部稳定性 | 已收束。[取证](docs/measurements/votes.md)通过，[同面平均](docs/measurements/footprint.md)撤回，[单档离散面积选色](docs/measurements/area.md)保留 | 新增闪回有可分离的成因且不损失真实转光时再判。 |
 | P3 角色工程 | **已验收。** [1.1 双动作包](docs/measurements/action-set.md)、[1.2 时间与取景](docs/measurements/timing.md)、[1.3 改稿](docs/measurements/revision.md)、[1.4 四向与整库](docs/measurements/directions.md) | 新能力仍按真实交付包独立读回，保护同相位换向和改稿边界。 |
-| P4 角色级创作 | [原生尺度](docs/measurements/native-size.md)与[局部布局重放](docs/measurements/pose-layout.md)已验收。[一次划区](docs/measurements/color-groups.md)通过只读验证，暂停换色。[细节权重](docs/measurements/details.md)保留为可选工具。 | [固定选版](docs/measurements/part-transfer.md)与[共格补点](docs/measurements/shared-transfer.md)未通过推广。[逐格恢复明暗](docs/measurements/structure.md)存在邻边冲突，[几何内线](docs/measurements/visual-structure.md)不能独立解析所有色块关系，保留[分隔带查询](docs/measurements/bands.md)，[逐帧重画](docs/measurements/model-strokes.md)会反复切换，[整段画单侧](docs/measurements/stroke-runs.md)会影响双眼关系，[双眼联动](docs/measurements/eye-pairs.md)暴露补偿遮挡。[局部同移](docs/measurements/contact.md)撤回逐格重投票，[校正可见性](docs/measurements/eye-contact.md)后[原位保留轮廓格](docs/measurements/eye-outline.md)仅改善一段，[保留原眉](docs/measurements/eye-scope.md)暴露全段取整冲突，[相邻运动](docs/measurements/eye-motion.md)的[排序](docs/measurements/eye-ranking.md)只改善一个动作，[定位无解区间](docs/measurements/eye-steps.md)后验证[中点路径](docs/measurements/eye-center.md)，[距离上下整](docs/measurements/eye-elastic.md)能恢复单帧却会放大倾斜，[固定眼色](docs/measurements/surface-ink.md)会减弱深眉相邻边，依用户要求暂停局部重绘，[全帧遮光](docs/measurements/surface-shadows.md)增加用色，[原色板求解](docs/measurements/tone-selection.md)在贴图上覆盖不足，先验多底色格中可用的真实来源。恢复换色时核对明暗、色组隔离与冲突处理。 |
+| P4 角色级创作 | [原生尺度](docs/measurements/native-size.md)与[局部布局重放](docs/measurements/pose-layout.md)已验收。[一次划区](docs/measurements/color-groups.md)通过只读验证，暂停换色。[细节权重](docs/measurements/details.md)保留为可选工具。 | [固定选版](docs/measurements/part-transfer.md)与[共格补点](docs/measurements/shared-transfer.md)未通过推广。[逐格恢复明暗](docs/measurements/structure.md)存在邻边冲突，[几何内线](docs/measurements/visual-structure.md)不能独立解析所有色块关系，保留[分隔带查询](docs/measurements/bands.md)，[逐帧重画](docs/measurements/model-strokes.md)会反复切换，[整段画单侧](docs/measurements/stroke-runs.md)会影响双眼关系，[双眼联动](docs/measurements/eye-pairs.md)暴露补偿遮挡。[局部同移](docs/measurements/contact.md)撤回逐格重投票，[校正可见性](docs/measurements/eye-contact.md)后[原位保留轮廓格](docs/measurements/eye-outline.md)仅改善一段，[保留原眉](docs/measurements/eye-scope.md)暴露全段取整冲突，[相邻运动](docs/measurements/eye-motion.md)的[排序](docs/measurements/eye-ranking.md)只改善一个动作，[定位无解区间](docs/measurements/eye-steps.md)后验证[中点路径](docs/measurements/eye-center.md)，[距离上下整](docs/measurements/eye-elastic.md)能恢复单帧却会放大倾斜，[固定眼色](docs/measurements/surface-ink.md)会减弱深眉相邻边，依用户要求暂停局部重绘，[全帧遮光](docs/measurements/surface-shadows.md)增加用色，[原色板求解](docs/measurements/tone-selection.md)在贴图上覆盖不足，[多底色格](docs/measurements/pigment-support.md)仍无法覆盖法师的往返。[表面分区](docs/measurements/surface-regions.md)保留试播，下一步验证同格投票能否预告新相邻颜色。恢复换色时核对明暗、色组隔离与冲突处理。 |
 
 原 2.1 的独立对照与局部可见性已进入 P0、P1。原 2.2 的换色隔离有基础夹具，跨动作表面引用、语义色组与完整改色验收仍保留在[手册](docs/production-roadmap.md#表面与配色边界)。单次追踪的面号不能直接作为长期角色标识。
 
@@ -178,3 +179,4 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 | 2026-12-16 | 从 `9a6e5f4` 分出 `codex/surface-guided-pixel-art`。[首轮试画](docs/measurements/surface-ink.md)保留解析可见性对照，撤回最深眼色。9 条深眉邻边减弱，轮廓保留导致多一次换色。四人 96 帧复跑一致，三版共 288 幅显示核对，约 7.64 秒、329 MiB。158 项无库、31 项带库、默认构建、175 组规格形变、48 组起点和 148 条目抽烘通过，未做留出、盲评和全量重建。转查联合配色上限。 |
 | 2026-12-16 | 用户要求优先整体产出，暂停眉眼。`477e2b4` 完成[全帧遮光与成片选色](docs/measurements/surface-shadows.md)。八个资产 384 帧逐格匹配原图，D 八套试播图集与统计复跑一致。两组总计约 8.11 秒，峰值 420 MiB。保留半档版试播，撤回整档降色。164 项无库、31 项带库、默认构建、175 组规格形变、48 组起点、148 条目抽烘通过。未改默认，未全量重建或盲评。转验原有色阶的整段选择。 |
 | 2026-12-17 | 从 `ed5e48e` 验证[原色板联合选择](docs/measurements/tone-selection.md)。`c8ff852` 保护转光时长，D 仍会拆开雄鹿接缝。`62d3c37` 修正乔治招手基线，`28f671b` 保留 E 试播。三组 576 帧复跑一致，合计约 8.96 秒，峰值 502 MiB。独立组 66 → 60 次同面往返，原尺寸差异小，不改默认。172 项无库、31 项带库、构建、175 组规格形变、48 组起点、148 条目抽烘通过，未全量重建或盲评。转查多底色格的选票来源。 |
+| 2026-12-17 | `1458d17` 验证 52,847 个[多底色格](docs/measurements/pigment-support.md)，保护后只剩 789 格可用，停止逐格换档。`29e2fe5` 完成[表面区域实验](docs/measurements/surface-regions.md)。开发与留出分别约 4.67 秒、423 MiB 和 5.64 秒、376 MiB。原图、实验包、无贴图对照、动作重排与微移复验通过，天顶号仍会放大细边变化，E 仅供试播。182 项核心、31 项带库、构建、175 组规格形变、48 组起点和 148 条目抽烘通过。未整库重建、盲评或引擎测速。转查同格共同选票。 |

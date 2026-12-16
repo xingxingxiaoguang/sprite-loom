@@ -275,12 +275,13 @@
   </main>
   <script>
     const { custom, clips, name: studyName } = __STUDY__
+    const outlines = studyName === 'silhouette'
     const batch = studyName === 'batch-palette'
     const boundaries = studyName === 'region-boundaries' || batch
     const regions = studyName === 'surface-regions' || boundaries
     const tones = studyName === 'tone-selection'
     const el = (id) => document.getElementById(id)
-    const comparisons = batch
+    const paletteComparisons = batch
       ? [
           [
             ['anchored', 'J', '表面共用色'],
@@ -390,6 +391,22 @@
                   ['joint', 'C', '整段选色'],
                 ],
               ]
+    const comparisons = outlines
+      ? [
+          [
+            ['path', 'D', '面积与连线'],
+            ['bridge', 'E', '仅补缺口'],
+          ],
+          [
+            ['area', 'C', '连续面积'],
+            ['path', 'D', '保留连线'],
+          ],
+          [
+            ['strict', 'B', '过半覆盖'],
+            ['area', 'C', '连续面积'],
+          ],
+        ]
+      : paletteComparisons
     if (regions) {
       document.querySelector('h1').textContent = '表面色块与像素选色'
       document.querySelector('small').textContent = 'SPRITELOOM  /  SURFACE STUDY'
@@ -510,6 +527,21 @@
       }
       if (examples.length && location.hash === '#phase') phase.open = true
     }
+    if (outlines) {
+      document.title = 'SpriteLoom · 剪影面积'
+      document.querySelector('h1').textContent = '轮廓如何落到像素格'
+      document.querySelector('small').textContent = 'SPRITELOOM  /  SILHOUETTE STUDY'
+      el('versions').replaceChildren(
+        new Option('A / D / E · 仅补缺口', 'bridge'),
+        new Option('A / C / D · 连线', 'path'),
+        new Option('A / B / C · 面积', 'area'),
+      )
+      el('diff').textContent = '标记轮廓变化'
+      document.querySelector('details p').textContent =
+        'A 命中 16 个采样点中的至少 8 个就落笔。B 要求至少 9 个。C 直接沿投影的外边和孔洞计算这格被模型覆盖的面积，至少占一半才落笔。D 在 C 上用轮廓内的直线检验短缺口，有真实色票并且不改变孔洞时才连接。E 在 A 上执行相同的连通检查，只补原图的缺口。各版保留原有动作和着色。'
+      document.querySelector('details p:last-child').textContent =
+        '开启轮廓变化标记时，橙色代表相对 A 减少的格子，绿色代表增加的格子。单段放大后可点击下一处变化，查看下方取样实例。'
+    }
     if (tones) {
       document.querySelector('h1').textContent = '原色板上的跨帧选色'
       document.querySelector('small').textContent = 'SPRITELOOM  /  TONE STUDY'
@@ -604,11 +636,11 @@
         rows.push({ clip, images, stages, status })
       }
       for (const name of ['prev', 'next', 'scrub', 'at']) el(name).hidden = group
-      el('change').hidden = group || (!tones && !regions)
+      el('change').hidden = group || (!tones && !regions && !outlines)
       el('hint').textContent = group
         ? '各段按原时间表同步对照。点击左侧名称放大，切换上方分组可查看另一组动作。'
         : '上方放大查看，下方保留 64 × 64 原图。空格播放或暂停，左右方向键逐帧。'
-      if (!group && (tones || regions)) {
+      if (!group && (tones || regions || outlines)) {
         const { edits } = clips[selected]
         const changed = (k) => edits.filter((e) => e[k].length).length
         el('change').disabled = !changed(variants[2]) && !changed(variants[1])
@@ -634,8 +666,13 @@
         for (const [i, v] of variants.entries()) {
           const pixels = images[t].slice()
           for (const [q, c] of clip.edits[t][v] ?? []) {
-            const value = el('diff').getAttribute('aria-pressed') === 'true' ? 0xff356aff : c
-            pixels.set([value & 255, (value >>> 8) & 255, (value >>> 16) & 255, 255], 4 * q)
+            const value =
+              el('diff').getAttribute('aria-pressed') === 'true'
+                ? outlines && c
+                  ? 0xff86bf00
+                  : 0xff356aff
+                : c
+            pixels.set([value & 255, (value >>> 8) & 255, (value >>> 16) & 255, value >>> 24], 4 * q)
           }
           const image = new ImageData(pixels, n, n)
           for (const ctx of stages[i]) ctx.putImageData(image, 0, 0)
@@ -717,4 +754,5 @@
     build()
     requestAnimationFrame(tick)
   </script>
+  <!-- study panel -->
 </html>

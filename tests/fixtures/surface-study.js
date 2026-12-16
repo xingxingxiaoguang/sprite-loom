@@ -152,6 +152,7 @@ export async function runStudy({
   analyze,
   finish,
   args = process.argv.slice(2),
+  panel,
 }) {
   const group = args[0] ?? 'pilot'
   const sets = validation ? { pilot, holdout, validation } : { pilot, holdout }
@@ -186,6 +187,8 @@ export async function runStudy({
   const data = JSON.stringify({ custom, clips: views, name, group }).replaceAll('<', '\\u003c')
   writeFileSync(
     root + '/review.html',
-    template.replace('__STUDY__', () => data),
+    template
+      .replace('<!-- study panel -->', () => (panel ? readFileSync(panel, 'utf8') : ''))
+      .replace('__STUDY__', () => data),
   )
 }

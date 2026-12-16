@@ -2,11 +2,11 @@
 
 ## 当前进度
 
-2026-12-16 · **P4 [由模型结构指导像素重绘](docs/architecture.md#结构解析与重绘)进入验证。唯一下一步是在 [structure.test.js](tests/unit/structure.test.js) 跑同覆盖、异排列的移动色带，判断投票前能否发现并短时跟随丢失的分隔。**
+2026-12-16 · **P4 [投票前的分隔带发现](docs/measurements/bands.md)通过只读验收。唯一下一步是用正装女士出拳的两笔模型坐标，检验直接重绘能否在自动版没有独立留白时重新组织两笔。**
 
-基线 `02f5e84`，分支 `codex/sprite-loom`。用户允许从模型信息直接重绘。保留自动烘焙作为独立对照。结构解析与传统归并并行，画法可以重新分配像素。遮挡、动作、表情、取景与时钟独立核对。[上一轮证据](docs/measurements/visual-structure.md)说明同色或丢票后很难从成品恢复次序。
+分支 `codex/sprite-loom`。按[结构解析与重绘](docs/architecture.md#结构解析与重绘)保留自动版。现有扫描无需部件名称或坐标即可查出可见分隔。第 12 帧眉眼之间两个肤色样本没有贡献胜出色，能检出但没有连上前后帧。新角色也出现了稳定跟错粗采样的例子，暂不对检出项自动改图。
 
-按[事先约定](docs/measurements/bands.md)先检验可见次序、闭合和遮挡中断，再做真实角色复验。无库不通过时只保留诊断并记录反例。通过后仍需区分有证据的关系和获准重绘的关系。暂停逐点补色、挖空与无条件改光。
+从[已确认的来源](docs/measurements/feature-gap.md#复验)一次选择两笔和承接面。对照去掉两笔的模型底图，用姿态、材质和可见性直接决定画法。先看原尺寸、原速，再核对新落点是否依赖同格原色。影响表情、遮挡、发缘或引入跳变则保留原状，不能用帧数批准风格。
 
 主题配色停在[分组只读验证](docs/measurements/color-groups.md)，待细节裁决后重判。恢复时从 `tests/unit/palette.test.js` 的同组显示色票序独立性开始。P2 保持收束，[P3 已验收](docs/measurements/directions.md)。
 
@@ -19,7 +19,7 @@
 | 可信起点 | 分支 `codex/sprite-loom`。`3049347` 收束 P2，`9b3478a` 统一四向交付，`48dc128` 交付可选细节权重，`a38ba0d` 分开控制画幅与密度，`fa15f58` 分离可见来源与布局，`66ccbd3` 验证[眉眼间隙](docs/measurements/feature-gap.md)，`a988024` 保留[主次笔画实验](docs/measurements/shared-priority.md)，`9b9efbc` 完成[独立复验](docs/measurements/shared-transfer.md)，`71835c0` 提供[跨帧明暗取证](docs/measurements/structure.md)。无待合入候选。核对 Git 与[库标识](docs/init.md#本批离线复现标识)。 |
 | 关键发现 | 正装女士出拳第 12 帧 (68, 30) 到下格，[32 列中 29 列有眉肤眼次序](docs/measurements/visual-structure.md#两段边与一个混合位置)，另有 2 列直接接触。成品两格同色。仅记录接触或只看色差都会遗漏窄带。 |
 | 恢复条件 | [流星号接缝左邻格仍闪动，挑战者号与信使号翻滚候选略增](docs/measurements/area.md#日常回归)。若能在新增位置区分欠采样与真实变化，并保住转光、金色、遮挡和成本，才重开 P2。原留出两段未触发面积采样，补测八段均触发。未做整库盲评或引擎测速。 |
-| 下一裁决 | 只从本帧可见样本发现的两笔与中间带，能否在相邻姿态重新找到，且不跨遮挡或真实闭合延续？ |
+| 下一裁决 | 允许跨原格落笔后，能否按模型位置保留两笔间隔、运动与遮挡？ |
 
 ### 接手检查
 
@@ -35,6 +35,7 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 - **无资产库**可做核心夹具。上面检查表面归属、换色基础与四向交付。复验[投票反例](docs/measurements/palette.md#复验)也可从无库开始。完整无库检查用 `npm test` 和 `npm run build`。
 - **细节复验**用 `node --test tests/integration/details.test.js` 与[七个资产的核对记录](docs/measurements/details.md)。按[命令](docs/measurements/details.md#复验)生成扫描页和标注成品。
 - **明暗复验**用 `node --test tests/unit/structure.test.js`。带库按[两人六段](docs/measurements/structure.md#复验)核对 144 帧、三维贡献点、邻边与 32 × 32 复投票。避免把筛出的相邻格对数当作闪烁次数。
+- **分隔带**用 `npm run -s loom -- trace jobs/bands.json`，核对[五段读回](docs/measurements/bands.md#实际动作)。
 - **结构解析**用 `node --test tests/unit/inner.test.js tests/unit/structure.test.js`。带库按[两人出拳与右踢](docs/measurements/visual-structure.md#复验)核对 96 帧、几何信号及三档来源次序。
 - **分组复验**用 `npm run -s loom -- trace jobs/group-trace.json`。首帧 1,043 个可见格，其中单组 556 格、同组多色 83 格。六段独立读回、留出与改源对照见[复验命令](docs/measurements/color-groups.md#复验)。
 - **有资产库**先用 `npm run -s loom -- trace jobs/palette-trace.json` 核对首格的 5 / 3 张精确票，详见[复验](docs/measurements/palette-sources.md#复验)。用 `npm run test:library` 复验真实动作与交付，再用 `npm run -s loom -- trace jobs/trace.json`。当前版本的流星号应得到 `ok=true`、`count=25`，取点方式为 `color`。若读数不同，先查提交、源哈希、镜头、动作和参数，记录差异后再比较。详细口径见[追踪命令](docs/ai-workflow.md#追踪实际表面点)。
@@ -71,7 +72,7 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 | P1 表面追踪 | 已完成。[几何点与胜出色样本回投](docs/measurements/trace.md)，只读 | 若出现跨遮挡借色、错误邻接或失去来源的样本，先查对应关系。几何代表面、颜色贡献面与语义部件应分开。 |
 | P2 局部稳定性 | 已收束。[取证](docs/measurements/votes.md)通过，[同面平均](docs/measurements/footprint.md)撤回，[单档离散面积选色](docs/measurements/area.md)保留 | 新增闪回有可分离的成因且不损失真实转光时再判。 |
 | P3 角色工程 | **已验收。** [1.1 双动作包](docs/measurements/action-set.md)、[1.2 时间与取景](docs/measurements/timing.md)、[1.3 改稿](docs/measurements/revision.md)、[1.4 四向与整库](docs/measurements/directions.md) | 新能力仍按真实交付包独立读回，保护同相位换向和改稿边界。 |
-| P4 角色级创作 | [原生尺度](docs/measurements/native-size.md)与[局部布局重放](docs/measurements/pose-layout.md)已验收。[一次划区](docs/measurements/color-groups.md)通过只读验证，暂停换色。[细节权重](docs/measurements/details.md)保留为可选工具。 | [固定选版](docs/measurements/part-transfer.md)与[共格补点](docs/measurements/shared-transfer.md)未通过推广。[逐格恢复明暗](docs/measurements/structure.md)存在邻边冲突，[几何内线](docs/measurements/visual-structure.md)不能独立解析所有色块关系，先验证投票前的可见排列与时序，再按[重绘条件](docs/production-roadmap.md#从模型信息重绘)比较整段重画和自动版。恢复换色时核对明暗、色组隔离与冲突处理。 |
+| P4 角色级创作 | [原生尺度](docs/measurements/native-size.md)与[局部布局重放](docs/measurements/pose-layout.md)已验收。[一次划区](docs/measurements/color-groups.md)通过只读验证，暂停换色。[细节权重](docs/measurements/details.md)保留为可选工具。 | [固定选版](docs/measurements/part-transfer.md)与[共格补点](docs/measurements/shared-transfer.md)未通过推广。[逐格恢复明暗](docs/measurements/structure.md)存在邻边冲突，[几何内线](docs/measurements/visual-structure.md)不能独立解析所有色块关系，保留[分隔带查询](docs/measurements/bands.md)，按[重绘条件](docs/production-roadmap.md#从模型信息重绘)比较整段重画和自动版。恢复换色时核对明暗、色组隔离与冲突处理。 |
 
 原 2.1 的独立对照与局部可见性已进入 P0、P1。原 2.2 的换色隔离有基础夹具，跨动作表面引用、语义色组与完整改色验收仍保留在[手册](docs/production-roadmap.md#表面与配色边界)。单次追踪的面号不能直接作为长期角色标识。
 
@@ -145,3 +146,4 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 | 2026-12-16 | `a988024` 基线的[六段独立复验](docs/measurements/shared-transfer.md)未通过。D 仅在庄园领主出拳第 5–7 帧新增眼点，正装女士没有触发，停止共格补点。共 576 帧次显示核对，固定动作与前轮复跑数据逐字节一致，新六段复验约 18.52 秒。无新警告，未做人评。只更新测量和交接，转向已有结构的明暗取证。 |
 | 2026-12-16 | 按用户提出的视觉锚点扩大到[全身明暗关系](docs/measurements/structure.md)。两人六段 40,403 个三帧起点，逐格恢复会削弱邻边，保留只读取证，转向成段边界。144 帧匹配交付，含标定、烘焙和诊断约 12.68 秒。117 项无库、29 项带库、默认构建、175 组规格形变、48 组起点、148 条目抽烘通过。未改生产，未验证跨风格、循环、人评或全库重烘。 |
 | 2026-12-16 | [视觉结构解析调研](docs/measurements/visual-structure.md)用两人出拳与右踢检查几何内线和来源关系。1,309 条明暗减弱或反向的格边中，539 条在 16、32 档都能找到直接接触但无几何响应。仅接触无法判断重要性。优先验证投票前的来源次序。96 帧读回一致，带库 29 项、内线与结构 12 项通过。含标定与重采约 12.84 秒。仅更新研究与计划，未实现通用跟踪或验证画质和人评。 |
+| 2026-12-16 | `9c19eac` 调整 P4 架构，允许模型直接重绘。交付[可见分隔带只读查询](docs/measurements/bands.md)。同覆盖异次序、闭合与遮挡对照通过。五段 120 帧独立读回一致，2,690 条相邻帧对应中 2,609 条两端均能局部复现，眉眼仍难连帧。保留自动版，转向由模型重新落笔。122 项无库、30 项带库与默认构建通过，未测语义误报率和人评。 |

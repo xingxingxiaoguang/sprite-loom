@@ -2,6 +2,7 @@ import { cacheRaster, depthEpsilon, snap, toneBand } from './raster.js'
 import { centerFirst, colorDistance, primitiveMap } from './resolve.js'
 import { hex, voteInspector } from './votes.js'
 import { bindColorGroups, groupVotes, summarizeGroups } from './color-groups.js'
+import { traceBands } from './bands.js'
 import { fitRegions } from '../motion/rigid.js'
 
 import { neighbor } from '../../timing.js'
@@ -221,8 +222,11 @@ function observeFrame(cache, n, primitive, orders, frame, views, explain, classi
         : primitive[f] === primitive[representative] && buffer.rgba[start + d] === sample.color[q]
     })
     if (offset === undefined) throw Error('结果颜色没有对应到当前帧可见样本')
-    const k = start + offset
-    const face = buffer.faces[k]
+    return tap(start + offset, density)
+  }
+  function tap(k, density) {
+    const width = n * density
+    const face = (density === S ? grid : details[density]).faces[k]
     const sx = (k % width) + 0.5,
       sy = Math.floor(k / width) + 0.5
     const weights = barycentric(verticesOn(density), ...vertices(face), sx, sy)
@@ -266,7 +270,7 @@ function observeFrame(cache, n, primitive, orders, frame, views, explain, classi
       onCell,
     )
   }
-  return { origin, project, scan }
+  return { origin, tap, project, scan }
 }
 
 // The earlier hover benchmark compensates only whole-pixel translation.
@@ -318,6 +322,12 @@ export function traceSurface(
   if (typeof votes !== 'boolean') throw Error('votes 应为 true 或 false')
   if (!['raw', 'aligned'].includes(space)) throw Error('space 只能是 raw 或 aligned')
   if (!['geometry', 'color'].includes(anchor)) throw Error('anchor 只能是 geometry 或 color')
+  if (points === 'bands') {
+    if (space !== 'aligned' || votes || colorGroups !== undefined || anchor !== 'geometry')
+      throw Error('bands 需要 aligned，不接受选色、投票或色组选项')
+    if (cache.layouts.some((l) => l.batches.some((b) => b.sample || !b.source?.tag)))
+      throw Error('bands 需要带来源标识的无贴图网格')
+  }
   const classify = colorGroups === undefined ? null : bindColorGroups(cache, colorGroups)
   if (points === 'groups') {
     if (!classify) throw Error('整段色组查询需要 colorGroups')
@@ -332,6 +342,12 @@ export function traceSurface(
   }
   const { primitive } = primitiveMap(cache)
   const orders = { [S]: centerFirst(n, S), [2 * S]: centerFirst(n, 2 * S), [4 * S]: centerFirst(n, 4 * S) }
+  if (points === 'bands') {
+    return traceBands(cache.positions.length, n, S, loop, primitive, (t, inspect) => {
+      pass.project(t)
+      pass.raster(true, (views) => inspect(views, observeFrame(cache, n, primitive, orders, t + 1, views)))
+    })
+  }
   const explain = votes ? voteInspector(n, S, primitive, orders) : null
   if (points === 'groups') {
     const frames = []

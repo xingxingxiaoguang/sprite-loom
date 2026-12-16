@@ -1,0 +1,20 @@
+{
+  "source": "library:womgl-formal",
+  "clip": "Punch_Right",
+  "loop": false,
+  "size": 128,
+  "framing": {
+    "extent": 2.580183204584276,
+    "offset": [
+      -0.02997457874484729,
+      -0.896094187358968,
+      -0.020007770151512567
+    ],
+    "yaw": -0.77,
+    "pitch": 0.09,
+    "size": 128,
+    "sourceHash": "2b608986111df6abb3ad513e7c855131d13196d608362f184cb38ab95e0a3285"
+  },
+  "space": "aligned",
+  "points": "bands"
+}

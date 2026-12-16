@@ -56,11 +56,15 @@ export async function traceJob(file) {
   }
   if (options.model !== 'glb' && (job.sourceSeconds !== undefined || job.includeEnd !== undefined))
     throw Error('自定源时刻仅适用于 GLB 内置动画')
+  const bands = points === 'bands'
+  if (bands && (!asset || job.anchor !== undefined))
+    throw Error('bands 需要 GLB，起点取自可见子样本，请省略 anchor')
   const world = await makeScene({
     ...options,
     frames,
     size,
     loop,
+    details: bands ? 'scan' : undefined,
     traceSources: !!colorGroups || job.votes === true,
     includeEnd: job.includeEnd,
     sourceSeconds: job.sourceSeconds,
@@ -88,7 +92,7 @@ export async function traceJob(file) {
     frames,
     loop,
     space,
-    anchor,
+    anchor: bands ? 'samples' : anchor,
     ...(job.votes && { votes: true }),
     ...(colorGroups && { colorGroups }),
     selection: typeof points === 'string' ? points : 'manual',

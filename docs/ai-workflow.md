@@ -144,6 +144,15 @@ echo '{"type":"redo"}' | npm run -s loom -- revise "$run/back" - "$run/again"
 
 用 `npm run -s loom -- bake jobs/hover.json assets/runs/hover` 烘焙六艘飞船。先看 `striker/sheet.png` 第 15–17 帧的金色面板和翼尖，再看挑战者号的舱盖与亮边。局部选色已在原始与稳定渲染中同时启用。`compare.png` 对比运动补偿及成品设置。用 `npm run test:library` 核对六艘飞船悬停、翻滚的[交付图集、闪回与显隐计数](measurements/area.md#日常回归)。单帧透明度跳变可另试 `edgeStrength`，不要用它调整机身内部颜色。
 
+### 查看分隔带
+
+`npm run -s loom -- trace jobs/bands.json` 扫描正装女士整段出拳。也可提供无贴图 GLB、动作、`size`、`loop`、`space: "aligned"`、`points: "bands"`。复用工程时带上首向 `framing` 和同一时钟。省略 `anchor`、`votes` 和 `colorGroups`。与常规 trace 一样，不包含重拟合、手动决定与最终风格。查询不改图。
+
+- `traces` 每帧一项，`count` 是帧数。每条 `bands` 的 `sources` 是三个不同的可见来源，顺序为左、中、右（`axis: "x"`）或上、中、下（`"y"`）。标识来自[细节扫描](#细节权重)。中间一段沿该轴宽度最多一格。它可以是分隔、笔画或遮挡物。
+- `spans` 每项为 `[扫描线, 起点, 终点)`，终点不含。单位为输出格的 `1/density`，当前密度为 4。x 轴扫描时扫描线为 y，y 轴扫描时为 x。中间段共有 `samples` 个可见样本，其中 `kept` 个精确贡献了所在格的胜出色。零仅指本段未贡献，不能推断整块消失。
+- `previous`、`next` 分别指向相邻帧 `bands` 数组中的编号，从 1 开始。单列、遮挡、闭合、来源变化或双向投影不吻合时不建立对应，用 `null` 表示。只有 `loop: true` 可跨首尾。编号只在本次查询内有效。
+- 先按感兴趣的来源挑选，再核对原尺寸画面和[高密反例](measurements/bands.md#实际动作)。例子中第 12 帧的 `0/1/0 → 0/0/0 → 0/1/1` 有两个中间样本，均未贡献原色。仅凭连帧数会漏掉这一处。
+
 ### 追踪实际表面点
 
 `npm run -s loom -- trace jobs/trace.json` 会在流星号悬停中寻找短时变色，返回一行 JSON。只读诊断，不生成图集。任何输入都可以手动指定点。以下任务无需安装库。
@@ -163,7 +172,7 @@ JSON
 | `source`、`action`、`clip`、`size`、`frames`、`includeEnd`、`sourceSeconds` | 与单个烘焙任务相同，外部路径相对任务文件。只查单个动作，默认 64 × 64、24 帧。 |
 | `framing` | GLB 可选。复制工程预检的 `framing` 追踪首向。其他方向取 `views[i].framing`，补上同一工程的 `framing.sourceHash` 与 `size`。文件哈希和画布尺寸须匹配。按工程同步填写动作、帧数和源时刻。省略时沿用库镜头或普通文件的自动取景。 |
 | `loop` | 必填布尔值。省略 `targets` 时检查实际相邻帧，只有 true 连接首尾。显式指定目标可以跨间隔，非邻接关系标为 `adjacent: false`。 |
-| `points` | 数组。帧号从 1 开始，像素从左上角 (0, 0) 开始。也可填 `"flashes"`，仅用于 aligned 下单个刚体运动组覆盖全部顶点的动作。自动搜索抵消整像素平移后的[强闪回候选](measurements/surface.md)。 |
+| `points` | 数组。帧号从 1 开始，像素从左上角 (0, 0) 开始。[分隔带](#查看分隔带)与色组按帧输出。也可填 `"flashes"`，仅用于 aligned 下单个刚体运动组覆盖全部顶点的动作。自动搜索抵消整像素平移后的[强闪回候选](measurements/surface.md)。 |
 | `space` | 默认 `raw`，跳过拟合。可选 `aligned`，用全片段拟合的投影补偿。两者都不执行短形变重拟合、复核决定、时序遮罩和描边。 |
 | `anchor` | 默认 `geometry`，取 4 × 4 代表面的真实样本。`color` 取精确命中胜出色且最靠中心的真实样本，可能来自 4 × 4、8 × 8 或 16 × 16。两者都只代表一个点。 |
 | `votes` | 可选布尔值，默认 false。开启后为每个落点增加当帧候选、密采样参照和纹理偏移对照。建议先用手动点查询。 |

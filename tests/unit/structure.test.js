@@ -1,6 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import { cacheRaster } from '../../src/pipeline/render/raster.js'
+import { traceSurface } from '../../src/pipeline/render/trace.js'
+import { findBands } from '../../src/pipeline/render/bands.js'
 import { captureGeometry } from '../../src/inputs/cache.js'
 import {
   boundaries,
@@ -143,4 +146,158 @@ test('a known two-tone plate agrees with its independent RGBA, motion tracks and
   )
   bytes[0] = 0
   assert.throws(() => studyStructure(cache, camera, pack, 'plate'), assert.AssertionError)
+})
+
+// One pixel across, four sample columns. Both plates have identical tag
+// histograms and colors. Only the order of the strips distinguishes them.
+function strips({ outside = false, states = ['open', 'lit', 'open'], loop = false, vertical = false } = {}) {
+  const n = 10,
+    scene = new T.Scene()
+  const camera = new T.OrthographicCamera(0, n, n, 0, 0.1, 10)
+  camera.position.z = 5
+  camera.updateMatrixWorld()
+  function part(tag, width, color, z) {
+    const mesh = new T.Mesh(new T.PlaneGeometry(width, 4), new T.MeshBasicMaterial({ color }))
+    mesh.name = tag
+    mesh.position.z = z
+    scene.add(mesh)
+    return mesh
+  }
+  const a = part('a', 0.5, dark, 0),
+    c = part('c', 0.25, light, 0),
+    b = part('b', 0.25, dark, 1)
+  const cover = part(states.includes('alias') ? 'c' : 'd', 0.25, light, 2)
+  const positions = [1, 5, 2, 6, 1, 4, 2, 3, 5]
+  const cache = captureGeometry(
+    {
+      scene,
+      surfaceRef: (o) => ({ tag: () => o.name }),
+      pose(u) {
+        const t = Math.round(u * states.length),
+          state = states[t],
+          x = positions[t]
+        const place = (o, p) => {
+          o.rotation.z = vertical ? -Math.PI / 2 : 0
+          o.position.x = vertical ? 4 : x + p
+          o.position.y = vertical ? n - x - p : 6
+        }
+        place(a, outside ? 0.5 : 0.25)
+        place(c, outside ? 0.125 : 0.625)
+        place(b, state === 'closed' ? 0.625 : 0.875)
+        place(cover, ['cover', 'alias'].includes(state) ? 0.625 : 20)
+        const normals = a.geometry.attributes.normal
+        for (let i = 0; i < normals.count; i++)
+          normals.setXYZ(i, 0, state === 'lit' ? 1 : 0, state === 'lit' ? 0 : 1)
+        scene.updateMatrixWorld(true)
+      },
+    },
+    states.length,
+  )
+  const pass = cacheRaster(cache, null, camera, n, 4),
+    base = []
+  for (let t = 0; t < states.length; t++) {
+    pass.project(t)
+    pass.raster(true, ({ grid, automatic }) => {
+      const counts = {}
+      grid.faces.forEach((face, k) => {
+        if (!face) return
+        const q = Math.floor(k / (n * 16)) * n + Math.floor((k % (4 * n)) / 4)
+        const key = q + ' ' + grid.tags[k]
+        counts[key] = (counts[key] ?? 0) + 1
+      })
+      base.push({ counts, color: automatic.color, cover: automatic.cover })
+    })
+  }
+  const frames = traceSurface(cache, camera, { size: n, loop, space: 'aligned', points: 'bands' })
+  return { frames, base, cache, camera }
+}
+
+test('same coverage and identical pixels can encode different moving separators', () => {
+  const { frames, base } = strips()
+  const other = strips({ outside: true })
+  assert.deepEqual(base, other.base)
+  assert.notEqual(base[0].color[21], base[1].color[25])
+  for (const [t, { bands }] of frames.entries()) {
+    assert.equal(bands.length, 1)
+    const [band] = bands
+    assert.equal(band.axis, 'x')
+    assert.deepEqual(band.sources, ['a', 'c', 'b'])
+    assert.deepEqual(
+      other.frames[t].bands.map((v) => v.sources),
+      [['c', 'a', 'b']],
+    )
+    const start = [6, 22, 10][t]
+    assert.deepEqual(
+      band.spans,
+      Array.from({ length: 16 }, (_, i) => [i + 8, start, start + 1]),
+    )
+    assert.equal(band.samples, 16)
+    assert.equal(band.kept, 0)
+    assert.equal(band.previous, t ? 1 : null)
+    assert.equal(band.next, t === 2 ? null : 1)
+  }
+})
+
+test('closure, a visible third party and reappearance split tracks, including vertical scans', () => {
+  const states = ['open', 'open', 'closed', 'open', 'cover', 'open', 'open']
+  const { frames } = strips({ states, vertical: true, loop: true })
+  assert.deepEqual(
+    frames.map((f) => f.bands.map((b) => [b.axis, b.sources.join(''), b.previous, b.next])),
+    [
+      [['y', 'acb', 1, 1]],
+      [['y', 'acb', 1, null]],
+      [],
+      [['y', 'acb', null, null]],
+      [['y', 'adb', null, null]],
+      [['y', 'acb', null, 1]],
+      [['y', 'acb', 1, 1]],
+    ],
+  )
+})
+
+test('an identically tagged occluder cannot inherit a track even with the same screen order', () => {
+  const { frames } = strips({ states: ['open', 'alias', 'open'] })
+  for (const f of frames) {
+    const [b] = f.bands
+    assert.deepEqual([b.sources, b.previous, b.next], [['a', 'c', 'b'], null, null])
+  }
+})
+
+test('a blank lane, a fork, a wide middle and a stale background tag cannot bridge separate strips', () => {
+  function rows(...lines) {
+    const tags = lines
+      .map((line) => line.padEnd(8, '.'))
+      .join('')
+      .padEnd(64, '.')
+      .split('')
+    const faces = Uint8Array.from(tags, (t) => t !== '.')
+    for (let i = 0; i < 64; i++) if (!faces[i]) tags[i] = 'c'
+    return findBands({ tags, faces }, 2, 4)
+      .filter((b) => b.axis === 'x' && b.sources.join('') === 'acb')
+      .map((b) => b.spans)
+  }
+  assert.deepEqual(rows('acb', 'a.b', 'acb', 'acccccb'), [[[0, 1, 2]], [[2, 1, 2]]])
+  assert.deepEqual(rows('accccb', 'acbacb', 'accccb'), [[[0, 1, 5]], [[1, 1, 2]], [[1, 4, 5]], [[2, 1, 5]]])
+  assert.deepEqual(rows('acb', '.acb', '..acb'), [
+    [
+      [0, 1, 2],
+      [1, 2, 3],
+      [2, 3, 4],
+    ],
+  ])
+  assert.deepEqual(rows('......ac', 'b', 'aca'), [])
+})
+
+test('the strip scan refuses inputs without comparable source or projection evidence', () => {
+  const { cache, camera } = strips()
+  const run = (extra) =>
+    traceSurface(cache, camera, { size: 10, loop: false, space: 'aligned', points: 'bands', ...extra })
+  for (const opts of [{ space: 'raw' }, { votes: true }, { colorGroups: [] }, { anchor: 'color' }])
+    assert.throws(() => run(opts), /aligned/)
+  const batch = cache.layouts[0].batches[0]
+  batch.sample = () => 0
+  assert.throws(() => run({}), /无贴图/)
+  delete batch.sample
+  delete batch.source
+  assert.throws(() => run({}), /来源/)
 })

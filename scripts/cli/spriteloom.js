@@ -37,6 +37,7 @@ const help = {
     timing: 'loop 必填，可指定 sourceSeconds、durationsUs 或单次 includeEnd',
   },
   trace: {
+    bands: 'jobs/bands.json 从无贴图 GLB 的可见子样本查分隔带与相邻帧对应，仅支持 aligned',
     groups: 'jobs/group-trace.json 按帧统计色组。colorGroups 可用相对路径或含 sourceHash、regions 的对象',
     detail: '用 points 指定局部位置并开启 votes，查看精确票的源网格、贴图坐标和色组',
   },

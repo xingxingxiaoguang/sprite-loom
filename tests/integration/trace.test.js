@@ -142,3 +142,32 @@ test('changing only the normals at frame four still changes the visible highligh
   assert.equal(actual.color, '#a87924')
   assert.equal(previousLight.color, '#a68f76')
 })
+
+test('the untargeted band scan finds a lost strip between equal-colored marks and only links reciprocal neighbors', async () => {
+  const result = await traceJob('jobs/bands.json')
+  assert.equal(result.selection, 'bands')
+  assert.equal(result.asset, result.framing.sourceHash)
+  assert.equal(result.count, 24)
+  const strip = result.traces[11].bands.find(
+    (b) => b.axis === 'y' && b.sources.join(' ') === '0/1/0 0/0/0 0/1/1',
+  )
+  assert.deepEqual(strip.spans, [[272, 123, 124], [273, 123, 124]])
+  assert.equal(strip.kept, 0)
+  assert.equal(strip.samples, 2)
+  assert.equal(strip.previous, null)
+  assert.equal(strip.next, null)
+  let links = 0
+  for (const [t, { bands }] of result.traces.entries()) {
+    for (const [i, band] of bands.entries()) {
+      if (t === 0) assert.equal(band.previous, null)
+      if (t === 23) assert.equal(band.next, null)
+      if (!band.next) continue
+      const next = result.traces[t + 1].bands[band.next - 1]
+      assert.equal(next.previous, i + 1)
+      assert.equal(next.axis, band.axis)
+      assert.deepEqual(next.sources, band.sources)
+      links++
+    }
+  }
+  assert.ok(links > 0)
+})

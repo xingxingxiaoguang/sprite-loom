@@ -13,7 +13,7 @@ import { readGame } from '../../src/delivery/reader.js'
 import { readActionSet, readActionData } from './read-action-set.js'
 const n = 64,
   count = 24
-async function study(id, clip, pack, evidence, analyze) {
+export async function study(id, clip, pack, evidence, analyze) {
   const action = pack.action(clip)
   if (!action) throw Error(id + ' 未找到成品动作 ' + clip)
   const { options, entry } = await resolveInput({ source: 'library:' + id, clip }, process.cwd())

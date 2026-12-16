@@ -3,7 +3,7 @@ import test from 'node:test'
 import * as T from 'three'
 import { captureGeometry } from '../../src/inputs/cache.js'
 import { cacheRaster, light } from '../../src/pipeline/render/raster.js'
-import { toneEvidence, selectTones } from '../fixtures/tone-selection.js'
+import { toneEvidence, selectTones, winnerPigment } from '../fixtures/tone-selection.js'
 
 // The same triangle changes either its projected position or only its
 // shading normals. At 4x4 both experiments cast exactly the same votes.
@@ -171,4 +171,14 @@ test('equal neighboring labels cannot split at the seam under opposing spatial p
   assert.equal(colors('run')[0], colors('run')[3])
   assert.deepEqual(labels(ramp(), 'run'), [false, false, false])
   assert.deepEqual(labels(ramp('combined'), 'run'), [false, true, false])
+})
+
+test('a mixed cell can use only the unambiguous winner pigment, including its other shade', () => {
+  const a = { color: 1, base: 'a' },
+    b = { color: 2, base: 'a' },
+    c = { color: 3, base: 'c' }
+  assert.deepEqual(winnerPigment([c, a, b], 1), [a, b])
+  assert.equal(winnerPigment([a, b, { ...c, color: 1 }], 1), null)
+  assert.equal(winnerPigment([a, b, { ...c, color: 2 }], 1), null)
+  assert.equal(winnerPigment([a, c], 2), null)
 })

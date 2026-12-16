@@ -48,7 +48,18 @@ function correspondence(v, topology, primitive, cells, n) {
   }
 }
 
-export function toneEvidence(cache, camera, n) {
+// For the read-only audit only, identify the pigment by *every* exact
+// winning vote. An ambiguous alternative cannot be attributed either.
+export function winnerPigment(votes, color) {
+  const match = votes.find((p) => p.color === color)
+  if (!match || votes.some((p) => p.color === color && p.base !== match.base)) return null
+  const own = votes.filter((p) => p.base === match.base)
+  const colors = new Set(own.map((p) => p.color))
+  if (votes.some((p) => p.base !== match.base && colors.has(p.color))) return null
+  return own
+}
+
+export function toneEvidence(cache, camera, n, winnersOnly = false) {
   if (!camera.isOrthographicCamera) throw Error('需要正交投影')
   const { primitive } = primitiveMap(cache)
   const orders = new Map([4, 8, 16].map((s) => [s, centerFirst(n, s)]))
@@ -58,6 +69,7 @@ export function toneEvidence(cache, camera, n) {
     const cells = new Map(),
       fixed = new Set()
     const rejected = { batch: 0, pigment: 0, bands: 0, collision: 0 }
+    const multi = new Set()
     function reject(reason) {
       rejected[reason]++
       return null
@@ -68,7 +80,8 @@ export function toneEvidence(cache, camera, n) {
       const buffer = s === 4 ? grid : details[s],
         stride = s * n
       const start = (Math.floor(q / n) * stride + (q % n)) * s
-      const taps = []
+      const taps = [],
+        votes = []
       let face,
         pigment,
         low,
@@ -84,14 +97,30 @@ export function toneEvidence(cache, camera, n) {
         const { band, weights: w } = sampleAt(f, s, k % stride, Math.floor(k / stride))
         const { batch, uv } = materialAt(f)
         const base = batch.sample ? batch.sample.source(...uv, ...w).color : batch.ramp[2]
-        if (taps.length && base !== pigment) return reject('pigment')
+        if (!winnersOnly && votes.length && base !== votes[0].base) {
+          multi.add(q)
+          return reject('pigment')
+        }
+        votes.push({ base, f, w, band, color: buffer.rgba[k] })
+        if (!winnersOnly) {
+          min = Math.min(min, band)
+          max = Math.max(max, band)
+          if (max - min > 1) return reject('bands')
+        }
+      }
+      if (!votes.length) return undefined
+      const used = winnersOnly ? winnerPigment(votes, color) : votes
+      if (!used) return reject('collision')
+      min = 4
+      max = -1
+      for (const { base, f, w, band, color: shade } of used) {
         if (band < min) {
           min = band
-          low = buffer.rgba[k]
+          low = shade
         }
         if (band > max) {
           max = band
-          high = buffer.rgba[k]
+          high = shade
           bright = 0
         }
         if (max - min > 1) return reject('bands')
@@ -114,7 +143,7 @@ export function toneEvidence(cache, camera, n) {
       if (c) cells.set(q, c)
     }
     const v = verticesOn(4)
-    return { cells, fixed, rejected, v, match: correspondence(v, cache.topology, primitive, cells, n) }
+    return { cells, fixed, rejected, multi, v, match: correspondence(v, cache.topology, primitive, cells, n) }
   }
 }
 
@@ -125,7 +154,7 @@ function compatible(c, d) {
   return d && c.id === d.id && c.pigment === d.pigment && d.min >= c.min && d.max <= c.max
 }
 
-export function selectTones(frames, n, loop) {
+export function toneTracks(frames, loop) {
   const links = new Map(),
     incoming = new Map(),
     lit = new Set(),
@@ -162,6 +191,11 @@ export function selectTones(frames, n, loop) {
     if (links.has(c)) protectedSpan.add(links.get(c))
     if (incoming.has(c)) protectedSpan.add(incoming.get(c))
   }
+  return { links, incoming, lit, candidates, protectedSpan }
+}
+
+export function selectTones(frames, n, loop) {
+  const { links, incoming, lit, candidates, protectedSpan } = toneTracks(frames, loop)
   const edits = frames.map(() => ({ blind: [], guarded: [], span: [], run: [] }))
   for (const name of ['blind', 'guarded', 'span', 'run']) {
     const lock = name === 'guarded' ? lit : protectedSpan

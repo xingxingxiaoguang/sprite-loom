@@ -209,8 +209,8 @@
     </div>
     <section class="board" id="board"></section>
     <div class="controls">
-      <button id="play">暂停</button><button id="prev" aria-label="上一帧">←</button
-      ><button id="next" aria-label="下一帧">→</button>
+      <button id="play">暂停</button><button id="change" hidden>下一处变化</button
+      ><button id="prev" aria-label="上一帧">←</button><button id="next" aria-label="下一帧">→</button>
       <input id="scrub" type="range" min="0" max="23" step="1" value="0" aria-label="逐帧" /><output
         id="at"
       ></output>
@@ -230,8 +230,20 @@
     </details>
   </main>
   <script>
-    const { custom, clips } = __STUDY__
+    const { custom, clips, name: studyName, group: batch } = __STUDY__
+    const tones = studyName === 'tone-selection'
     const el = (id) => document.getElementById(id)
+    if (tones) {
+      document.querySelector('h1').textContent = '原色板上的跨帧选色'
+      document.querySelector('small').textContent = 'SPRITELOOM  /  TONE STUDY'
+      document.title = 'SpriteLoom · 原色板对照'
+      el('versions').options[0].textContent = 'A / C / D · 保护范围'
+      el('versions').options[1].textContent = 'A / B / C · 受光判断'
+      document.querySelector('details p').textContent =
+        'A 为原图集。B 让相邻像素和相邻帧共同决定用哪一档。C 还检查三维表面各点的受光变化，遇到转光时保留原画。D 同时保留转光点前后的相邻帧。各版本逐帧色板完全相同。'
+      document.querySelector('details p:last-child').textContent =
+        '点击名称放大。下一处变化优先定位右列的改色帧，若整段右列未触发则定位中列。橙色标记表示相对 A 有变化。单次动作播完重放，求解时不将首尾相连。'
+    }
     const n = 64
     let variants
     let selected = 0,
@@ -255,7 +267,9 @@
     function fillSelect() {
       el('which').replaceChildren()
       const labels = group
-        ? ['第一组 · 行走与悬停', '第二组 · 出拳、奔跑与翻滚']
+        ? tones && batch === 'holdout'
+          ? ['第一组 · 舞蹈、起身、进食与悬飞', '第二组 · 跳跃、挑衅与飞行']
+          : ['第一组 · 行走与悬停', '第二组 · 出拳、奔跑与翻滚']
         : clips.map((c) => c.label + ' · ' + c.motion)
       labels.forEach((label, i) => el('which').add(new Option(label, i)))
       el('which').value = group ? +second : selected
@@ -273,13 +287,23 @@
       const board = el('board')
       board.classList.toggle('grid', group)
       const fill = el('versions').value === 'fill'
-      variants = fill ? ['base', 'joint', 'half'] : ['base', 'local', 'joint']
+      variants = tones
+        ? fill
+          ? ['base', 'guarded', 'span']
+          : ['base', 'blind', 'guarded']
+        : fill
+          ? ['base', 'joint', 'half']
+          : ['base', 'local', 'joint']
       board.innerHTML =
         (group ? '<div>64 × 64</div>' : '') +
         '<div><b>A</b>原版</div>' +
-        (fill
-          ? '<div><b>C</b>整段选色 · 一档</div><div><b>D</b>整段选色 · 半档</div>'
-          : '<div><b>B</b>逐格遮光</div><div><b>C</b>整段选色</div>')
+        (tones
+          ? fill
+            ? '<div><b>C</b>保护转光</div><div><b>D</b>保护转光及相邻帧</div>'
+            : '<div><b>B</b>联合选色</div><div><b>C</b>联合选色 · 保护转光</div>'
+          : fill
+            ? '<div><b>C</b>整段选色 · 一档</div><div><b>D</b>整段选色 · 半档</div>'
+            : '<div><b>B</b>逐格遮光</div><div><b>C</b>整段选色</div>')
       rows = []
       for (const [i, clip] of clips.entries()) {
         if (group ? i % 2 !== +second : i !== selected) continue
@@ -309,9 +333,23 @@
         rows.push({ clip, images, stages, status })
       }
       for (const name of ['prev', 'next', 'scrub', 'at']) el(name).hidden = group
+      el('change').hidden = group || !tones
       el('hint').textContent = group
         ? '各段按原时间表同步对照。点击左侧名称放大，切换上方分组可查看另外四段。'
         : '上方放大查看，下方保留 64 × 64 原图。空格播放或暂停，左右方向键逐帧。'
+      if (!group && tones) {
+        const { edits } = clips[selected]
+        const changed = (k) => edits.filter((e) => e[k].length).length
+        el('change').disabled = !changed(variants[2]) && !changed(variants[1])
+        el('hint').textContent =
+          '24 帧中，B 改了 ' +
+          changed('blind') +
+          ' 帧，C 改了 ' +
+          changed('guarded') +
+          ' 帧，D 改了 ' +
+          changed('span') +
+          ' 帧。下方为原尺寸。'
+      }
       draw()
     }
     function draw() {
@@ -355,6 +393,17 @@
       }
       then = now
       requestAnimationFrame(tick)
+    }
+    el('change').onclick = () => {
+      const edits = clips[selected].edits
+      const key = edits.some((e) => e[variants[2]].length) ? variants[2] : variants[1]
+      for (let i = 1; i <= edits.length; i++) {
+        const t = (rows[0].last + i) % edits.length
+        if (edits[t][key].length) {
+          seek(t)
+          break
+        }
+      }
     }
     el('all').onclick = () => {
       group = true

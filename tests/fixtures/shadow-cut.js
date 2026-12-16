@@ -1,7 +1,17 @@
 // A source-side node means "cast shadow". A cut pays the unary mismatch
 // (up to a constant) and the boundary costs of differently labelled pairs.
 export function shadowCut(fractions, pairs) {
-  const source = fractions.length,
+  // Zero evidence is a hard veto, even in a moving patch.
+  return binaryCut(
+    fractions.map((p) => (p === 0 ? -Infinity : 2 * p - 1)),
+    pairs,
+  )
+}
+
+// Positive margins prefer label 1. Fixed neighbors can be folded into the
+// unary costs before solving. Never add an edge between different label sets.
+export function binaryCut(margins, pairs) {
+  const source = margins.length,
     sink = source + 1
   const graph = Array.from({ length: sink + 1 }, () => [])
   function edge(a, b, capacity, back = 0) {
@@ -12,11 +22,9 @@ export function shadowCut(fractions, pairs) {
     graph[a].push(f)
     graph[b].push(r)
   }
-  for (const [i, p] of fractions.entries()) {
-    // Zero evidence is a hard veto, even in a moving patch.
-    if (p === 0) edge(i, sink, Infinity)
-    else if (p > 0.5) edge(source, i, 2 * p - 1)
-    else if (p < 0.5) edge(i, sink, 1 - 2 * p)
+  for (const [i, m] of margins.entries()) {
+    if (m > 0) edge(source, i, m)
+    if (m < 0) edge(i, sink, -m)
   }
   for (const [a, b, cost] of pairs) edge(a, b, cost, cost)
 
@@ -56,5 +64,5 @@ export function shadowCut(fractions, pairs) {
       /* exhaust this level graph */
     }
   }
-  return Uint8Array.from(fractions, (_, i) => level[i] >= 0)
+  return Uint8Array.from(margins, (_, i) => level[i] >= 0)
 }

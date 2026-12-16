@@ -15,7 +15,7 @@ export function regionEvidence(cache, camera, n) {
     bands = new Uint8Array(256)
   const choose = colorVote(256),
     indices = Uint16Array.from({ length: 256 }, (_, i) => i)
-  function collect(t, views) {
+  function collect(t, views, observe) {
     const { automatic, refined, details, grid } = views
     const { sampleAt, materialAt } = surfaceSamples(cache, views)
     const cells = new Map(),
@@ -48,6 +48,7 @@ export function regionEvidence(cache, camera, n) {
       const hits = votes(q, s, id) || (s !== 4 ? votes(q, 4, id) : 0)
       const base = automatic.color[q]
       if (!hits || choose(raw, indices, hits) !== base) throw Error('原票重放与基线不符')
+      observe?.(raw, mapped, bands, hits)
       const first = raw.indexOf(base)
       const band = bands[first],
         post = mapped[first]

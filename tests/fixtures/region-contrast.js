@@ -2,8 +2,9 @@ import { colorDistance } from '../../src/pipeline/render/resolve.js'
 import { neighbor } from '../../src/timing.js'
 
 // Opaque RGB pairs fit exactly into 48 integer bits.
-const id = (a, b) => (a & 0xffffff) * 0x1000000 + (b & 0xffffff)
-export function regionContrast(clips, n, proposal = 'pre') {
+export const mappingId = (a, b) => (a & 0xffffff) * 0x1000000 + (b & 0xffffff)
+export function regionContrast(clips, n, proposal = 'pre', extra) {
+  const id = mappingId
   const palette = new Map()
   const get = (row, q) => (row.base[q] ? palette.get(id(row.base[q], row[proposal][q])) : undefined)
   for (const { rows } of clips)
@@ -13,7 +14,15 @@ export function regionContrast(clips, n, proposal = 'pre') {
           b = row[proposal][q]
         if (!a) continue
         const key = id(a, b)
-        if (!palette.has(key)) palette.set(key, { a, b, key, keep: a !== b, hits: 0, neighbors: new Set() })
+        if (!palette.has(key))
+          palette.set(key, {
+            a,
+            b,
+            key,
+            keep: a !== b && (!extra || extra.baseline.allows(a, b)),
+            hits: 0,
+            neighbors: new Set(),
+          })
         palette.get(key).hits++
       }
   function connect(a, b) {
@@ -32,6 +41,21 @@ export function regionContrast(clips, n, proposal = 'pre') {
         if (next) connect(a, get(next, q))
       }
     }
+  let pairCount = 0
+  if (extra) {
+    // An unobserved winner always falls back to the original. It can
+    // constrain a known winner but must never acquire a vote itself.
+    const fixed = new Map()
+    const endpoint = (key) => {
+      if (palette.has(key)) return palette.get(key)
+      if (!fixed.has(key))
+        fixed.set(key, { a: 0xff000000 + Math.floor(key / 0x1000000), keep: false, neighbors: new Set() })
+      return fixed.get(key)
+    }
+    pairCount = extra.pairs.each((left, right) => {
+      if (palette.get(left)?.keep || palette.get(right)?.keep) connect(endpoint(left), endpoint(right))
+    })
+  }
   const order = [...palette.values()].sort((a, b) => b.hits - a.hits || a.key - b.key)
   const out = (p) => (p.keep ? p.b : p.a)
   // A rejected mapping stays rejected. Re-check only its incident pairs.
@@ -72,7 +96,9 @@ export function regionContrast(clips, n, proposal = 'pre') {
   const known = (a, b) => palette.has(id(a, b))
   return {
     apply,
+    pairCount,
     known,
+    allows: (a, b) => accepted.has(id(a, b)),
     proposal,
     accepted: accepted.size,
     proposed: order.filter((p) => p.a !== p.b).length,

@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="icon" href="data:," />
+  <title>三种画法 · SpriteLoom</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #f7f5ee;
+      margin: 0;
+      color: #212737;
+      font:
+        14px/1.5 system-ui,
+        sans-serif;
+      --line: #bbc5ca;
+      --bg: #dfe5ec;
+    }
+    main {
+      max-width: 1392px;
+      margin: 0 auto;
+      padding: 34px 28px;
+    }
+    header,
+    .bar,
+    .foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    header {
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 17px;
+    }
+    strong {
+      font-size: 18px;
+      letter-spacing: -0.5px;
+    }
+    i {
+      display: inline-block;
+      width: 15px;
+      height: 15px;
+      background: #086959;
+      clip-path: polygon(0 0, 100% 0, 100% 33%, 33% 33%, 33% 66%, 100% 66%, 100% 100%, 0 100%);
+      margin-right: 8px;
+    }
+    button,
+    select {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      padding: 6px 15px;
+      background: transparent;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+    }
+    button:hover {
+      border-color: #146357;
+    }
+    #play {
+      background: #146357;
+      color: white;
+      border-color: #146357;
+    }
+    h1 {
+      font-size: 28px;
+      margin: 22px 0 5px;
+      letter-spacing: 0.3px;
+    }
+    p,
+    .foot {
+      margin: 0;
+      color: #5f696e;
+    }
+    #scroll {
+      overflow-x: auto;
+      padding: 16px 0;
+    }
+    #board {
+      display: grid;
+      overflow: hidden;
+      background: var(--line);
+      gap: 1px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+    }
+    .head,
+    .key {
+      background: #fffefa;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+      font-size: 14px;
+      font-weight: 650;
+      line-height: 1.7;
+      padding: 8px 0;
+    }
+    .key {
+      font-size: 15px;
+      min-height: 100px;
+    }
+    .key small,
+    .head small {
+      font-size: 12px;
+      color: #647078;
+      font-weight: 400;
+    }
+    .cell {
+      background: var(--bg);
+      padding: 6px 0;
+      border: 0;
+      border-radius: 0;
+    }
+    .cell:hover {
+      outline: 2px solid #198f77;
+      outline-offset: -2px;
+    }
+    canvas {
+      display: block;
+      image-rendering: pixelated;
+      margin: auto;
+    }
+    #clock {
+      accent-color: #146357;
+      flex: 1;
+      min-width: 120px;
+    }
+    #stamp {
+      min-width: 58px;
+      text-align: right;
+      font: 14px monospace;
+    }
+    dialog {
+      width: min(1130px, 95vw);
+      max-height: 94vh;
+      background: #f7f5ee;
+      border: none;
+      padding: 18px 20px 25px;
+      border-radius: 10px;
+      color: inherit;
+    }
+    dialog::backdrop {
+      background: #141f36b0;
+    }
+    #large {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 1px;
+      margin: 15px 0;
+    }
+    article {
+      text-align: center;
+      width: 33%;
+      padding: 10px 0;
+      background: var(--bg);
+    }
+    article canvas {
+      max-width: 100%;
+      height: auto;
+    }
+    article b {
+      display: inline-block;
+      background: #f7f5ee;
+      color: #242b38;
+      padding: 2px 10px;
+      border-radius: 5px;
+    }
+    @media (max-width: 800px) {
+      main {
+        padding: 14px;
+      }
+      h1 {
+        font-size: 22px;
+      }
+      .bar {
+        gap: 6px;
+      }
+      button,
+      select {
+        padding: 5px 9px;
+      }
+      .key {
+        position: sticky;
+        left: 0;
+      }
+      article {
+        width: 100%;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <strong><i></i>SpriteLoom</strong>
+      <div class="bar">
+        <button id="bg">切换背景</button><button id="native">原尺寸</button>
+        <select id="rate" aria-label="速度">
+          <option value="1">原速</option>
+          <option value="0.5">半速</option>
+          <option value="0.25">四分之一速</option>
+        </select>
+        <button id="play">暂停</button>
+      </div>
+    </header>
+    <h1>同一组动作，三种画法</h1>
+    <p>每列共用模型、镜头和动作时刻。单次动作在此循环展示。点击角色可放大或逐帧查看。</p>
+    <div id="scroll"><div id="board"></div></div>
+    <div class="foot">
+      <span>同步回放</span
+      ><input type="range" min="0" step="1" value="0" id="clock" aria-label="同步回放时间" /><span
+        id="stamp"
+      ></span>
+    </div>
+  </main>
+  <dialog id="detail">
+    <div class="bar">
+      <strong id="name"></strong>
+      <div class="bar">
+        <button id="prev">上一帧</button><button id="toggle">暂停</button><button id="next">下一帧</button
+        ><button id="close">关闭</button>
+      </div>
+    </div>
+    <div id="large"></div>
+  </dialog>
+  <script>
+    const actors = __ACTORS__
+    const el = (id) => document.getElementById(id),
+      board = el('board'),
+      detail = el('detail')
+    const labels = ['原管线', '整段重画', '指定色阶'],
+      sub = ['原有着色', '自动选色', '共用配方']
+    const clips = []
+    let playing = true,
+      elapsed = 0,
+      then = 0,
+      native = false,
+      dark = false,
+      focusClip = null
+    function canvas(parent, size) {
+      const c = document.createElement('canvas')
+      c.height = c.width = size
+      parent.append(c)
+      return c
+    }
+    function sizeBoard() {
+      const z = native ? 1 : 2
+      const width = Math.max(105, z * 64 + 4)
+      board.style.minWidth = 110 + clips.length * (width + 1) + 2 + 'px'
+      board.style.gridTemplateColumns = '110px repeat(' + clips.length + ',1fr)'
+      for (const clip of clips) for (const c of clip.nodes) c.style.width = c.width * z + 'px'
+      el('native').textContent = native ? '放大显示' : '原尺寸'
+    }
+    function box(title, subtitle, cls = 'head') {
+      const node = document.createElement('div'),
+        small = document.createElement('small')
+      node.className = cls
+      node.textContent = title
+      small.textContent = subtitle
+      node.append(small)
+      board.append(node)
+    }
+    function play(on) {
+      playing = on
+      then = performance.now()
+      el('play').textContent = el('toggle').textContent = playing ? '暂停' : '播放'
+    }
+    function draw(clip, index) {
+      clip.frame = index
+      clip.nodes.forEach((c, k) => {
+        const { image, manifest } = clip.versions[k]
+        const {
+          rect: [x, y, w, h],
+          offset: [u, v],
+        } = manifest.actions[clip.i].frames[index].cells[0]
+        const ctx = c.getContext('2d')
+        ctx.clearRect(0, 0, c.width, c.height)
+        ctx.drawImage(image, x, y, w, h, u, v, w, h)
+      })
+      if (clip === focusClip) {
+        el('name').textContent =
+          clip.title + ' · ' + clip.action.id + '　' + (index + 1) + ' / ' + clip.ends.length
+        Array.from(el('large').querySelectorAll('canvas')).forEach((c, k) => {
+          const ctx = c.getContext('2d')
+          ctx.clearRect(0, 0, c.width, c.height)
+          ctx.drawImage(clip.nodes[k], 0, 0)
+        })
+      }
+    }
+    function show(clip) {
+      focusClip = clip
+      el('large').replaceChildren()
+      for (const text of labels) {
+        const article = document.createElement('article'),
+          b = document.createElement('b')
+        b.textContent = text
+        article.append(b)
+        const c = canvas(article, clip.size)
+        c.style.width =
+          clip.size *
+            Math.max(
+              1,
+              Math.floor(Math.min(350, (innerWidth - 85) / (innerWidth < 800 ? 1 : 3)) / clip.size),
+            ) +
+          'px'
+        el('large').append(article)
+      }
+      draw(clip, clip.frame)
+      detail.showModal()
+    }
+    function render() {
+      el('stamp').textContent = (elapsed / 1e6).toFixed(2) + ' s'
+      el('clock').value = Math.floor(elapsed / 1000)
+      for (const clip of clips) {
+        const t = elapsed % clip.action.durationUs
+        const i = clip.ends.findIndex((end) => end > t)
+        if (i !== clip.frame) draw(clip, i)
+      }
+    }
+    function tick(now) {
+      if (playing) {
+        elapsed += Math.max(0, now - then) * 1000 * Number(el('rate').value)
+        if (elapsed > el('clock').max * 1000) el('clock').max = Math.ceil(elapsed / 5e6) * 5000
+        render()
+      }
+      then = now
+      requestAnimationFrame(tick)
+    }
+    function step(d) {
+      if (!focusClip) return
+      play(false)
+      const { frame, ends } = focusClip
+      elapsed = ends[((frame + d + ends.length) % ends.length) - 1] ?? 0
+      render()
+    }
+    async function start() {
+      await Promise.all(
+        actors.flatMap((a) =>
+          a.versions.map(async (v) => {
+            v.image = new Image()
+            v.image.src = v.src
+            await v.image.decode()
+          }),
+        ),
+      )
+      box('画法', '动作 →')
+      for (const { title, versions } of actors) {
+        const { actions, size } = versions[0].manifest
+        actions.forEach((action, i) => {
+          let time = 0
+          const ends = action.frames.map((f) => (time += f.durationUs))
+          clips.push({ title, i, action, versions, size, ends, nodes: [] })
+          box(title, action.id + ' · ' + size)
+        })
+      }
+      for (let k = 0; k < 3; k++) {
+        box(labels[k], sub[k], 'key')
+        for (const clip of clips) {
+          const button = document.createElement('button')
+          button.className = 'cell'
+          button.title = clip.title + ' ' + clip.action.id + ' · ' + labels[k]
+          button.onclick = () => show(clip)
+          clip.nodes.push(canvas(button, clip.size))
+          board.append(button)
+        }
+      }
+      el('clock').max = Math.ceil(Math.max(...clips.map((c) => c.action.durationUs)) / 1e6) * 1000
+      el('clock').onpointerdown = () => play(false)
+      el('clock').oninput = () => {
+        play(false)
+        elapsed = Number(el('clock').value) * 1000
+        render()
+      }
+      el('play').onclick = el('toggle').onclick = () => play(!playing)
+      el('prev').onclick = () => step(-1)
+      el('next').onclick = () => step(1)
+      el('native').onclick = () => {
+        native = !native
+        sizeBoard()
+      }
+      el('bg').onclick = () => {
+        dark = !dark
+        document.body.style.setProperty('--bg', dark ? '#393a50' : '#dfe5ec')
+      }
+      el('close').onclick = () => detail.close()
+      detail.onclose = () => (focusClip = null)
+      window.onresize = sizeBoard
+      sizeBoard()
+      render()
+      play(true)
+      requestAnimationFrame(tick)
+    }
+    start()
+  </script>
+</html>

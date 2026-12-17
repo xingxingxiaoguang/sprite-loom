@@ -2,9 +2,9 @@
 
 ## 当前进度
 
-2026-12-17 · **P4 路线已重判。唯一下一步是在 [新渲染器](src/pipeline/redraw/) 从投影三角面直接重画整段动作。**
+2026-12-17 · **P4 已从补线切换到整段重画。唯一下一步是在 [整段着色](src/pipeline/redraw/paint.js) 验证一份由创作者指定材质明暗的跨角色配方。**
 
-独立分支 `codex/surface-guided-pixel-art`，基线 `852d727`。依用户要求，优先管线能力，停止补线微移与旧成品逐格保护。库是可替换的试材。[实验约定](docs/measurements/redraw.md)先验连续可见性，再以共享色板下整段画面的可读性和独立交付作裁决。未通过先改整体表示。
+独立分支 `codex/surface-guided-pixel-art`，基线 `852d727`，`9a5de75` 已可独立交付。取消旧成品逐格保护。库是可替换的试材。按[复用约定](docs/measurements/redraw.md#第一次裁决与下一项对照)检验新画法，无法保住跨类别动作与明暗辨识则仅保留证据。
 
 按用户要求暂停[眉眼联合配色](docs/measurements/surface-ink.md)，只在重新聚焦局部造型时恢复原位置上限验证。主题配色停在[分组只读验证](docs/measurements/color-groups.md)，恢复时核对同组显示色票序独立性。P2 保持收束，[P3 已验收](docs/measurements/directions.md)。
 
@@ -15,9 +15,9 @@
 | 最终交付 | 一份可编辑的角色工程生成可直接切换动作和方向的游戏动画。取景、落点、时间、配色可复用，改一次能重新交回整套。 |
 | 今天能交付什么 | [角色工程](docs/ai-workflow.md#从一个-glb-交付动作集)支持单向或四向、多动作、枢轴、时间编排、锁定取景、细节标注、定向复核和撤销重做。库和普通 GLB 共用交付入口。工作台可直接读 `game/` 的 PNG 与 JSON 或单角色 ZIP。`author/` 留本机。 |
 | 可信起点 | 原分支 `codex/sprite-loom`。`3049347` 收束 P2，`9b3478a` 统一四向交付，`48dc128` 交付可选细节权重，`a38ba0d` 分开控制画幅与密度，`fa15f58` 分离可见来源与布局，`66ccbd3` 验证[眉眼间隙](docs/measurements/feature-gap.md)，`a988024` 保留[主次笔画实验](docs/measurements/shared-priority.md)，`9b9efbc` 完成[独立复验](docs/measurements/shared-transfer.md)，`71835c0` 提供[跨帧明暗取证](docs/measurements/structure.md)，`be68179` 提供[分隔带查询](docs/measurements/bands.md)，`59130a3` 验证[跨格落笔](docs/measurements/model-strokes.md)，`c86832c` 验证[双眼联动](docs/measurements/eye-pairs.md)，`be7b764` 提供[同移对照](docs/measurements/visibility.md)，`a481dd1` 验证[局部同移](docs/measurements/contact.md)，`021910a` 分离[可见性与重绘权限](docs/measurements/eye-contact.md)，`b84f4e6` 验证[轮廓眼点](docs/measurements/eye-outline.md)，`c523de1` 验证[标注范围](docs/measurements/eye-scope.md)。无待合入候选。核对 Git 与[库标识](docs/init.md#本批离线复现标识)。 |
-| 关键发现 | [组合补线](docs/measurements/dual-constraints.md#组合裁决)在 9 段比 I 多减少 85 个逐帧累计的前景块，未新增同屏或已绑定线上的往返。13 段比 A 更怕微移，合计多变 1,028 格次。公牛原位没有组合补线，向左移 1/8 格后额外接通 6 处。 |
+| 关键发现 | [整段重画](docs/measurements/redraw.md)在开发与留出均减少了独立色点和同表面换色，仍可能损失材质层次。 |
 | 恢复条件 | [流星号接缝左邻格仍闪动，挑战者号与信使号翻滚候选略增](docs/measurements/area.md#日常回归)。若能在新增位置区分欠采样与真实变化，并保住转光、金色、遮挡和成本，才重开 P2。原留出两段未触发面积采样，补测八段均触发。未做整库盲评或引擎测速。 |
-| 下一裁决 | 极小位移下，原来选中的整组笔画还能在同一表面成立吗？若可以保留，重选造成多少额外跳变？ |
+| 下一裁决 | 作者能否用一份明暗配方指挥整批角色的画法？ |
 
 ### 接手检查
 
@@ -188,3 +188,4 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 | 2026-12-17 | `47e1964` 完成[细线表面追踪](docs/measurements/outline-tracks.md)。18 段 432 帧，G 相对 F 多减少 40 个前景块，微移由原版 22,706 增至 22,946。固定留出未触发，驴尾改善，机甲天线同表面往返变多，默认 A。开发四段约 11.02 秒，峰值 367 MiB。211 项无库、31 项带库、构建、175 组规格形变、48 组起点及 148 条目抽烘通过。全库只读遮罩普查约 4.77 秒，未整库重建、盲评或引擎测速。转验同屏和同表面双重限制下的可行性。 |
 | 2026-12-17 | `eecf2ce` [双重约束](docs/measurements/dual-constraints.md)的 I 额外接通 38 处，微移高于 A，保留试播。24 段 576 帧复验，开发四段约 10.64 秒、362 MiB。215 项无库、31 项带库、构建、175 组规格形变、48 组起点及 148 条目抽烘通过。未重建、盲评或引擎测速。转验单线证据能否组合。 |
 | 2026-12-17 | `c9740d0` [组合补线](docs/measurements/dual-constraints.md#组合裁决)接受 47 组，I 的 862 个逐帧累计前景块降至 777 个，但微移比 A 多 1,028 格次。保留 A。24 段 576 帧两次输出完全一致，开发四段约 11.53 秒、372 MiB。216 项无库、31 项带库、构建、175 组规格形变、48 组起点及 148 条目抽烘通过。未重建、盲评或引擎测速。转验固定姿态平移时的选线变化。 |
+| 2026-12-17 | 依用户要求停止局部修补。`9a5de75` 从连续可见区域生成[整段重画](docs/measurements/redraw.md)，开发与留出各四段另加赤狐四向，共 288 帧。取消原版对照后图集一致，原版独立复烘一致。转验作者可复用的明暗配方。 |

@@ -2,11 +2,11 @@
 
 ## 当前进度
 
-2026-12-17 · **P4 [整幅剪影](docs/measurements/analytic-silhouette.md)完成开发与留出复验。唯一下一步是在 [剪影夹具](tests/unit/silhouette.test.js) 加入细条平移、转动、真实断开和遮挡序列，验证取整前能否跨帧追踪同一细枝。**
+2026-12-17 · **P4 [细线表面追踪](docs/measurements/outline-tracks.md)完成验证，G 保留试播。唯一下一步是在 [剪影夹具](tests/unit/silhouette.test.js) 构造同屏稳定、同表面往返的移动细条，验证给定候选能否同时满足两项限制。**
 
-独立分支 `codex/surface-guided-pixel-art` 从 `codex/sprite-loom` 的 `9a6e5f4` 分出。以 `cddf96b` 为基线，`7d97a31` 完成连续积分与补线验证。默认 A。色板 J、轮廓 D 和 E 仅供试播，均未合入生产。原库保留，复验见[五个资产十段](docs/measurements/analytic-silhouette.md#复验)。
+独立分支 `codex/surface-guided-pixel-art` 从 `codex/sprite-loom` 的 `9a6e5f4` 分出。本轮基线 `9d37ad0`，实现 `47e1964`。默认 A，原库和生产路径未变。色板 J、轮廓 D/E、细线 G 只作比较，无待合入版本。18 段中 G 相对只用本帧候选的 F 多减少 40 个前景块，微移高于 A。固定留出八段未触发，压力样本不能替代独立留出。
 
-先用无库夹具，比较按当帧前景找端点的 E 与按原模型面、边位置追踪的做法。只有在端点不足半格时仍跟对细枝，且真实断开或遮挡时立即停止，才用已知反例检查整段落笔并另选未调参资产复验。否则收束为只读剪影。挑战者号已看过，不能再作新方案的独立留出。
+从[三帧沿线测量](tests/fixtures/track-audit.js)与[复验](docs/measurements/outline-tracks.md#复验)开始。先无库穷举校验，固定 F、G 的候选和原同屏约束，另禁止同一表面上原本没有的三帧往返。若跨帧仍能比当帧多接回断线，再独立检查微移与新资产。否则停止用前景块数优化，回到取整前定义整条轮廓的形状。已用于开发或压力检查的动作不能再作新留出。
 
 按用户要求暂停[眉眼联合配色](docs/measurements/surface-ink.md)，只在重新聚焦局部造型时恢复原位置上限验证。主题配色停在[分组只读验证](docs/measurements/color-groups.md)，恢复时核对同组显示色票序独立性。P2 保持收束，[P3 已验收](docs/measurements/directions.md)。
 
@@ -17,9 +17,9 @@
 | 最终交付 | 一份可编辑的角色工程生成可直接切换动作和方向的游戏动画。取景、落点、时间、配色可复用，改一次能重新交回整套。 |
 | 今天能交付什么 | [角色工程](docs/ai-workflow.md#从一个-glb-交付动作集)支持单向或四向、多动作、枢轴、时间编排、锁定取景、细节标注、定向复核和撤销重做。库和普通 GLB 共用交付入口。工作台可直接读 `game/` 的 PNG 与 JSON 或单角色 ZIP。`author/` 留本机。 |
 | 可信起点 | 原分支 `codex/sprite-loom`。`3049347` 收束 P2，`9b3478a` 统一四向交付，`48dc128` 交付可选细节权重，`a38ba0d` 分开控制画幅与密度，`fa15f58` 分离可见来源与布局，`66ccbd3` 验证[眉眼间隙](docs/measurements/feature-gap.md)，`a988024` 保留[主次笔画实验](docs/measurements/shared-priority.md)，`9b9efbc` 完成[独立复验](docs/measurements/shared-transfer.md)，`71835c0` 提供[跨帧明暗取证](docs/measurements/structure.md)，`be68179` 提供[分隔带查询](docs/measurements/bands.md)，`59130a3` 验证[跨格落笔](docs/measurements/model-strokes.md)，`c86832c` 验证[双眼联动](docs/measurements/eye-pairs.md)，`be7b764` 提供[同移对照](docs/measurements/visibility.md)，`a481dd1` 验证[局部同移](docs/measurements/contact.md)，`021910a` 分离[可见性与重绘权限](docs/measurements/eye-contact.md)，`b84f4e6` 验证[轮廓眼点](docs/measurements/eye-outline.md)，`c523de1` 验证[标注范围](docs/measurements/eye-scope.md)。无待合入候选。核对 Git 与[库标识](docs/init.md#本批离线复现标识)。 |
-| 关键发现 | [挑战者号悬停第 8 至 12 帧](docs/measurements/analytic-silhouette.md#反例与恢复条件)同一格连续覆盖约 33% 至 43%。由离散端点决定补线会连着五帧画、空交替。 |
+| 关键发现 | [流星号悬停](docs/measurements/outline-tracks.md#同表面三帧往返)同屏往返由 157 次降到 147 次，沿模型表面累计的往返长度却由 76.26 增至 81.72 格。驴奔跑时两者都减少。 |
 | 恢复条件 | [流星号接缝左邻格仍闪动，挑战者号与信使号翻滚候选略增](docs/measurements/area.md#日常回归)。若能在新增位置区分欠采样与真实变化，并保住转光、金色、遮挡和成本，才重开 P2。原留出两段未触发面积采样，补测八段均触发。未做整库盲评或引擎测速。 |
-| 下一裁决 | 端点短暂跌出半格时，能否靠原模型上的位置持续识别细枝，同时在真遮挡时停笔？ |
+| 下一裁决 | 同时保护屏幕和表面的三帧显隐后，跨帧候选还剩多少独立接通收益？ |
 
 ### 接手检查
 
@@ -38,6 +38,7 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 - **分隔带**用 `npm run -s loom -- trace jobs/bands.json`，核对[五段读回](docs/measurements/bands.md#实际动作)。
 - **模型重绘**用 `node --test tests/unit/model-strokes.test.js`。带库运行 `node tests/fixtures/stroke-study.js`，核对[三人六段](docs/measurements/stroke-runs.md#复验)的完整区间、反跳和双眼错行。
 - **运动补偿遮挡**用 `npm run -s loom -- trace jobs/visibility.json`。核对第 6 帧的 9、0、10 个样本及[同位置复验](docs/measurements/visibility.md#复验)。
+- **细线表面追踪**用 `node --test tests/unit/silhouette.test.js`。带库按[复验](docs/measurements/outline-tracks.md#复验)核对 A/E/F/G、四次整段微移、留出未触发及六类压力动作。
 - **连续剪影**用 `node --test tests/unit/silhouette.test.js`。带库按[复验](docs/measurements/analytic-silhouette.md#复验)核对 717 格密采、流星号细线和挑战者号反跳。
 - **表面分区误差**用 `node --test tests/unit/region-split.test.js tests/unit/covotes.test.js`，带库按[六个资产的复验命令](docs/measurements/region-boundaries.md#复验)核对原位、微移和来源，另跑 `node tests/fixtures/covote-study.js`。
 - **表面区域**用 `node --test tests/unit/surface-regions.test.js`。有库按[微移与换动作复验](docs/measurements/surface-regions.md#复验)核对五组对照、两艘飞船相同首帧、微移反例和无贴图赤狐。
@@ -88,7 +89,7 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 | P1 表面追踪 | 已完成。[几何点与胜出色样本回投](docs/measurements/trace.md)，只读 | 若出现跨遮挡借色、错误邻接或失去来源的样本，先查对应关系。几何代表面、颜色贡献面与语义部件应分开。 |
 | P2 局部稳定性 | 已收束。[取证](docs/measurements/votes.md)通过，[同面平均](docs/measurements/footprint.md)撤回，[单档离散面积选色](docs/measurements/area.md)保留 | 新增闪回有可分离的成因且不损失真实转光时再判。 |
 | P3 角色工程 | **已验收。** [1.1 双动作包](docs/measurements/action-set.md)、[1.2 时间与取景](docs/measurements/timing.md)、[1.3 改稿](docs/measurements/revision.md)、[1.4 四向与整库](docs/measurements/directions.md) | 新能力仍按真实交付包独立读回，保护同相位换向和改稿边界。 |
-| P4 角色级创作 | [原生尺度](docs/measurements/native-size.md)与[局部布局重放](docs/measurements/pose-layout.md)已验收。[一次划区](docs/measurements/color-groups.md)通过只读验证，暂停换色。[细节权重](docs/measurements/details.md)保留为可选工具。 | [固定选版](docs/measurements/part-transfer.md)与[共格补点](docs/measurements/shared-transfer.md)未通过推广。[逐格恢复明暗](docs/measurements/structure.md)存在邻边冲突，[几何内线](docs/measurements/visual-structure.md)不能独立解析所有色块关系，保留[分隔带查询](docs/measurements/bands.md)，[逐帧重画](docs/measurements/model-strokes.md)会反复切换，[整段画单侧](docs/measurements/stroke-runs.md)会影响双眼关系，[双眼联动](docs/measurements/eye-pairs.md)暴露补偿遮挡。[局部同移](docs/measurements/contact.md)撤回逐格重投票，[校正可见性](docs/measurements/eye-contact.md)后[原位保留轮廓格](docs/measurements/eye-outline.md)仅改善一段，[保留原眉](docs/measurements/eye-scope.md)暴露全段取整冲突，[相邻运动](docs/measurements/eye-motion.md)的[排序](docs/measurements/eye-ranking.md)只改善一个动作，[定位无解区间](docs/measurements/eye-steps.md)后验证[中点路径](docs/measurements/eye-center.md)，[距离上下整](docs/measurements/eye-elastic.md)能恢复单帧却会放大倾斜，[固定眼色](docs/measurements/surface-ink.md)会减弱深眉相邻边，依用户要求暂停局部重绘，[全帧遮光](docs/measurements/surface-shadows.md)增加用色，[原色板求解](docs/measurements/tone-selection.md)在贴图上覆盖不足，[多底色格](docs/measurements/pigment-support.md)仍无法覆盖法师的往返。[表面分区](docs/measurements/surface-regions.md)保留试播，[同格投票](docs/measurements/covotes.md)覆盖不足，[表面色块误差](docs/measurements/region-boundaries.md)保留 J 试播，[批次选色](docs/measurements/batch-palette.md)放大微移，[连续剪影](docs/measurements/analytic-silhouette.md)可验面积，按离散端点补线仍有往返，转验取整前的细枝追踪。恢复换色时核对明暗、色组隔离与冲突处理。 |
+| P4 角色级创作 | [原生尺度](docs/measurements/native-size.md)与[局部布局重放](docs/measurements/pose-layout.md)已验收。[一次划区](docs/measurements/color-groups.md)通过只读验证，暂停换色。[细节权重](docs/measurements/details.md)保留为可选工具。 | [固定选版](docs/measurements/part-transfer.md)与[共格补点](docs/measurements/shared-transfer.md)未通过推广。[逐格恢复明暗](docs/measurements/structure.md)存在邻边冲突，[几何内线](docs/measurements/visual-structure.md)不能独立解析所有色块关系，保留[分隔带查询](docs/measurements/bands.md)，[逐帧重画](docs/measurements/model-strokes.md)会反复切换，[整段画单侧](docs/measurements/stroke-runs.md)会影响双眼关系，[双眼联动](docs/measurements/eye-pairs.md)暴露补偿遮挡。[局部同移](docs/measurements/contact.md)撤回逐格重投票，[校正可见性](docs/measurements/eye-contact.md)后[原位保留轮廓格](docs/measurements/eye-outline.md)仅改善一段，[保留原眉](docs/measurements/eye-scope.md)暴露全段取整冲突，[相邻运动](docs/measurements/eye-motion.md)的[排序](docs/measurements/eye-ranking.md)只改善一个动作，[定位无解区间](docs/measurements/eye-steps.md)后验证[中点路径](docs/measurements/eye-center.md)，[距离上下整](docs/measurements/eye-elastic.md)能恢复单帧却会放大倾斜，[固定眼色](docs/measurements/surface-ink.md)会减弱深眉相邻边，依用户要求暂停局部重绘，[全帧遮光](docs/measurements/surface-shadows.md)增加用色，[原色板求解](docs/measurements/tone-selection.md)在贴图上覆盖不足，[多底色格](docs/measurements/pigment-support.md)仍无法覆盖法师的往返。[表面分区](docs/measurements/surface-regions.md)保留试播，[同格投票](docs/measurements/covotes.md)覆盖不足，[表面色块误差](docs/measurements/region-boundaries.md)保留 J 试播，[批次选色](docs/measurements/batch-palette.md)放大微移，[连续剪影](docs/measurements/analytic-silhouette.md)可验面积，按离散端点补线仍有往返，[跨帧追踪](docs/measurements/outline-tracks.md)改善部分细线但放大微移，转验同表面往返限制。恢复换色时核对明暗、色组隔离与冲突处理。 |
 
 原 2.1 的独立对照与局部可见性已进入 P0、P1。原 2.2 的换色隔离有基础夹具，跨动作表面引用、语义色组与完整改色验收仍保留在[手册](docs/production-roadmap.md#表面与配色边界)。单次追踪的面号不能直接作为长期角色标识。
 
@@ -186,3 +187,4 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 | 2026-12-17 | `896a703` 完成[表面细分与共用色板](docs/measurements/region-boundaries.md)。H 拆开 6,600 对同色邻格，I 对流星号悬停无并块收益，J 仅供试播，K 改动原金色。三组耗时 10.75、12.95、16.16 秒，峰值 604 MiB。六个资产 288 帧两次读回一致。193 项无库、31 项带库、默认构建、175 组规格形变、48 组起点、148 条目抽烘通过。未整库重建或盲评。转验同批次同受光档的原色。 |
 | 2026-12-17 | `cddf96b` [材质批次和光照档](docs/measurements/batch-palette.md)扩大了并块范围，流星号却新增 12 次小幅放大。保留 A 和 J，L 只作开发反例。两次图集与统计相同，约 10.33 秒、608 MiB。未扩围。转验连续轮廓。 |
 | 2026-12-17 | `7d97a31` 完成[连续剪影与补线](docs/measurements/analytic-silhouette.md)。半格取整仍断笔，E 加 66 格接通 61 处，新增 36 次往返、消除 15 次。维持 A。五个资产 240 帧统计、图集与清单复跑一致，合计约 11.11 秒，峰值 350 MiB。204 项无库、31 项带库、默认构建、175 组规格形变、48 组起点、148 条目抽烘通过。未整库重建、盲评或引擎测速。转验取整前的细枝追踪。 |
+| 2026-12-17 | `47e1964` 完成[细线表面追踪](docs/measurements/outline-tracks.md)。18 段 432 帧，G 相对 F 多减少 40 个前景块，微移由原版 22,706 增至 22,946。固定留出未触发，驴尾改善，机甲天线同表面往返变多，默认 A。开发四段约 11.02 秒，峰值 367 MiB。211 项无库、31 项带库、构建、175 组规格形变、48 组起点及 148 条目抽烘通过。全库只读遮罩普查约 4.77 秒，未整库重建、盲评或引擎测速。转验同屏和同表面双重限制下的可行性。 |

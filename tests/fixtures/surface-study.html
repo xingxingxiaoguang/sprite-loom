@@ -275,7 +275,8 @@
   </main>
   <script>
     const { custom, clips, name: studyName } = __STUDY__
-    const dualStudy = studyName === 'dual-tracks'
+    const combined = studyName === 'dual-tracks-compose'
+    const dualStudy = combined || studyName === 'dual-tracks'
     const tracking = studyName === 'outline-tracks' || dualStudy
     const outlines = studyName === 'silhouette' || tracking
     const batch = studyName === 'batch-palette'
@@ -441,6 +442,11 @@
           ],
         ]
       : trackComparisons
+    if (combined)
+      comparisons.unshift([
+        ['dual', 'I', '双重约束'],
+        ['combined', 'J', '组合补线'],
+      ])
     if (regions) {
       document.querySelector('h1').textContent = '表面色块与像素选色'
       document.querySelector('small').textContent = 'SPRITELOOM  /  SURFACE STUDY'
@@ -601,6 +607,11 @@
       )
       document.querySelector('details p').textContent =
         'A 原图。F 和 G 不新增固定屏幕格的三帧显隐往返。H 和 I 同时保护已绑定线上三帧都可见的模型位置。F 和 H 只用本帧候选。G 和 I 允许将其他帧的线重投到本帧，检查可见性后取当前颜色。'
+    }
+    if (combined) {
+      el('versions').prepend(new Option('A / I / J · 组合补线', 'combined', true, true))
+      document.querySelector('details p').textContent +=
+        ' J 以 I 为起点，一次加入一条线及其在其他帧需要的格子，只有前景块减少且不新增两类往返时才保留。'
     }
     if (tones) {
       document.querySelector('h1').textContent = '原色板上的跨帧选色'

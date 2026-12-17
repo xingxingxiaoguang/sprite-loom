@@ -77,7 +77,7 @@ export function extensionTest(frames, rules, loop) {
   }
 }
 
-export function probeOmissions(frames, result, loop, n) {
+export function probeOmissions(frames, result, loop, n, supportOnly = false) {
   const size = frames[0].base.length
   const omitted = []
   for (const [t, choice] of result.tracked.entries())
@@ -89,12 +89,14 @@ export function probeOmissions(frames, result, loop, n) {
   const extend = extensionTest(frames, result.rules, loop)
   for (const row of omitted) {
     const keys = row.cells.map((q) => row.t * size + q)
-    row.candidates = extend(keys, (key) => result.domain[Math.floor(key / size)].has(key % size))
+    if (!supportOnly)
+      row.candidates = extend(keys, (key) => result.domain[Math.floor(key / size)].has(key % size))
     row.support = extend(keys, (key) => {
       const f = frames[Math.floor(key / size)],
         q = key % size
       return !f.base[q] && f.cover[q] > 0 && f.areas[q] > 0
     })
+    if (supportOnly) continue
     row.geometry = extend(keys, (key) => {
       const f = frames[Math.floor(key / size)],
         q = key % size

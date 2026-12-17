@@ -1,3 +1,4 @@
+import { compose } from '../fixtures/track-composition.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { silhouette, integrate, outlineProjector } from '../fixtures/silhouette.js'
@@ -456,4 +457,28 @@ test('shape audit distinguishes a moved island and a sealed hole from an ordinar
   assert.equal(preserves([11, 13], [11, 14]), false)
   assert.equal(preserves([11, 12, 13], [11, 13]), false)
   assert.equal(preserves([7, 11, 13], [7, 11, 13, 17]), false)
+})
+
+test('two independently valid repairs cannot jointly introduce a three-frame return', () => {
+  const base = new Uint8Array(25)
+  base[11] = base[13] = 1
+  const frames = Array.from({ length: 6 }, () => ({ base }))
+  const rows = frames.map((f) => ({ mask: f.base }))
+  const rules = frames.map(() => [])
+  const offer = (t) => ({ t, cells: [12], support: { status: 'possible', added: [t * 25 + 12] } })
+  const choose = (a, b, loop = false) => compose(frames, rows, rules, [offer(a), offer(b)], 5, loop)
+  const a = choose(0, 5)
+  assert.equal(a.selected.length, 2)
+  assert.equal(a.masks[0][12], 1)
+  const pair = (t) => ({
+    t,
+    cells: [12],
+    support: { status: 'possible', added: [25 * t + 12, 25 * (t + 1) + 12] },
+  })
+  const join = (proposals) => compose(frames, rows, rules, proposals, 5, true).selected.length
+  assert.equal(join([pair(0)]), 1)
+  assert.equal(join([pair(3)]), 1)
+  assert.equal(join([pair(0), pair(3)]), 1)
+  assert.equal(choose(0, 5, true).selected.length, 0)
+  assert.equal(base[12], 0)
 })

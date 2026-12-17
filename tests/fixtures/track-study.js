@@ -8,12 +8,15 @@ import { projectedSurface } from './outline-track.js'
 import { auditTracks } from './track-audit.js'
 import { compareTracks } from './track-placement.js'
 import { inspectOmissions, probeOmissions } from './track-extension.js'
+import { compose } from './track-composition.js'
 import { turnsOnSurface } from './surface-rules.js'
 
 const args = process.argv.slice(2)
-const dual = args[0] === '--dual'
+const combine = args[0] === '--compose'
+const dual = combine || args[0] === '--dual'
 if (dual) args.shift()
 const extra = dual ? ['restricted', 'dual'] : []
+if (combine) extra.push('combined')
 const pair = (id) => ['shipsgl-' + id, 'Hover', 'Roll']
 const pilot = [pair('striker'), pair('challenger')]
 const holdout = [pair('zenith'), pair('bob')]
@@ -80,8 +83,15 @@ function analyze({ id, clip, frames, poseAt, world, n, timeline }) {
     const { counts, local, tracked, tracks } = result
     if (original) reference = result
     const fixed = dual ? null : compareTracks(rows, n, timeline.loop, dx, dy, { fixed: reference })
+    const omitted =
+      dual && (original || combine) ? probeOmissions(rows, result, timeline.loop, n, !original) : null
+    if (combine) {
+      const merged = compose(rows, result.dual, result.rules, omitted, n, timeline.loop)
+      result.combined = merged.masks.map((mask) => ({ mask }))
+      if (original) report.selected = merged.selected
+    }
     if (original) {
-      if (dual) report.omitted = probeOmissions(rows, result, timeline.loop, n)
+      if (dual) report.omitted = omitted
       report.counts = counts
       report.tracks = tracks
     }
@@ -158,6 +168,11 @@ function analyze({ id, clip, frames, poseAt, world, n, timeline }) {
   for (const k of variants) report[k] = maskStats(frames, k, n, timeline.loop)
   for (const k of extra) assert.equal(report.motion[k].newTurns, 0)
   if (dual) {
+    if (combine)
+      assert.equal(
+        report.combined.parts,
+        report.dual.parts - report.selected.reduce((s, v) => s + v.joins, 0),
+      )
     assert.ok(report.dual.parts <= report.restricted.parts)
     assert.ok(report.dual.parts >= report.tracked.parts)
     assert.ok(report.restricted.parts >= report.local.parts)
@@ -181,10 +196,10 @@ function finish(results) {
   }
 }
 await runStudy({
-  name: dual ? 'dual-tracks' : 'outline-tracks',
+  name: combine ? 'dual-tracks-compose' : dual ? 'dual-tracks' : 'outline-tracks',
   args,
   panel: new URL(dual ? './dual-panel.html' : './track-panel.html', import.meta.url),
-  variant: dual ? 'dual' : 'tracked',
+  variant: combine ? 'combined' : dual ? 'dual' : 'tracked',
   pilot,
   holdout,
   validation,

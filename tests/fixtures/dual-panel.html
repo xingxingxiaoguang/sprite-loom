@@ -85,8 +85,9 @@
   {
     const panel = el('dualReview')
     el('hint').after(panel)
-    const groups = { motion: [], transfer: [], edge: [], change: [] }
+    const groups = { ...(combined ? { joined: [] } : {}), motion: [], transfer: [], edge: [], change: [] }
     const labels = {
+      joined: '组合新增的格',
       motion: '同一表面的往返',
       transfer: '跨帧多保留的格',
       edge: '边缘改动试算',
@@ -94,6 +95,9 @@
     }
     for (const [i, clip] of clips.entries()) {
       for (const [t, f] of clip.geometry.entries()) {
+        if (combined)
+          for (const [q] of clip.edits[t].combined)
+            if (!clip.edits[t].dual.some(([a]) => a === q)) groups.joined.push({ i, t, q })
         for (const conflict of f.conflicts) {
           const { cells, points } = conflict
           const travel = Math.hypot(points[0][0] - points[2][0], points[0][1] - points[2][1])
@@ -128,6 +132,7 @@
       return '(' + (q % n) + ', ' + Math.floor(q / n) + ')'
     }
     const names = {
+      combined: 'J 组合补线',
       base: 'A 原图',
       tracked: 'G 屏幕约束',
       restricted: 'H 本帧候选',
@@ -142,11 +147,14 @@
       const moving = kind === 'motion',
         change = kind === 'edge',
         transfer = kind === 'transfer'
-      const keys = transfer
-        ? ['base', 'restricted', 'dual']
-        : change
-          ? ['base', 'tracked', 'edge']
-          : ['base', 'tracked', 'dual']
+      const keys =
+        kind === 'joined'
+          ? ['base', 'dual', 'combined']
+          : transfer
+            ? ['base', 'restricted', 'dual']
+            : change
+              ? ['base', 'tracked', 'edge']
+              : ['base', 'tracked', 'dual']
       const count = moving ? 3 : 7
       let start = t - (moving ? 1 : change ? 2 : 3)
       if (!clip.timeline.loop) start = Math.max(0, Math.min(24 - count, start))
@@ -184,7 +192,7 @@
           tile.className = 'tile'
           tile.title = '定位到第 ' + (k + 1) + ' 帧的正式对照'
           tile.onclick = () => {
-            el('versions').value = transfer ? 'transfer' : 'dual'
+            el('versions').value = kind === 'joined' ? 'combined' : transfer ? 'transfer' : 'dual'
             openClip(i)
             seek(k)
             el('board').scrollIntoView({ block: 'start' })

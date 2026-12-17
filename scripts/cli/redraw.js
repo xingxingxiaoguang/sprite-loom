@@ -18,8 +18,8 @@ function fields(value, keys) {
 
 export async function redrawJob(path, destination) {
   const task = JSON.parse(readFileSync(path === '-' ? 0 : path, 'utf8'))
-  fields(task, ['actors', 'palette', 'ramps', 'compare'])
-  const { actors, ramps, compare = false } = task
+  fields(task, ['actors', 'palette', 'ramps', 'layers', 'compare'])
+  const { actors, ramps, layers, compare = false } = task
   if (typeof compare !== 'boolean' || !Array.isArray(actors) || !actors.length)
     throw Error('需要 actors 列表，compare 为布尔值')
   const { palette } = colorStyle(task)
@@ -42,7 +42,7 @@ export async function redrawJob(path, destination) {
   mkdirSync(dirname(out), { recursive: true })
   const stage = mkdtempSync(join(dirname(out), '.redraw-'))
   try {
-    const report = { palette, ramps, compare, actors: [] }
+    const report = { palette, ramps, layers, compare, actors: [] }
     const gallery = []
     for (const { id, title = id, project } of actors) {
       const {
@@ -51,14 +51,19 @@ export async function redrawJob(path, destination) {
       if (!file) throw Error('整段重画需要 GLB 或库内模型')
       const plan = await planProject(project, file)
       if (!plan.ok) throw Error(id + ' ' + JSON.stringify(plan.errors))
-      const { outputs, clips } = await redrawProject(plan, file, { palette: task.palette, ramps, compare })
+      const { outputs, clips } = await redrawProject(plan, file, {
+        palette: task.palette,
+        ramps,
+        layers,
+        compare,
+      })
       const packs = {}
       for (const [name, { manifest, png }] of Object.entries(outputs)) {
         const data = Buffer.from(png)
         readGame(manifest, data.readUInt32BE(16), data.readUInt32BE(20))
         packs[name] = { manifest, src: 'data:image/png;base64,' + data.toString('base64') }
-        if (name === 'joint') {
-          const folder = join(stage, id, 'game')
+        if (name === 'joint' || ['geometry', 'flat', 'light', 'tones'].includes(name)) {
+          const folder = name === 'joint' ? join(stage, id, 'game') : join(stage, id, 'layers', name)
           mkdirSync(folder, { recursive: true })
           writeFileSync(join(folder, 'atlas.png'), data)
           writeFileSync(join(folder, 'actions.json'), JSON.stringify(manifest))

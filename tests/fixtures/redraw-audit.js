@@ -39,7 +39,7 @@ for (const { id, project } of task.actors) {
   const { outputs, clips } = await redrawProject(
     plan,
     file,
-    { palette: task.palette, ramps: task.ramps },
+    { palette: task.palette, ramps: task.ramps, layers: task.layers },
     ({ action, view, versions }) => {
       const ms = Math.round(performance.now() - start)
       const saved = pack.action(action.id)
@@ -71,7 +71,11 @@ for (const { id, project } of task.actors) {
     assert.equal(saved.area, c.area)
     assert.equal(saved.shared, c.shared)
     assert.ok(c.shared <= c.area + 1e-6)
-    assert.ok(c.energies.joint <= (saved.energies.spatial ?? Infinity) + 1e-6)
+    if (!task.layers) assert.ok(c.energies.joint <= (saved.energies.spatial ?? Infinity) + 1e-6)
+    if (task.layers) {
+      assert.deepEqual(c.structure.frames, saved.structure.frames)
+      assert.equal(c.structure.contrast.joint, saved.structure.contrast.joint)
+    }
     for (const [k, m] of Object.entries(saved.metrics)) {
       const sums = (aggregate[k] ??= {})
       for (const [name, x] of Object.entries({ area: c.area, shared: c.shared, links: c.links, ...m })) {

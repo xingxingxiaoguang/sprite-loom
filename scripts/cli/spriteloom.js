@@ -38,7 +38,7 @@ const help = {
     ],
     timing: 'loop 必填，可指定 sourceSeconds、durationsUs 或单次 includeEnd',
   },
-  redraw: '实验性整段重画，示例 jobs/redraw.json。compare 增加对照。可给 palette 或按 jobs/redraw-art.json 指定 ramps。',
+  redraw: '实验性整段重画，示例 jobs/redraw.json。compare 增加对照。用 jobs/redraw-layers.json 分开控制几何、平涂和三档光照。可给 palette 或按 jobs/redraw-art.json 指定 ramps。',
   trace: {
     visibility: 'jobs/visibility.json 固定目标落点，比较运动补偿前后可见样本和遮挡来源',
     bands: 'jobs/bands.json 从无贴图 GLB 的可见子样本查分隔带与相邻帧对应，仅支持 aligned',

@@ -1,3 +1,5 @@
+import { formPass, formTable, addLight, layerSettings } from './form.js'
+import { addDepth, pairProbes, returns } from './boundaries.js'
 import { compileRamps } from './ramps.js'
 import { Matrix4, Vector3 } from 'three'
 import { visibleCells, linkSurfaces, projectedFace, polygonArea } from './visibility.js'
@@ -93,7 +95,7 @@ function pose(cache, camera, n, t) {
       }
     }
   const depthScale = ((camera.far - camera.near) * n * camera.zoom) / (2 * (camera.right - camera.left))
-  return { view: visibleCells(faces, n), shadow: shadowQuery(casters, depthScale) }
+  return { view: visibleCells(faces, n), shadow: shadowQuery(casters, depthScale), depthScale }
 }
 
 const dist = (r, g, b) => 0.3 * r * r + 0.48 * g * g + 0.22 * b * b
@@ -157,7 +159,8 @@ function accumulate(node, face, part, style, shadow) {
       const at = (d) => a[d] * r + b[d] * u + c[d] * v
       const tone = at(3)
       const blocked = tone > -0.12 && shadow(face.id, at(0), at(1), at(2))
-      sampleInk(style, pigment, tone, at(4), blocked, w, node)
+      if (style.form) addLight(node, pigment, tone, blocked, w, style.form)
+      if (!style.form || style.compare) sampleInk(style, pigment, tone, at(4), blocked, w, node)
     }
     if (material.sample && area > 0.01) {
       const x = (a[0] + b[0] + c[0]) / 6,
@@ -168,7 +171,7 @@ function accumulate(node, face, part, style, shadow) {
   node.area += part.area
 }
 
-function graph(cache, camera, n, style, loop) {
+export function surfaceGraph(cache, camera, n, style, loop) {
   const { table } = style
   const nodes = [],
     spatial = [],
@@ -176,6 +179,10 @@ function graph(cache, camera, n, style, loop) {
     slots = []
   let first, previous
   function connect(left, right) {
+    if (style.form) {
+      pairProbes(left, right, nodes, 'next')
+      pairProbes(right, left, nodes, 'prev')
+    }
     const pairs = new Map()
     linkSurfaces(left.view, right.view, (x, y, w) => {
       const i = left.indices[x],
@@ -186,7 +193,7 @@ function graph(cache, camera, n, style, loop) {
     for (const [key, w] of pairs) motion.push([Math.floor(key / nodes.length), key % nodes.length, w])
   }
   for (let t = 0; t < cache.positions.length; t++) {
-    const { view, shadow } = pose(cache, camera, n, t)
+    const { view, shadow, depthScale } = pose(cache, camera, n, t)
     const indices = new Int32Array(n * n).fill(-1)
     const begin = nodes.length
     for (const face of view.values())
@@ -194,8 +201,13 @@ function graph(cache, camera, n, style, loop) {
         const q = part.q
         if (indices[q] < 0) {
           indices[q] = nodes.length
-          nodes.push({ t, q, r: 0, g: 0, b: 0, area: 0, cost: new Float64Array(table.length + 1) })
+          nodes.push(
+            style.form && !style.compare
+              ? { t, q, area: 0 }
+              : { t, q, r: 0, g: 0, b: 0, area: 0, cost: new Float64Array(table.length + 1) },
+          )
         }
+        if (style.form) addDepth(nodes[indices[q]], face, part, depthScale)
         accumulate(nodes[indices[q]], face, part, style, shadow)
       }
     for (let i = begin; i < nodes.length; i++) {
@@ -203,6 +215,7 @@ function graph(cache, camera, n, style, loop) {
         a = p.area
       if (a > 1.00001 || !Number.isFinite(a))
         throw Error('可见片段重叠，帧 ' + (t + 1) + ' 格 ' + p.q + ' 面积 ' + a)
+      if (!p.cost) continue
       p.r /= a
       p.g /= a
       p.b /= a
@@ -248,42 +261,78 @@ export function contour(fill, n, ink) {
   return pixels
 }
 
-export function colorStyle({ palette, ramps } = {}) {
+export function colorStyle({ palette, ramps, layers } = {}) {
+  const form = layers !== undefined
+  if (form && palette !== undefined) throw Error('三档光照使用内置色阶或 ramps，不能同时给 palette')
   if (ramps !== undefined && palette !== undefined) throw Error('请在 palette 和 ramps 中选择一种')
   const result =
     ramps === undefined
       ? { palette: palette === undefined ? inks : palette, target: lit }
       : compileRamps(ramps)
-  return { ...result, table: inkTable(result.palette) }
+  const table = inkTable(result.palette)
+  if (!form) return { ...result, table }
+  const paint = { ...formTable(ramps), settings: layerSettings(layers) }
+  return { ...result, table, palette: paint.palette, form: paint }
 }
 
-export function redraw(cache, camera, { size: n, loop, outline = false, palette, ramps, compare = false }) {
+export function redraw(
+  cache,
+  camera,
+  { size: n, loop, outline = false, palette, ramps, layers, compare = false },
+) {
   if (!camera.isOrthographicCamera) throw Error('整段重画使用正交相机')
-  const style = colorStyle({ palette, ramps })
+  const style = colorStyle({ palette, ramps, layers })
+  const form = style.form
+  style.compare = compare
   const { table } = style
-  const { nodes, spatial, motion, slots } = graph(cache, camera, n, style, loop)
-  const costs = nodes.map((p) => p.cost)
-  const initial = Uint8Array.from(costs, minimum)
-  function contrast(i, j) {
-    const p = nodes[i],
-      q = nodes[j]
-    return dist(p.r - q.r, p.g - q.g, p.b - q.b)
-  }
-  const adjacent = spatial.map(([i, j]) => [i, j, 0.01 + 0.064 / (1 + contrast(i, j) / 1200)])
-  const edges = adjacent.concat(
-    motion.map(([i, j, w]) => [i, j, w * (0.02 + 0.22 / (1 + contrast(i, j) / 1600))]),
-  )
-  const spatialOnly = solve(costs, adjacent, initial)
-  const joint = solve(costs, edges, spatialOnly)
-  const labels = compare ? { local: initial, spatial: spatialOnly, joint } : { joint }
+  const input = surfaceGraph(cache, camera, n, style, loop)
+  const { nodes, spatial, motion, slots } = input
   const versions = {},
     energies = {}
-  for (const [name, ids] of Object.entries(labels)) {
-    energies[name] = energy(costs, edges, ids)
-    versions[name] = slots.map((grid) => {
-      const fill = Uint32Array.from(grid, (i) => (i >= 0 && ids[i] ? table[ids[i] - 1].rgba : 0))
-      return { fill, pixels: contour(fill, n, outline && table[0].rgba) }
-    })
+  if (!form || compare) {
+    const costs = nodes.map((p) => p.cost)
+    const initial = Uint8Array.from(costs, minimum)
+    function contrast(i, j) {
+      const p = nodes[i],
+        q = nodes[j]
+      return dist(p.r - q.r, p.g - q.g, p.b - q.b)
+    }
+    const adjacent = spatial.map(([i, j]) => [i, j, 0.01 + 0.064 / (1 + contrast(i, j) / 1200)])
+    const edges = adjacent.concat(
+      motion.map(([i, j, w]) => [i, j, w * (0.02 + 0.22 / (1 + contrast(i, j) / 1600))]),
+    )
+    const spatialOnly = solve(costs, adjacent, initial)
+    const joint = solve(costs, edges, spatialOnly)
+    const labels = form
+      ? { prior: joint }
+      : compare
+        ? { local: initial, spatial: spatialOnly, joint }
+        : { joint }
+
+    for (const [name, ids] of Object.entries(labels)) {
+      energies[name] = energy(costs, edges, ids)
+      versions[name] = slots.map((grid) => {
+        const fill = Uint32Array.from(grid, (i) => (i >= 0 && ids[i] ? table[ids[i] - 1].rgba : 0))
+        return { fill, pixels: contour(fill, n, outline && table[0].rgba) }
+      })
+    }
+  }
+  let structure
+  if (form) {
+    const pass = formPass(input, n, form)
+    structure = pass.report
+    for (const [key, images] of Object.entries(pass.maps)) {
+      const layer = key === 'geometry' || key === 'flat' || key === 'light'
+      versions[key] = images.map((fill) => ({
+        fill,
+        pixels: layer ? fill : contour(fill, n, outline && form.ink),
+      }))
+    }
+    structure.contrast = Object.fromEntries(
+      Object.entries(versions)
+        .filter(([k]) => ['prior', 'tones', 'joint'].includes(k))
+        .map(([k, frames]) => [k, pass.read(frames)]),
+    )
   }
   const area = nodes.reduce((s, p) => s + p.area, 0)
   const shared = motion.reduce((s, e) => s + e[2], 0)
@@ -324,7 +373,26 @@ export function redraw(cache, camera, { size: n, loop, outline = false, palette,
       }
       areaDelta += Math.abs(delta)
     }
-    return { colors: palette.size, dots, switches, changed, silhouette, areaDelta, error }
+    return {
+      colors: palette.size,
+      dots,
+      switches,
+      changed,
+      silhouette,
+      areaDelta,
+      error,
+      ...(form ? returns(nodes, frames) : {}),
+    }
   }
-  return { versions, measure, stats: { area, shared, energies, links: motion.length, cells: nodes.length } }
+  return {
+    versions,
+    measure,
+    stats: {
+      area,
+      shared,
+      ...(form ? { structure } : { energies }),
+      links: motion.length,
+      cells: nodes.length,
+    },
+  }
 }

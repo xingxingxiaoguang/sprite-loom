@@ -1,0 +1,54 @@
+{
+  "compare": true,
+  "actors": [
+    {
+      "id": "adventurers-knight",
+      "title": "王城骑士",
+      "project": {
+        "source": "library:adventurers-knight",
+        "direction": {
+          "id": "主视角",
+          "yaw": -0.61,
+          "pitch": 0.085
+        },
+        "size": 64,
+        "layout": "trim",
+        "outline": true,
+        "actions": [
+          {
+            "id": "行走",
+            "clip": "Walking_A",
+            "loop": true,
+            "frames": 24
+          },
+          {
+            "id": "踢击",
+            "clip": "Unarmed_Melee_Attack_Kick",
+            "loop": false,
+            "frames": 24
+          }
+        ]
+      }
+    }
+  ],
+  "layers": {
+    "geometry": {
+      "spatial": 1,
+      "temporal": 1,
+      "minSpan": 3
+    },
+    "flat": {
+      "spatial": 1,
+      "temporal": 1
+    },
+    "light": {
+      "spatial": 1,
+      "temporal": 1,
+      "thresholds": [
+        0.15,
+        0.59
+      ]
+    },
+    "ink": true
+  }
+}

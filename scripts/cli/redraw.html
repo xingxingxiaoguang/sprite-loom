@@ -112,6 +112,9 @@
       position: relative;
       min-width: 0;
     }
+    body:not(.night) article[data-layer='light'] {
+      background: #adc0ce;
+    }
     h2 {
       margin: 0;
       padding: 11px 4px;
@@ -200,6 +203,9 @@
       #film button {
         min-width: 80px;
       }
+      body:not(.night) article[data-layer='light'] {
+        background: #adc0ce;
+      }
       h2 {
         font-size: 13px;
       }
@@ -215,7 +221,10 @@
   <main>
     <header>
       <strong><i></i>SpriteLoom &nbsp;<span> / &nbsp;整段重画</span></strong>
-      <div class="tools"><button id="night">切换背景</button><button id="pair">仅看首尾两版</button></div>
+      <div class="tools">
+        <button id="night">切换背景</button><button id="mode" hidden>对照画法</button
+        ><button id="pair">仅看首尾两版</button>
+      </div>
     </header>
     <nav>
       <div id="cast"></div>
@@ -251,7 +260,17 @@
   <script>
     const { palette, gallery } = __REDRAW__
     const el = (id) => document.getElementById(id)
-    const labels = { base: '原管线', local: '逐格选色', spatial: '帧内联合', joint: '整段重画' }
+    const labels = {
+      base: '原管线',
+      local: '逐格选色',
+      spatial: '帧内联合',
+      geometry: '几何与遮挡边',
+      flat: '平涂底色',
+      light: '亮 · 灰 · 暗',
+      prior: '上版重画',
+      tones: '三档光照',
+      joint: gallery[0].packs.tones ? '三档光照与内轮廓' : '整段重画',
+    }
     const cast = el('cast'),
       actions = el('action'),
       views = el('view'),
@@ -265,6 +284,7 @@
       then = 0,
       playing = true,
       paired = false,
+      showLayers = true,
       panels = [],
       ends = []
     function draw(c, k, i) {
@@ -296,7 +316,16 @@
     }
     function layout() {
       const n = actor.packs.joint.manifest.size
-      const keys = Object.keys(actor.packs).filter((k) => !paired || ['base', 'joint'].includes(k))
+      const layered = !!actor.packs.geometry
+      const order = layered
+        ? showLayers
+          ? ['geometry', 'flat', 'light', 'joint']
+          : ['base', 'prior', 'tones', 'joint']
+        : Object.keys(actor.packs)
+      const keys = paired ? [layered ? 'prior' : 'base', 'joint'] : order.filter((k) => actor.packs[k])
+      el('mode').hidden = !layered
+      el('mode').textContent = showLayers && !paired ? '对照画法' : '查看分层'
+      el('pair').textContent = paired ? '展开四版' : layered ? '上版与新版' : '仅看首尾两版'
       const width = stage.clientWidth / Math.min(keys.length, innerWidth <= 760 ? 2 : 4)
       const z = Math.max(1, Math.min(8, Math.floor((width - 10) / n)))
       stage.style.gridTemplateColumns = 'repeat(' + keys.length + ',1fr)'
@@ -305,6 +334,7 @@
         const a = document.createElement('article'),
           h = document.createElement('h2')
         const d = document.createElement('div')
+        a.dataset.layer = k
         h.textContent = labels[k]
         a.append(h)
         const big = canvas(a, z)
@@ -362,7 +392,9 @@
     }
     function select(i) {
       actor = gallery[i]
-      Array.from(cast.children).forEach((node, j) => node.classList.toggle('active', j === i))
+      const selector = cast.querySelector('select')
+      if (selector) selector.selectedIndex = i
+      else Array.from(cast.children).forEach((node, j) => node.classList.toggle('active', j === i))
       const m = actor.packs.joint.manifest
       for (const [sel, items] of [
         [actions, m.actions],
@@ -398,12 +430,26 @@
           }),
         ),
       )
-      gallery.forEach((a, i) => {
-        const b = document.createElement('button')
-        b.textContent = a.title
-        b.onclick = () => select(i)
-        cast.append(b)
-      })
+      if (gallery.length > 8) {
+        const picker = document.createElement('select')
+        picker.setAttribute('aria-label', '角色')
+        gallery.forEach((a, i) => picker.add(new Option(i + 1 + ' · ' + a.title, a.id)))
+        picker.onchange = () => select(picker.selectedIndex)
+        const step = (label, delta) => {
+          const b = document.createElement('button')
+          b.textContent = label
+          b.onclick = () => select((picker.selectedIndex + delta + gallery.length) % gallery.length)
+          return b
+        }
+        cast.append(step('上一位', -1), picker, step('下一位', 1))
+      } else {
+        gallery.forEach((a, i) => {
+          const b = document.createElement('button')
+          b.textContent = a.title
+          b.onclick = () => select(i)
+          cast.append(b)
+        })
+      }
       el('ink').textContent = '共用色板 · ' + palette.length + ' 色'
       for (const c of palette) {
         const tile = document.createElement('span')
@@ -421,9 +467,13 @@
       el('next').onclick = () => seek((t + 1) % ends.length)
       el('scrub').oninput = (e) => seek(Number(e.target.value))
       el('night').onclick = () => document.body.classList.toggle('night')
+      el('mode').onclick = () => {
+        showLayers = paired || !showLayers
+        paired = false
+        layout()
+      }
       el('pair').onclick = () => {
         paired = !paired
-        el('pair').textContent = paired ? '展开中间两版' : '仅看首尾两版'
         layout()
       }
       window.onresize = layout

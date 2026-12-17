@@ -9,10 +9,15 @@ import { redraw, contour } from './pipeline/redraw/paint.js'
 export async function redrawProject(
   plan,
   file,
-  { palette, ramps, compare = false } = {},
+  { palette, ramps, layers, compare = false } = {},
   inspect = () => {},
 ) {
-  const keys = compare ? ['base', 'local', 'spatial', 'joint'] : ['joint']
+  const keys =
+    layers !== undefined
+      ? [...(compare ? ['base', 'prior'] : []), 'geometry', 'flat', 'light', 'tones', 'joint']
+      : compare
+        ? ['base', 'local', 'spatial', 'joint']
+        : ['joint']
   const sheets = Object.fromEntries(keys.map((k) => [k, actionSet(plan)]))
   const clips = []
   const n = plan.size
@@ -37,6 +42,7 @@ export async function redrawProject(
         outline: plan.outline,
         palette,
         ramps,
+        layers,
         compare,
       })
       if (compare) {

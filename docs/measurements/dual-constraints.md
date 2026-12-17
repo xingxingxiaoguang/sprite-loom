@@ -23,3 +23,99 @@
 ### 追加试验约定
 
 G 选中的 259 条线中 I 未完整保留 214 条。逐条拆分原候选格后仅 13 条有时间解。允许所有正面积且有票的原位格后，145 条找到时间解，136 条的最少改动解同时通过形状检查。先前没有检验不同线的解能否共存。只为判断可组合性，增加一次构造验证。以 I 为固定起点，J 尝试合入单线用真实票所得的最少改动解。按增加格数从少到多，同量保持帧序。检查每个单独解和叠加结果，保留原像素，不新增孤块、孤点、孔洞变化、同屏与同表面往返。只有累计前景块严格减少才合入。新加的陪伴格必须有正面积和当前可见色。仍独立重算四个微移。任何时序、几何、读回失败立即停查。即使共存，若微移仍比 A 更多或原速有误伤仍不能推广。沿用同样的 24 段和成本。六段新资产已用于裁决 I，不能作为 J 的独立留出。
+
+## 从三维位置到约束
+
+[面内区间](../../tests/fixtures/surface-rules.js)按三角面上的同一条线追踪三个姿态。每一帧先按经过的像素边界切开，再求三帧共有的参数区间。每个区间给出三帧各自的格号，三者可以不同。若 A 在这里没有往返，就排除会产生 010 或 101 的选线组合。按中间帧和三格去重，固定格已有同屏检查。动态规划同时检查循环首尾。另用[独立回查](../../tests/fixtures/track-audit.js)合并三帧的分割点，按区间在中间帧的投影长度累计。两边都忽略不足 1e−10 格的数值碎片。
+
+例如挑战者号翻滚第 18 至 20 帧，同一模型位置走过 (27,23)、(25,22)、(24,22)。G 在三个位置依次画、空、画，I 连续有色。只查固定格会漏掉这次变化。原位共 5,410 组完整可见的线与三帧组合，按所有已绑定的提议测量，包含最后没有画出的线。重合部分可能重复计长，遮挡导致整条线不可用时不计。这里检验投影格有没有前景，不能证明前景属于同一部件或具有同样的颜色。不能由此推出全画面没有闪烁。
+
+## 接通与微移
+
+原 18 段沿用[上轮输入](outline-tracks.md#复验)。新增六段来自排除 12 个旧模型后的成品普查。按下方命令的顺序，各有 21、18、6、4、18、23 帧出现多个前景块。余下亡灵类没有符合条件的动作。共 18 个模型、24 段、576 帧。块数按前景八邻接逐帧相加，背景按四邻接。孤点是仅一格的前景块。同屏往返以次数计，沿线往返以格长计。微移为四个方向分别平移 1/8 格后，从几何和采样重新求解，与本版原位遮罩比较的变化格次。它衡量对投影位置的敏感性，与原速播放时的显隐往返分开记录。
+
+| 版本 | 前景块 | 孤点 | 同屏往返 | 沿线往返 | 沿线新增 | 微移 | 补格 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A 原图 | 918 | 98 | 9,219 | 998.64 | 0 | 30,815 | 0 |
+| F 同屏、本帧 | 746 | 36 | 9,162 | 917.89 | 213.10 | 30,992 | 175 |
+| G 同屏、跨帧 | 672 | 16 | 9,137 | 841.08 | 333.26 | 31,057 | 294 |
+| H 双重、本帧 | 900 | 95 | 9,203 | 875.59 | 0 | 30,869 | 19 |
+| I 双重、跨帧 | 862 | 89 | 9,181 | 712.07 | 0 | 31,021 | 80 |
+| J 在 I 上组合补线 | 777 | 47 | 9,147 | 541.56 | 0 | 31,843 | 378 |
+
+### 对遗漏线的逐条诊断
+
+[单线检验](../../tests/fixtures/track-extension.js)从强制补格出发，遇到一次禁止的三帧往返，就分别试改三格中仍允许改动的格。任何可行扩展都必须改动其中至少一格。广度优先搜索返回第一份最少改动解，耗尽队列才判无解。解在原图上独立回放，逐一复核所有受影响坐标的完整时间线及上述面内区间。每行都是同一批 214 次落笔请求，含同一条线在不同帧的重复，且每次从 A 重来。
+
+| 可用格 | 有时间解 | 无解 | 未知 | 首个解也通过形状检查 |
+| --- | ---: | ---: | ---: | ---: |
+| 原候选拆散 | 13 | 201 | 0 | 13 |
+| 可见且有色票，只加 | 145 | 69 | 0 | 136 |
+| 再允许有面积但漏采的格，只加 | 195 | 19 | 0 | 188 |
+| 保持有票，另准撤回未满边缘格 | 202 | 1 | 11 | 115 |
+
+有票只加时无解的 69 条中，假定漏采都能补足，可再找回 50 条。另有 19 条即使放宽采样仍无解。对这 19 条改用允许撤回边缘格的试验，16 条有时间解，3 条未知，只有 7 份首解也通过形状检查。形状检查按共享前景格核对旧块没有消失或拆开，没有悬空新块、孤点增多、孔洞数量或内外关系改变。允许并块，仍可能连到错误的部件。首解不通过不能排除其他形状更好的解。
+
+挑战者号悬停第 10 帧 (26,24) 属于这 19 条。仅增加有投影面积的格仍然无解。允许改边缘后，有一解在第 8 至 10 帧合计补 6 格，撤回第 12 帧 (27,26) 和第 13、14 帧 (27,27)。前端接上，根部也缩短了。这个例子保留在诊断页，图集不采用任何撤回或零票补色。
+
+### 组合裁决
+
+`c9740d0` 的[组合检查](../../tests/fixtures/track-composition.js)逐组尝试有票解。在 I 上每合入一次都重查形状和两类时间限制。两组各自合法的修改即使没有共用格，也可能在中间夹出一帧空白。测试覆盖了这种冲突和循环边界。这里选择一份可行的组合，未求全局最优。补格用本帧本格的颜色，不沿时间搬运。部分辅助格只保证有几何覆盖和色票，可能让笔画变厚。
+
+| 样本 | 接受组数 | 前景块 A / I / J | 微移 A / I / J |
+| --- | ---: | ---: | ---: |
+| 先前 18 段 | 26 | 642 / 611 / 560 | 22,706 / 22,858 / 23,333 |
+| 新增 6 段 | 21 | 276 / 251 / 217 | 8,109 / 8,163 / 8,510 |
+| 其中重装乔治 Idle | 11 | 80 / 69 / 40 | 1,838 / 1,879 / 1,968 |
+| 其中信使号 Hover | 15 | 67 / 65 / 44 | 1,592 / 1,612 / 1,852 |
+
+**保留 A，J 只供试播。** J 在 9 段里比 I 额外减少了 85 个逐帧累计的前景块。重装乔治天线重新连上，沿线往返从 A 的 35.84 降至 9.03 格。原位和四次微移均未新增两类往返，这是硬约束的回查结果。相对于 A，J 改了 152 帧，连续剪影与成品的对称差面积从 23,567.15 增至 23,707.83 格。13 段微移增多，另 11 段持平。原来稳定的位置有 1,525 格次发生变化，抵消原来的 497 格次变化后净增 1,028。
+
+其中公牛奔跑、女丧尸坐下、骷髅俯卧撑和挑战者号翻滚在原位 J 与 I 相同，却在偏移后触发了额外补线。公牛沿正横、负横、正纵、负纵偏移分别比 I 多减少 0、6、2、2 个块。四个独立投影足以证实选择会改变，还不能区分多少来自候选失效、多少来自重新选线。下一轮先用固定姿态连续平移，隔离这两项再决定是否值得联合多个投影位置选线。
+
+## 复验
+
+提交 `eecf2ce` 可单跑 `--dual`，提交 `c9740d0` 的 `--compose` 包含两轮。第一行不需素材，以下用[本批库](../init.md)。第二行只读普查，按模型 ID 排除上一轮。每个试播命令的首行是新输出目录。
+
+```sh
+node --test tests/unit/silhouette.test.js
+node tests/fixtures/outline-reach.js shipsgl-striker shipsgl-challenger shipsgl-zenith shipsgl-bob adventurers-knight animals-deer misc-zombie-female skeletons-skeleton-rogue animals-donkey biggl-demon flyinggl-armabee-evolved mechgl-george
+node tests/fixtures/track-study.js --compose pilot
+node tests/fixtures/track-study.js --compose holdout
+node tests/fixtures/track-study.js --compose validation
+node tests/fixtures/track-study.js --compose library:misc-zombie-female SitDown
+node tests/fixtures/track-study.js --compose library:skeletons-skeleton-rogue Push_Ups
+node tests/fixtures/track-study.js --compose library:animals-donkey Gallop
+node tests/fixtures/track-study.js --compose library:biggl-demon Run
+node tests/fixtures/track-study.js --compose library:flyinggl-armabee-evolved Flying_Idle
+node tests/fixtures/track-study.js --compose library:mechgl-george Idle
+node tests/fixtures/track-study.js --compose library:misc-zombie-male SitDown
+node tests/fixtures/track-study.js --compose library:animals-bull Gallop
+node tests/fixtures/track-study.js --compose library:biggl-bunny Walk
+node tests/fixtures/track-study.js --compose library:flyinggl-armabee Fast_Flying
+node tests/fixtures/track-study.js --compose library:mechgl-stan Dance
+node tests/fixtures/track-study.js --compose library:shipsgl-dispatcher Hover
+```
+
+打开 `review.html`，用 `#joined` 看 A、I、J 七帧局部，用 `#motion` 看跟随表面的三帧位置。开发组 `#edge-2` 定位挑战者号第 10 帧的撤回诊断。帧号从 1 起，坐标从 0 起。各模型的 `game/` 为已独立读回的 J 试播动作清单与图集。将上面输出的 15 个试播目录各写一行到本地文本文件 `assets/runs/dual-list.txt`，即可核对总表。首行输出动作数、可见三帧组和接受组数。后六行依次为前景块、孤点、同屏往返、同屏新增、补格、微移、微移新增、沿线往返、沿线新增。最后四行为逐条诊断。
+
+```sh
+node - $(cat assets/runs/dual-list.txt) <<'NODE'
+const rows = process.argv.slice(2).flatMap(p => JSON.parse(require("fs").readFileSync(p + "/stats.json")))
+const sum = f => rows.reduce((s, r) => s + f(r), 0)
+console.log(rows.length, sum(r => r.motion.triples), sum(r => r.selected.length))
+for (const k of ["base","local","tracked","restricted","dual","combined"]) {
+  console.log(k, ...["parts","dots","flips","newFlips","added","phase","phaseNew"].map(f => sum(r => r[k][f])),
+    ...["turns","newTurns"].map(f => sum(r => r.motion[k][f]).toFixed(2)))
+}
+const lines = rows.flatMap(r => r.omitted)
+for (const k of ["candidates","support","geometry","boundary"]) {
+  const results = lines.map(r => r[k])
+  const ok = results.filter(x => x.status === "possible")
+  console.log(k, ok.length, results.filter(x => x.status === "impossible").length,
+    results.filter(x => x.status === "unknown").length, ok.filter(x => x.changes.every(c => c.stable)).length)
+}
+NODE
+```
+
+两次全组重跑的回放页、统计、试播图集和清单逐字节一致。浏览器核对四组对照、三列和两种显示尺寸共 13,824 次。首次开发四段约 11.53 秒、峰值 372 MiB，另两组四段各约 10.35、7.16 秒。原六段压力动作与新六段分别约 15.96、19.36 秒。216 项无库、31 项带库、默认构建通过。默认管线的 175 组规格形变、48 组起点和 148 条目抽烘通过。未改生产路径，未做整库重建、盲评、透明材质或游戏引擎测速。

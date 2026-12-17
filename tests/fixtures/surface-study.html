@@ -275,7 +275,8 @@
   </main>
   <script>
     const { custom, clips, name: studyName } = __STUDY__
-    const outlines = studyName === 'silhouette'
+    const tracking = studyName === 'outline-tracks'
+    const outlines = studyName === 'silhouette' || tracking
     const batch = studyName === 'batch-palette'
     const boundaries = studyName === 'region-boundaries' || batch
     const regions = studyName === 'surface-regions' || boundaries
@@ -391,7 +392,7 @@
                   ['joint', 'C', '整段选色'],
                 ],
               ]
-    const comparisons = outlines
+    const outlineComparisons = outlines
       ? [
           [
             ['path', 'D', '面积与连线'],
@@ -407,6 +408,22 @@
           ],
         ]
       : paletteComparisons
+    const comparisons = tracking
+      ? [
+          [
+            ['bridge', 'E', '逐帧连线'],
+            ['tracked', 'G', '表面追踪'],
+          ],
+          [
+            ['local', 'F', '仅本帧候选'],
+            ['tracked', 'G', '表面追踪'],
+          ],
+          [
+            ['bridge', 'E', '逐帧连线'],
+            ['local', 'F', '仅本帧候选'],
+          ],
+        ]
+      : outlineComparisons
     if (regions) {
       document.querySelector('h1').textContent = '表面色块与像素选色'
       document.querySelector('small').textContent = 'SPRITELOOM  /  SURFACE STUDY'
@@ -541,6 +558,20 @@
         'A 命中 16 个采样点中的至少 8 个就落笔。B 要求至少 9 个。C 直接沿投影的外边和孔洞计算这格被模型覆盖的面积，至少占一半才落笔。D 在 C 上用轮廓内的直线检验短缺口，有真实色票并且不改变孔洞时才连接。E 在 A 上执行相同的连通检查，只补原图的缺口。各版保留原有动作和着色。'
       document.querySelector('details p:last-child').textContent =
         '开启轮廓变化标记时，橙色代表相对 A 减少的格子，绿色代表增加的格子。单段放大后可点击下一处变化，查看下方取样实例。'
+    }
+    if (tracking) {
+      document.title = 'SpriteLoom · 跨帧轮廓'
+      document.querySelector('h1').textContent = '细线如何跟随模型运动'
+      document.querySelector('small').textContent = 'SPRITELOOM  /  STROKE TRACKING'
+      el('versions').replaceChildren(
+        new Option('A / E / G · 整体效果', 'tracked'),
+        new Option('A / F / G · 追踪收益', 'transfer'),
+        new Option('A / E / F · 时间选择', 'local'),
+      )
+      document.querySelector('details p').textContent =
+        'A 是原图。E 逐帧检查断开的两块前景之间有没有连续通道。F 检查提议能否绑定在当前可见的三角形上，再整段选线。G 还会把同一条线带到其他帧，重新检验深度和连续性。F、G 都不允许新增同屏三帧显隐往返。'
+      document.querySelector('details p:last-child').textContent =
+        '打开变化标记，绿色表示新增格。点击动作名称放大，下方保留原尺寸。'
     }
     if (tones) {
       document.querySelector('h1').textContent = '原色板上的跨帧选色'

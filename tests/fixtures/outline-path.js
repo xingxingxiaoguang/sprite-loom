@@ -29,7 +29,7 @@ function anchors(mask, segments, n) {
 
 // The start is interior. Reject every crossing, touch or collinear
 // overlap with an exposed segment, even one shorter than a sample step.
-function staysInside(a, b, segments) {
+export function staysInside(a, b, segments) {
   const x0 = Math.min(a.x, b.x),
     x1 = Math.max(a.x, b.x),
     y0 = Math.min(a.y, b.y),
@@ -64,7 +64,7 @@ function candidate(a, b, n, mask, areas, cover) {
   return { cells, cost, line: [a.x, a.y, b.x, b.y] }
 }
 
-function sameBackground(before, after) {
+export function sameBackground(before, after) {
   const map = new Map([[-1, -1]])
   const oldHoles = new Set()
   for (let i = 0; i < before.length; i++) {

@@ -3,6 +3,10 @@ import assert from 'node:assert/strict'
 import { silhouette, integrate, outlineProjector } from '../fixtures/silhouette.js'
 import { preservePaths } from '../fixtures/outline-path.js'
 import { topology, maskStats } from '../fixtures/outline-metrics.js'
+import { projectedSurface, bindStroke, followStroke } from '../fixtures/outline-track.js'
+import { auditTracks } from '../fixtures/track-audit.js'
+import { compareTracks, schedule } from '../fixtures/track-placement.js'
+
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, a + ' vs ' + b)
 function boxes(...rects) {
   const points = [],
@@ -142,4 +146,169 @@ test('do not seal a background opening when joining islands', () => {
   const { mask, links } = connect(s)
   assert.equal(links.length, 0)
   assert.equal(topology(mask, 7).holes, 0)
+})
+
+// Indexed narrow ribbon with a seam at x=3. The thin moving occluder
+// has its own faces, even when the outer silhouette never changes.
+function ribbon({
+  gap = 0,
+  transform = (x, y) => [x, y, 0],
+  depth = -1,
+  screen = [2.02, 2.04],
+  width = 0.18,
+} = {}) {
+  const points = [],
+    faces = []
+  function rect(x0, x1, w, project) {
+    const k = points.length
+    for (const [x, y] of [
+      [x0, -w],
+      [x1, -w],
+      [x1, w],
+      [x0, w],
+    ])
+      points.push(project(x, y))
+    faces.push(k, k + 1, k + 2, k, k + 2, k + 3)
+  }
+  rect(1, 3 - gap, width, transform)
+  rect(3 + gap, 5, width, transform)
+  rect(...screen, 0.12, (x, y) => [x, y, typeof depth === 'function' ? depth(x) : depth])
+  return projectedSurface(points, faces)
+}
+const seed = [1.23, 0, 4.71, 0]
+test('a continuous binding follows a translating and rotating subpixel ribbon without either raster endpoint', () => {
+  const track = bindStroke(ribbon(), seed)
+  assert.ok(track.pieces.length >= 4)
+  for (const angle of [0, 0.1, 0.5, Math.PI / 2, Math.PI, 2.9]) {
+    const transform = (x, y) => [
+      1.15 + x * Math.cos(angle) - y * Math.sin(angle),
+      3.13 + x * Math.sin(angle) + y * Math.cos(angle),
+      x * 0.2,
+    ]
+    const { points } = followStroke(ribbon({ transform, width: 0.01 }), track)
+    for (const [x, p] of [
+      [seed[0], points[0]],
+      [seed[2], points.at(-1)],
+    ]) {
+      const expected = transform(x, 0)
+      expected.forEach((v, i) => near(p[i], v))
+    }
+  }
+})
+test('a real gap invalidates the stroke immediately, including when unrelated geometry fills it', () => {
+  const track = bindStroke(ribbon(), seed)
+  assert.equal(followStroke(ribbon({ gap: 0.01 }), track).reason, 'split')
+  assert.equal(followStroke(ribbon({ gap: 0.01, screen: [2.95, 3.05] }), track).reason, 'split')
+  assert.equal(bindStroke(ribbon({ gap: 0.01 }), seed).reason, 'gap')
+  assert.equal(bindStroke(ribbon({ gap: 0.01, screen: [2.95, 3.05] }), seed).reason, 'split')
+  assert.ok(followStroke(ribbon(), track).points)
+})
+test('a partial, crossing or complete occluder stops a track on that frame, even inside the silhouette', () => {
+  const track = bindStroke(ribbon(), seed)
+  for (const opts of [{ depth: 1 }, { depth: (x) => x - 2.039 }, { depth: 1, screen: [1, 5] }]) {
+    assert.equal(followStroke(ribbon(opts), track).reason, 'hidden')
+  }
+  assert.equal(followStroke(ribbon({ width: 0 }), track).reason, 'collapsed')
+  assert.ok(followStroke(ribbon({ depth: -0.001 }), track).points)
+})
+
+test('a second moving pose can support a real bridge, but a hidden stroke cannot be carried through', () => {
+  const n = 7
+  function frame(t, seeded, hidden = false) {
+    const base = new Uint8Array(n * n),
+      areas = new Float64Array(n * n).fill(0.35)
+    const cover = new Uint8Array(n * n).fill(1)
+    const y = 2.5 + 0.08 * t
+    base[15] = 1
+    if (seeded) base[18] = 1
+    const surface = projectedSurface(
+      [
+        [1, y - 0.1, 0],
+        [5, y - 0.1, 0],
+        [5, y + 0.1, 0],
+        [1, y + 0.1, 0],
+        [2, y - 0.1, 1],
+        [2.05, y - 0.1, 1],
+        [2, y + 0.1, 1],
+      ],
+      [0, 1, 2, 0, 2, 3, ...(hidden ? [4, 5, 6] : [])],
+    )
+    return {
+      base,
+      areas,
+      cover,
+      segments: boxes([1, y - 0.1, 5, y + 0.1]),
+      bridges: seeded ? [{ line: [1.23, y, 4.71, y] }] : [],
+      surface: () => surface,
+    }
+  }
+  const frames = [frame(-1, false), frame(0, true), frame(1, false)]
+  const a = compareTracks(frames, n, false)
+  assert.equal(a.local[1].joins, 0)
+  assert.equal(a.tracked[1].joins, 1)
+  const side = a.tracked.findIndex((r) => r.lines.some((l) => l.tip))
+  assert.ok(side === 0 || side === 2)
+  near(a.tracked[side].lines[0].points[0][1], 2.5 + 0.08 * (side - 1))
+  for (const unavailable of ['hidden', 'no color']) {
+    const blocked = [frame(-1, false, true), frame(0, true), frame(1, false, unavailable === 'hidden')]
+    if (unavailable === 'no color') blocked[2].cover[16] = 0
+    assert.equal(compareTracks(blocked, n, false).tracked[1].joins, 0)
+  }
+})
+test('temporal choices include the loop seam, leave existing movement alone and minimize area cost', () => {
+  const none = { base: [0, 0], mask: [0, 0], added: [], joins: 0, cost: 0 }
+  const a = { ...none, mask: [0, 1], added: [1], joins: 1, cost: 0.1 }
+  const b = { ...none, mask: [1, 0], added: [0], joins: 1, cost: 0.2 }
+  const choices = [[none, b, a], [none], [none]]
+  assert.deepEqual(schedule(choices, false), [a, none, none])
+  assert.deepEqual(schedule(choices, true), [none, none, none])
+  assert.deepEqual(schedule([[none, b, a], [none], [none, b, a]], true), [none, none, none])
+  const moved = { ...none, base: [0, 1], mask: [0, 1] }
+  assert.deepEqual(schedule([[none], [moved], [none]], true), [none, moved, none])
+})
+test('the optimized pair search matches full enumeration with unequal row sizes and real motion', () => {
+  const rows = [[0, 1, 2], [2, 3], [0, 1], [0], [0, 1, 2, 3], [1, 3], [0, 1, 2]].map((row) => {
+    const base = [row[0] & 1, row[0] >> 1]
+    return row.map((code) => {
+      const mask = [code & 1, code >> 1]
+      const added = [0, 1].filter((q) => mask[q] && !base[q])
+      return { base, mask, added, joins: Number(added.length > 0), cost: code }
+    })
+  })
+  const score = (path) => path.reduce((s, r) => s + 100 * r.joins - r.cost, 0)
+  const all = rows.reduce((paths, row) => paths.flatMap((p) => row.map((c) => [...p, c])), [[]])
+  for (const loop of [false, true]) {
+    const allowed = (path) =>
+      path.every((b, i) => {
+        if (!loop && (i === 0 || i === path.length - 1)) return true
+        const a = path[(i + path.length - 1) % path.length],
+          c = path[(i + 1) % path.length]
+        const turn = (key, q) => a[key][q] === c[key][q] && a[key][q] !== b[key][q]
+        return [0, 1].every((q) => !turn('mask', q) || turn('base', q))
+      })
+    const chosen = schedule(rows, loop)
+    assert.ok(allowed(chosen))
+    assert.equal(score(chosen), Math.max(...all.filter(allowed).map(score)))
+  }
+})
+test('a stationary screen mask can hide an exact half-unit return along a moving surface', () => {
+  const track = bindStroke(ribbon(), [1.5, 0, 2.5, 0])
+  const frames = [0, 1, 0].map((dx) => {
+    const base = [0, 1, 0, 0, 0, 0]
+    const tracked = [0, 1, 1, 1, 0, 0]
+    return {
+      base,
+      bridge: base,
+      local: base,
+      tracked,
+      surface: () => ribbon({ transform: (x, y) => [x + dx, y, 0] }),
+    }
+  })
+  const checks = auditTracks(frames, [{ track }], 6, false)
+  assert.equal(checks.triples, 1)
+  near(checks.length, 1)
+  near(checks.base.turns, 0.5)
+  near(checks.tracked.turns, 0)
+  frames[1].surface = () => ribbon({ depth: 1, screen: [3, 3.02], transform: (x, y) => [x + 1, y, 0] })
+  assert.equal(auditTracks(frames, [{ track }], 6, false).triples, 0)
 })

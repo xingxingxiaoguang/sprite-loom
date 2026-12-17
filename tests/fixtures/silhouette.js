@@ -144,7 +144,7 @@ export function integrate(segments, n, dx = 0, dy = 0) {
 
 // Mirror the raster pass's actual draw ranges. Material groups may omit
 // faces from the index buffer. Collect the active indices once per clip.
-export function outlineProjector(cache) {
+export function drawnIndices(cache) {
   const drawn = []
   for (const { faceStart, batches } of cache.layouts) {
     for (const { start, count } of batches) {
@@ -152,11 +152,18 @@ export function outlineProjector(cache) {
       for (let k = first; k < first + count; k++) drawn.push(cache.topology[k])
     }
   }
-  return ({ data, delta }) => {
-    const points = Array.from({ length: cache.count }, (_, i) => [
-      data[4 * i] + (delta?.[2 * i] ?? 0),
-      data[4 * i + 1] + (delta?.[2 * i + 1] ?? 0),
-    ])
-    return silhouette(points, drawn)
-  }
+  return drawn
+}
+
+export function projectedPoints({ data, delta }) {
+  return Array.from({ length: data.length / 4 }, (_, i) => [
+    data[4 * i] + (delta?.[2 * i] ?? 0),
+    data[4 * i + 1] + (delta?.[2 * i + 1] ?? 0),
+    data[4 * i + 2],
+  ])
+}
+
+export function outlineProjector(cache) {
+  const drawn = drawnIndices(cache)
+  return (views) => silhouette(projectedPoints(views), drawn)
 }

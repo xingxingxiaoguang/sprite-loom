@@ -3,7 +3,7 @@ import { dirname, join, resolve } from 'node:path'
 import { resolveInput } from './sources.js'
 import { planProject } from '../../src/inputs/project.js'
 import { redrawProject } from '../../src/redraw.js'
-import { inkTable, inks } from '../../src/pipeline/redraw/paint.js'
+import { colorStyle } from '../../src/pipeline/redraw/paint.js'
 import { readGame } from '../../src/delivery/reader.js'
 
 function fields(value, keys) {
@@ -18,11 +18,11 @@ function fields(value, keys) {
 
 export async function redrawJob(path, destination) {
   const task = JSON.parse(readFileSync(path === '-' ? 0 : path, 'utf8'))
-  fields(task, ['actors', 'palette', 'compare'])
-  const { actors, palette = inks, compare = false } = task
+  fields(task, ['actors', 'palette', 'ramps', 'compare'])
+  const { actors, ramps, compare = false } = task
   if (typeof compare !== 'boolean' || !Array.isArray(actors) || !actors.length)
     throw Error('需要 actors 列表，compare 为布尔值')
-  inkTable(palette)
+  const { palette } = colorStyle(task)
   const ids = new Set()
   for (const item of actors) {
     fields(item, ['id', 'title', 'project'])
@@ -42,7 +42,7 @@ export async function redrawJob(path, destination) {
   mkdirSync(dirname(out), { recursive: true })
   const stage = mkdtempSync(join(dirname(out), '.redraw-'))
   try {
-    const report = { palette, compare, actors: [] }
+    const report = { palette, ramps, compare, actors: [] }
     const gallery = []
     for (const { id, title = id, project } of actors) {
       const {
@@ -51,7 +51,7 @@ export async function redrawJob(path, destination) {
       if (!file) throw Error('整段重画需要 GLB 或库内模型')
       const plan = await planProject(project, file)
       if (!plan.ok) throw Error(id + ' ' + JSON.stringify(plan.errors))
-      const { outputs, clips } = await redrawProject(plan, file, { palette, compare })
+      const { outputs, clips } = await redrawProject(plan, file, { palette: task.palette, ramps, compare })
       const packs = {}
       for (const [name, { manifest, png }] of Object.entries(outputs)) {
         const data = Buffer.from(png)

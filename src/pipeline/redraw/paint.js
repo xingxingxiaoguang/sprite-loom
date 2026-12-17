@@ -1,3 +1,4 @@
+import { compileRamps } from './ramps.js'
 import { Matrix4, Vector3 } from 'three'
 import { visibleCells, linkSurfaces, projectedFace, polygonArea } from './visibility.js'
 import { key, shadowQuery } from './shadow.js'
@@ -96,7 +97,7 @@ function pose(cache, camera, n, t) {
 }
 
 const dist = (r, g, b) => 0.3 * r * r + 0.48 * g * g + 0.22 * b * b
-function sampleInk(table, pigment, light, facing, blocked, area, node) {
+function lit(pigment, light, facing, blocked) {
   // Separate the back side, cast shadow, midtone and key. A glancing
   // surface facing the light gets a narrow warm rim along its silhouette.
   const rim = light > 0.22 && Math.abs(facing) < 0.44 && !blocked
@@ -118,6 +119,11 @@ function sampleInk(table, pigment, light, facing, blocked, area, node) {
   const r = shade(x, 9 + dark * 5 + (rim ? 34 : 0))
   const g = shade(y, 3 + dark * 4 + (rim ? 31 : 0))
   const b = shade(z, 5 + dark * 36 + (rim ? 14 : 0))
+  return [r, g, b]
+}
+
+function sampleInk({ table, target }, pigment, light, facing, blocked, area, node) {
+  const [r, g, b] = target(pigment, light, facing, blocked)
   node.r += r * area
   node.g += g * area
   node.b += b * area
@@ -132,7 +138,7 @@ function sampleInk(table, pigment, light, facing, blocked, area, node) {
 
 // Integrate a fixed quadrature over a fan of visible triangles. Only
 // material and light use quadrature. Geometric areas come from clipping.
-function accumulate(node, face, part, table, shadow) {
+function accumulate(node, face, part, style, shadow) {
   const {
     material,
     uvIndex: [i, j, k],
@@ -151,7 +157,7 @@ function accumulate(node, face, part, table, shadow) {
       const at = (d) => a[d] * r + b[d] * u + c[d] * v
       const tone = at(3)
       const blocked = tone > -0.12 && shadow(face.id, at(0), at(1), at(2))
-      sampleInk(table, pigment, tone, at(4), blocked, w, node)
+      sampleInk(style, pigment, tone, at(4), blocked, w, node)
     }
     if (material.sample && area > 0.01) {
       const x = (a[0] + b[0] + c[0]) / 6,
@@ -162,7 +168,8 @@ function accumulate(node, face, part, table, shadow) {
   node.area += part.area
 }
 
-function graph(cache, camera, n, table, loop) {
+function graph(cache, camera, n, style, loop) {
+  const { table } = style
   const nodes = [],
     spatial = [],
     motion = [],
@@ -189,7 +196,7 @@ function graph(cache, camera, n, table, loop) {
           indices[q] = nodes.length
           nodes.push({ t, q, r: 0, g: 0, b: 0, area: 0, cost: new Float64Array(table.length + 1) })
         }
-        accumulate(nodes[indices[q]], face, part, table, shadow)
+        accumulate(nodes[indices[q]], face, part, style, shadow)
       }
     for (let i = begin; i < nodes.length; i++) {
       const p = nodes[i],
@@ -241,10 +248,20 @@ export function contour(fill, n, ink) {
   return pixels
 }
 
-export function redraw(cache, camera, { size: n, loop, outline = false, palette, compare = false }) {
+export function colorStyle({ palette, ramps } = {}) {
+  if (ramps !== undefined && palette !== undefined) throw Error('请在 palette 和 ramps 中选择一种')
+  const result =
+    ramps === undefined
+      ? { palette: palette === undefined ? inks : palette, target: lit }
+      : compileRamps(ramps)
+  return { ...result, table: inkTable(result.palette) }
+}
+
+export function redraw(cache, camera, { size: n, loop, outline = false, palette, ramps, compare = false }) {
   if (!camera.isOrthographicCamera) throw Error('整段重画使用正交相机')
-  const table = inkTable(palette)
-  const { nodes, spatial, motion, slots } = graph(cache, camera, n, table, loop)
+  const style = colorStyle({ palette, ramps })
+  const { table } = style
+  const { nodes, spatial, motion, slots } = graph(cache, camera, n, style, loop)
   const costs = nodes.map((p) => p.cost)
   const initial = Uint8Array.from(costs, minimum)
   function contrast(i, j) {

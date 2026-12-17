@@ -8,7 +8,7 @@ import { skinFixture } from '../fixtures/skin-fixture.js'
 import { readActionSet } from '../fixtures/read-action-set.js'
 import { join } from 'node:path'
 import { writeFileSync, readFileSync, existsSync } from 'node:fs'
-import { inkTable } from '../../src/pipeline/redraw/paint.js'
+import { colorStyle, inkTable } from '../../src/pipeline/redraw/paint.js'
 
 const tri = (id, a, b, c) => projectedFace(id, [a, b, c])
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, a + ' != ' + b)
@@ -179,4 +179,21 @@ test('reject ambiguous swatches, stale reviews and unsafe names before writing a
     { id: 'x', project: { source: 'x.glb', actions: [{ reviews: [] }] } },
   ])
     assert.equal(run(['-', 'bad'], { actors: [actor] }, 1, 'redraw').ok, false)
+})
+
+test('unlit pigment selects one reusable ramp regardless of light and shadow', () => {
+  const deep = '#201437'
+  const ramps = [
+    { base: '#ffaa00', shades: [deep, '#621c58', '#de6a42', '#e9a20a', '#ffffdb'] },
+    { base: '#00aaff', shades: [deep, '#363e84', '#317e90', '#64cfdf', '#ffffdb'] },
+  ]
+  const { palette, target } = colorStyle({ ramps })
+  assert.equal(palette.length, 8)
+  assert.deepEqual(target(0xff00baff, 0.45, 0.9, false), [222, 106, 66])
+  assert.deepEqual(target(0xff00baff, 0.45, 0.9, true), [98, 28, 88])
+  assert.deepEqual(target(0xffffba00, 0.45, 0.9, true), [54, 62, 132])
+  assert.deepEqual(target(0xffffba00, 0.45, 0.2, false), [255, 255, 219])
+  assert.throws(() => colorStyle({ ramps, palette }))
+  assert.throws(() => colorStyle({ ramps: [...ramps, ramps[0]] }))
+  assert.throws(() => colorStyle({ ramps: [{ base: deep, shades: [deep] }] }))
 })

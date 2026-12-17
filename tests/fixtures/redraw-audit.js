@@ -39,7 +39,7 @@ for (const { id, project } of task.actors) {
   const { outputs, clips } = await redrawProject(
     plan,
     file,
-    { palette: task.palette },
+    { palette: task.palette, ramps: task.ramps },
     ({ action, view, versions }) => {
       const ms = Math.round(performance.now() - start)
       const saved = pack.action(action.id)

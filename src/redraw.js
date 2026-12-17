@@ -6,7 +6,12 @@ import { redraw, contour } from './pipeline/redraw/paint.js'
 
 // Project clocks and framing are shared with delivery. An optional reference
 // render is run after synthesis and is never an input to the new renderer.
-export async function redrawProject(plan, file, { palette, compare = false } = {}, inspect = () => {}) {
+export async function redrawProject(
+  plan,
+  file,
+  { palette, ramps, compare = false } = {},
+  inspect = () => {},
+) {
   const keys = compare ? ['base', 'local', 'spatial', 'joint'] : ['joint']
   const sheets = Object.fromEntries(keys.map((k) => [k, actionSet(plan)]))
   const clips = []
@@ -31,6 +36,7 @@ export async function redrawProject(plan, file, { palette, compare = false } = {
         ...options,
         outline: plan.outline,
         palette,
+        ramps,
         compare,
       })
       if (compare) {

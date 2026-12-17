@@ -4,12 +4,15 @@ import { followStroke } from './outline-track.js'
 // Orthographic projection preserves affine parameters within a face.
 // Split at every grid crossing in all three poses. On each open interval
 // the three cell indices are constant, so a midpoint gives its full vote.
-export function auditTracks(frames, tracks, n, loop) {
-  const keys = ['base', 'bridge', 'local', 'tracked']
+export function auditTracks(frames, tracks, n, loop, extra = [], dx = 0, dy = 0, inspect) {
+  const keys = ['base', 'bridge', 'local', 'tracked', ...extra]
   const totals = { triples: 0, length: 0 }
   for (const k of keys) totals[k] = { missing: 0, turns: 0, newTurns: 0 }
   for (const { track } of tracks) {
-    const poses = frames.map((f) => followStroke(f.surface(), track).points)
+    const poses = frames.map((f) => {
+      const { points } = followStroke(f.surface(), track)
+      return dx || dy ? points?.map(([x, y]) => [x + dx, y + dy]) : points
+    })
     for (let t = 0; t < frames.length; t++) {
       const ids = [neighbor(t, -1, frames.length, loop), t, neighbor(t, 1, frames.length, loop)]
       const lines = ids.map((i) => poses[i])
@@ -36,6 +39,7 @@ export function auditTracks(frames, tracks, n, loop) {
               q = line[j]
             return n * Math.floor(p[1] + u * (q[1] - p[1])) + Math.floor(p[0] + u * (q[0] - p[0]))
           })
+          inspect?.(ids, cells)
           totals.length += size
           let previous = false
           for (const key of keys) {

@@ -1,10 +1,11 @@
+import { surfaceRules, turnsOnSurface } from './surface-rules.js'
 import { topology } from './outline-metrics.js'
 import { sameBackground, staysInside } from './outline-path.js'
 import { bindStroke, followStroke } from './outline-track.js'
 
 // Take one cell per column (or row), with actual endpoints included.
 // A fold, a skipped neighbor or a missing visible vote cancels the line.
-function footprint(points, n) {
+export function footprint(points, n) {
   const [x, y] = points[0],
     [u, v] = points.at(-1)
   const axis = Math.abs(Math.floor(u) - Math.floor(x)) >= Math.abs(Math.floor(v) - Math.floor(y)) ? 0 : 1
@@ -80,7 +81,7 @@ function choices(f, n, lines) {
   return [...all.values()]
 }
 
-function safe(a, b, c) {
+function safe(a, b, c, rules) {
   for (const row of [a, b, c])
     for (const q of row.added) {
       if (
@@ -90,13 +91,14 @@ function safe(a, b, c) {
       )
         return false
     }
+  if (rules) for (const rule of rules) if (turnsOnSurface(a.mask, b.mask, c.mask, rule)) return false
   return true
 }
 const better = (a, b) => !b || a.joins > b.joins || (a.joins === b.joins && a.cost < b.cost)
 
 // A pair of neighboring poses is sufficient state for a three-frame
 // constraint. For loops keep both starting poses fixed through closure.
-export function schedule(options, loop) {
+export function schedule(options, loop, rules) {
   const n = options.length
   if (n === 1) return [options[0].reduce((a, b) => (better(b, a) ? b : a))]
   let start = 0
@@ -132,7 +134,8 @@ export function schedule(options, loop) {
           if (!allowed) {
             const a = left[Math.floor(state.pair / middle.length)]
             allowed = transitions[t][state.pair] = []
-            for (let m = 0; m < right.length; m++) if (safe(a, middle[k], right[m])) allowed.push(m)
+            for (let m = 0; m < right.length; m++)
+              if (safe(a, middle[k], right[m], rules?.[(t - 1 + start) % n])) allowed.push(m)
           }
           for (const m of allowed) {
             const pair = k * right.length + m
@@ -155,7 +158,11 @@ export function schedule(options, loop) {
         if (!better(state, best)) continue
         const a = rows[n - 2][Math.floor(state.pair / rows[n - 1].length)],
           b = rows[n - 1][state.pair % rows[n - 1].length]
-        if (loop && (!safe(a, b, first) || !safe(b, first, second))) continue
+        if (
+          loop &&
+          (!safe(a, b, first, rules?.[(start + n - 1) % n]) || !safe(b, first, second, rules?.[start]))
+        )
+          continue
         best = state
       }
     }
@@ -168,7 +175,7 @@ export function schedule(options, loop) {
   return path.slice(n - start).concat(path.slice(0, n - start))
 }
 
-export function compareTracks(frames, n, loop, dx = 0, dy = 0, fixed) {
+export function compareTracks(frames, n, loop, dx = 0, dy = 0, { fixed, dual = false } = {}) {
   const counts = { proposed: 0, bound: 0, visible: 0 }
   const tracks = []
   function fail(key) {
@@ -229,5 +236,13 @@ export function compareTracks(frames, n, loop, dx = 0, dy = 0, fixed) {
     local.push(options.filter((s) => s.lines.every((l) => l.origin === t)))
     tracked.push(options)
   }
-  return { counts, tracks, replay, local: schedule(local, loop), tracked: schedule(tracked, loop) }
+  const result = { counts, tracks, replay, local: schedule(local, loop), tracked: schedule(tracked, loop) }
+  if (dual) {
+    const rules = surfaceRules(frames, tracks, n, loop, dx, dy)
+    result.domain = tracked.map((row) => new Set(row.flatMap((choice) => choice.added)))
+    result.rules = rules
+    result.restricted = schedule(local, loop, rules)
+    result.dual = schedule(tracked, loop, rules)
+  }
+  return result
 }

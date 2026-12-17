@@ -7,7 +7,13 @@ import { preservePaths } from './outline-path.js'
 import { projectedSurface } from './outline-track.js'
 import { auditTracks } from './track-audit.js'
 import { compareTracks } from './track-placement.js'
+import { inspectOmissions, probeOmissions } from './track-extension.js'
+import { turnsOnSurface } from './surface-rules.js'
 
+const args = process.argv.slice(2)
+const dual = args[0] === '--dual'
+if (dual) args.shift()
+const extra = dual ? ['restricted', 'dual'] : []
 const pair = (id) => ['shipsgl-' + id, 'Hover', 'Roll']
 const pilot = [pair('striker'), pair('challenger')]
 const holdout = [pair('zenith'), pair('bob')]
@@ -33,7 +39,8 @@ function evidence(cache, _camera, n) {
   }
 }
 
-const variants = ['base', 'bridge', 'local', 'tracked', 'seeds', 'replay']
+const drawn = ['bridge', 'local', 'tracked', ...extra]
+const variants = ['base', ...drawn, ...(dual ? [] : ['seeds', 'replay'])]
 function analyze({ id, clip, frames, poseAt, world, n, timeline }) {
   const start = performance.now()
   const report = { id, clip, shifts: [] }
@@ -69,11 +76,12 @@ function analyze({ id, clip, frames, poseAt, world, n, timeline }) {
       const { mask: bridge, links: bridges } = preservePaths(base, areas, cover, segments, n)
       return { base, areas, segments, bridge, bridges, cover, surface: f.surface }
     })
-    const result = compareTracks(rows, n, timeline.loop, dx, dy)
+    const result = compareTracks(rows, n, timeline.loop, dx, dy, { dual })
     const { counts, local, tracked, tracks } = result
     if (original) reference = result
-    const fixed = compareTracks(rows, n, timeline.loop, dx, dy, reference)
+    const fixed = dual ? null : compareTracks(rows, n, timeline.loop, dx, dy, { fixed: reference })
     if (original) {
+      if (dual) report.omitted = probeOmissions(rows, result, timeline.loop, n)
       report.counts = counts
       report.tracks = tracks
     }
@@ -81,16 +89,22 @@ function analyze({ id, clip, frames, poseAt, world, n, timeline }) {
       const f = frames[t]
       r.local = local[t].mask
       r.tracked = tracked[t].mask
-      r.seeds = fixed.tracked[t].mask
-      r.replay = fixed.replay[t].mask
+      if (dual) {
+        for (const k of extra) r[k] = result[k][t].mask
+      } else {
+        r.seeds = fixed.tracked[t].mask
+        r.replay = fixed.replay[t].mask
+      }
       if (!original) {
         f.shifts.push(Object.fromEntries(variants.map((k) => [k, r[k]])))
         continue
       }
-      assert.deepEqual(r.seeds, r.tracked)
-      assert.deepEqual(r.replay, r.tracked)
+      if (!dual) {
+        assert.deepEqual(r.seeds, r.tracked)
+        assert.deepEqual(r.replay, r.tracked)
+      }
       Object.assign(f, r)
-      f.edits = { bridge: [], local: [], tracked: [] }
+      f.edits = Object.fromEntries(drawn.map((k) => [k, []]))
       for (const k of Object.keys(f.edits)) {
         for (let q = 0; q < f.base.length; q++)
           if (f[k][q] !== f.base[q]) {
@@ -99,9 +113,23 @@ function analyze({ id, clip, frames, poseAt, world, n, timeline }) {
             f.cells.set(q, [q, f.areas[q], f.cover[q] * 16])
           }
       }
-      f.edits.seeds = f.edits.replay = f.edits.tracked
+      if (!dual) f.edits.seeds = f.edits.replay = f.edits.tracked
       pending.push({
         lines: tracked[t].lines,
+        ...(dual
+          ? {
+              dual: result.dual[t].lines,
+              restricted: result.restricted[t].lines,
+              conflicts: result.rules[t].filter((rule) =>
+                turnsOnSurface(
+                  tracked[(t + rows.length - 1) % rows.length].mask,
+                  tracked[t].mask,
+                  tracked[(t + 1) % rows.length].mask,
+                  rule,
+                ),
+              ),
+            }
+          : {}),
         local: local[t].lines,
         bridges: r.bridges,
         cells: [...f.cells.values()],
@@ -109,22 +137,32 @@ function analyze({ id, clip, frames, poseAt, world, n, timeline }) {
     }
     if (!original) {
       const scores = {}
+      const shifted = rows.map((r) => ({ ...r, edits: {}, shifts: [] }))
+      const audit = dual ? auditTracks(rows, tracks, n, timeline.loop, extra, dx, dy) : null
       for (const v of variants) {
-        const { flips, newFlips, parts } = maskStats(
-          rows.map((r) => ({ ...r, edits: {}, shifts: [] })),
-          v,
-          n,
-          timeline.loop,
-        )
+        const { flips, newFlips, parts } = maskStats(shifted, v, n, timeline.loop)
         scores[v] = { flips, newFlips, parts }
+        if (extra.includes(v)) {
+          assert.equal(newFlips, 0)
+          assert.equal(audit[v].newTurns, 0)
+        }
       }
-      report.shifts.push({ dx, dy, counts, scores })
+      report.shifts.push({ dx, dy, counts, scores, ...(audit ? { audit } : {}) })
     }
   }
-  report.motion = auditTracks(frames, reference.tracks, n, timeline.loop)
+  const auditCells = []
+  const inspect = dual ? (ids, cells) => auditCells.push(cells.map((q, i) => ids[i] * n * n + q)) : undefined
+  report.motion = auditTracks(frames, reference.tracks, n, timeline.loop, extra, 0, 0, inspect)
+  if (dual) inspectOmissions(frames, report.omitted, timeline.loop, n, auditCells)
   report.decisions = pending
   for (const k of variants) report[k] = maskStats(frames, k, n, timeline.loop)
-  for (const k of ['local', 'tracked']) {
+  for (const k of extra) assert.equal(report.motion[k].newTurns, 0)
+  if (dual) {
+    assert.ok(report.dual.parts <= report.restricted.parts)
+    assert.ok(report.dual.parts >= report.tracked.parts)
+    assert.ok(report.restricted.parts >= report.local.parts)
+  }
+  for (const k of ['local', 'tracked', ...extra]) {
     assert.equal(report[k].holes, report.base.holes)
     assert.equal(report[k].newFlips, 0)
     assert.equal(report[k].removed, 0)
@@ -132,17 +170,21 @@ function analyze({ id, clip, frames, poseAt, world, n, timeline }) {
   return {
     report,
     pending,
-    edits: frames.map(({ edits: { bridge, local, tracked } }) => ({ bridge, local, tracked })),
+    edits: frames.map(({ edits }) => Object.fromEntries(drawn.map((k) => [k, edits[k]]))),
     solveMs: performance.now() - start,
   }
 }
 function finish(results) {
-  for (const { view, pending } of results) view.geometry = pending
+  for (const { view, pending, report } of results) {
+    view.geometry = pending
+    if (dual) view.omitted = report.omitted
+  }
 }
 await runStudy({
-  name: 'outline-tracks',
-  panel: new URL('./track-panel.html', import.meta.url),
-  variant: 'tracked',
+  name: dual ? 'dual-tracks' : 'outline-tracks',
+  args,
+  panel: new URL(dual ? './dual-panel.html' : './track-panel.html', import.meta.url),
+  variant: dual ? 'dual' : 'tracked',
   pilot,
   holdout,
   validation,

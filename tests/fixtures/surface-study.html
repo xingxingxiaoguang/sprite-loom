@@ -275,7 +275,8 @@
   </main>
   <script>
     const { custom, clips, name: studyName } = __STUDY__
-    const tracking = studyName === 'outline-tracks'
+    const dualStudy = studyName === 'dual-tracks'
+    const tracking = studyName === 'outline-tracks' || dualStudy
     const outlines = studyName === 'silhouette' || tracking
     const batch = studyName === 'batch-palette'
     const boundaries = studyName === 'region-boundaries' || batch
@@ -408,7 +409,7 @@
           ],
         ]
       : paletteComparisons
-    const comparisons = tracking
+    const trackComparisons = tracking
       ? [
           [
             ['bridge', 'E', '逐帧连线'],
@@ -424,6 +425,22 @@
           ],
         ]
       : outlineComparisons
+    const comparisons = dualStudy
+      ? [
+          [
+            ['tracked', 'G', '屏幕约束'],
+            ['dual', 'I', '屏幕与表面'],
+          ],
+          [
+            ['restricted', 'H', '仅本帧候选'],
+            ['dual', 'I', '跨帧候选'],
+          ],
+          [
+            ['local', 'F', '屏幕约束'],
+            ['restricted', 'H', '屏幕与表面'],
+          ],
+        ]
+      : trackComparisons
     if (regions) {
       document.querySelector('h1').textContent = '表面色块与像素选色'
       document.querySelector('small').textContent = 'SPRITELOOM  /  SURFACE STUDY'
@@ -572,6 +589,18 @@
         'A 是原图。E 逐帧检查断开的两块前景之间有没有连续通道。F 检查提议能否绑定在当前可见的三角形上，再整段选线。G 还会把同一条线带到其他帧，重新检验深度和连续性。F、G 都不允许新增同屏三帧显隐往返。'
       document.querySelector('details p:last-child').textContent =
         '打开变化标记，绿色表示新增格。点击动作名称放大，下方保留原尺寸。'
+    }
+    if (dualStudy) {
+      document.title = 'SpriteLoom · 双重约束'
+      document.querySelector('h1').textContent = '同一条线在运动中还连着吗'
+      document.querySelector('small').textContent = 'SPRITELOOM  /  SURFACE CONTINUITY'
+      el('versions').replaceChildren(
+        new Option('A / G / I · 表面约束', 'dual'),
+        new Option('A / H / I · 跨帧收益', 'transfer'),
+        new Option('A / F / H · 本帧对照', 'local'),
+      )
+      document.querySelector('details p').textContent =
+        'A 原图。F 和 G 不新增固定屏幕格的三帧显隐往返。H 和 I 同时保护已绑定线上三帧都可见的模型位置。F 和 H 只用本帧候选。G 和 I 允许将其他帧的线重投到本帧，检查可见性后取当前颜色。'
     }
     if (tones) {
       document.querySelector('h1').textContent = '原色板上的跨帧选色'

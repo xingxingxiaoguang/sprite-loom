@@ -1,0 +1,268 @@
+<style>
+  #dualReview {
+    border-top: 1px solid #ccd4cf;
+    margin-top: 18px;
+    padding: 14px 0;
+  }
+  #dualReview h2 {
+    font-size: 17px;
+    margin: 0;
+  }
+  #dualReview .toolbar {
+    margin-bottom: 10px;
+  }
+  #dualReview .tabs {
+    min-width: 0;
+  }
+  #dualReview select {
+    max-width: 100%;
+  }
+  #dualReview .frames {
+    display: grid;
+    gap: 1px;
+    text-align: center;
+    border-radius: 10px;
+    border: 1px solid #ccd4cf;
+    overflow: hidden;
+    background: #ccd4cf;
+  }
+  #dualReview .frames > div {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    background: white;
+    font-weight: 600;
+    font-size: 13px;
+    min-height: 38px;
+  }
+  #dualReview .frames .tile {
+    border-radius: 0;
+    border: 0;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #e1e6ec;
+  }
+  #dualReview .frames .tile:hover {
+    box-shadow: inset 0 0 0 2px #176e5e;
+  }
+  #dualReview .tile span {
+    font-size: 13px;
+    color: #42525b;
+  }
+  #dualReview canvas {
+    width: 99px;
+  }
+  #dualReview #reading {
+    color: #205a53;
+    font-weight: 600;
+  }
+  @media (max-width: 760px) {
+    #dualReview .tile span {
+      display: none;
+    }
+    #dualReview .frames > div {
+      font-size: 11px;
+    }
+  }
+</style>
+<section id="dualReview">
+  <div class="toolbar">
+    <h2>逐帧检查</h2>
+    <div class="tabs">
+      <select id="issue" aria-label="检查内容"></select>
+      <select id="example" aria-label="动作与位置"></select>
+      <button id="more">下一例</button>
+      <button id="markers" aria-pressed="true">位置标记</button>
+    </div>
+  </div>
+  <div class="frames" id="triplet"></div>
+  <p id="reading"></p>
+  <p id="notes"></p>
+</section>
+<script>
+  {
+    const panel = el('dualReview')
+    el('hint').after(panel)
+    const groups = { motion: [], transfer: [], edge: [], change: [] }
+    const labels = {
+      motion: '同一表面的往返',
+      transfer: '跨帧多保留的格',
+      edge: '边缘改动试算',
+      change: '补线位置',
+    }
+    for (const [i, clip] of clips.entries()) {
+      for (const [t, f] of clip.geometry.entries()) {
+        for (const conflict of f.conflicts) {
+          const { cells, points } = conflict
+          const travel = Math.hypot(points[0][0] - points[2][0], points[0][1] - points[2][1])
+          groups.motion.push({ i, t, q: cells[1], cells, travel })
+        }
+        for (const line of f.dual)
+          for (const q of line.cells) {
+            if (line.origin !== t && !clip.edits[t].restricted.some(([k]) => q === k))
+              groups.transfer.push({ i, t, q, line })
+          }
+        for (const [q] of f.cells) groups.change.push({ i, t, q })
+      }
+      for (const row of clip.omitted) {
+        if (row.support.status === 'impossible' && row.boundary.status === 'possible') {
+          groups.edge.push({ i, t: row.t, q: row.cells[0], row })
+        }
+      }
+    }
+    groups.motion.sort((a, b) => b.travel - a.travel)
+    groups.edge.sort(
+      (a, b) =>
+        Number(b.row.geometry.status === 'impossible') - Number(a.row.geometry.status === 'impossible') ||
+        a.t - b.t,
+    )
+    const mode = el('issue'),
+      example = el('example')
+    const source = document.createElement('canvas')
+    source.width = source.height = n
+    for (const [k, items] of Object.entries(groups))
+      if (items.length) mode.add(new Option(labels[k] + ' · ' + items.length, k))
+    function coord(q) {
+      return '(' + (q % n) + ', ' + Math.floor(q / n) + ')'
+    }
+    const names = {
+      base: 'A 原图',
+      tracked: 'G 屏幕约束',
+      restricted: 'H 本帧候选',
+      dual: 'I 双重约束',
+      edge: '单线试算',
+    }
+    function show() {
+      const kind = mode.value
+      const { i, t, q, cells, line, row } = groups[kind][example.selectedIndex]
+      const clip = clips[i],
+        grid = el('triplet')
+      const moving = kind === 'motion',
+        change = kind === 'edge',
+        transfer = kind === 'transfer'
+      const keys = transfer
+        ? ['base', 'restricted', 'dual']
+        : change
+          ? ['base', 'tracked', 'edge']
+          : ['base', 'tracked', 'dual']
+      const count = moving ? 3 : 7
+      let start = t - (moving ? 1 : change ? 2 : 3)
+      if (!clip.timeline.loop) start = Math.max(0, Math.min(24 - count, start))
+      const times = Array.from({ length: count }, (_, j) => (start + j + 24) % 24)
+      const mark = el('markers').getAttribute('aria-pressed') === 'true'
+      const left = Math.max(0, Math.min(n - 11, (q % n) - 5)),
+        top = Math.max(0, Math.min(n - 11, Math.floor(q / n) - 5))
+      grid.style.gridTemplateColumns =
+        'minmax(72px,1fr) repeat(' + count + ',minmax(0,' + (moving ? 2 : 1) + 'fr))'
+      grid.replaceChildren()
+      function title(s) {
+        const d = document.createElement('div')
+        d.textContent = s
+        grid.append(d)
+      }
+      title(moving ? '模型点' : '帧')
+      times.forEach((k, j) => title(k + 1 + (moving ? '　' + coord(cells[j]) : '')))
+      for (const key of keys) {
+        title(names[key])
+        for (const [j, k] of times.entries()) {
+          const bytes = Uint8ClampedArray.from(atob(clip.rgba[k]), (s) => s.charCodeAt(0))
+          const data = new Uint32Array(bytes.buffer)
+          const edits = []
+          if (key === 'edge') {
+            const { removed, added, values } = row.boundary
+            for (const id of removed) if (Math.floor(id / (n * n)) === k) edits.push([id % (n * n), 0])
+            added.forEach((id, index) => {
+              if (Math.floor(id / (n * n)) === k) edits.push([id % (n * n), values[index]])
+            })
+          } else edits.push(...(clip.edits[k][key] ?? []))
+          for (const [p, c] of edits) data[p] = c
+          source.getContext('2d').putImageData(new ImageData(bytes, n, n), 0, 0)
+          const target = moving ? cells[j] : q
+          const tile = document.createElement('button')
+          tile.className = 'tile'
+          tile.title = '定位到第 ' + (k + 1) + ' 帧的正式对照'
+          tile.onclick = () => {
+            el('versions').value = transfer ? 'transfer' : 'dual'
+            openClip(i)
+            seek(k)
+            el('board').scrollIntoView({ block: 'start' })
+          }
+          const crop = document.createElement('canvas')
+          crop.width = crop.height = 176
+          const ctx = crop.getContext('2d')
+          ctx.imageSmoothingEnabled = false
+          ctx.drawImage(source, left, top, 11, 11, 0, 0, 176, 176)
+          function outline(p, color) {
+            ctx.lineWidth = 3
+            ctx.strokeStyle = color
+            ctx.strokeRect(16 * ((p % n) - left), 16 * (Math.floor(p / n) - top), 16, 16)
+          }
+          if (mark) {
+            if (key === 'edge') {
+              for (const [p, c] of edits) outline(p, c ? '#008469' : '#d33252')
+            } else outline(target, '#fe731b')
+          }
+          tile.append(crop)
+          if (moving) {
+            const v = document.createElement('span')
+            v.textContent = data[target] ? '有色' : '留空'
+            tile.append(v)
+          }
+          grid.append(tile)
+        }
+      }
+      el('reading').textContent = moving
+        ? '橙框跟随同一个模型位置。G 在这里新增了三帧显隐往返，I 排除了这个组合。'
+        : change
+          ? '单独保留第 ' +
+            (t + 1) +
+            ' 帧这条线的最少改动之一，整段新增 ' +
+            row.boundary.added.length +
+            ' 格，撤回 ' +
+            row.boundary.removed.length +
+            ' 格。'
+          : transfer
+            ? '第 ' + (t + 1) + ' 帧复用了第 ' + (line.origin + 1) + ' 帧绑定的几何，颜色取自当前帧。'
+            : '橙框标出同一屏幕格，逐帧比较线条是否连贯。'
+      if (change && row.boundary.changes.some((c) => !c.stable))
+        el('reading').textContent += ' 注意，这组改动还会扰动其他轮廓。'
+      el('notes').textContent = change
+        ? '绿色是增加，红色是撤回。下行仅验证这一条线的时间约束，窗口外也可能有改动。它未进入图集。点击小图查看对应时刻的 A、G、I。'
+        : '小图共用同一窗口。点击任一小图跳转到整帧，关闭位置标记可查看实际颜色。'
+    }
+    function choose() {
+      example.replaceChildren()
+      for (const [j, { i, t, q }] of groups[mode.value].entries()) {
+        const c = clips[i]
+        example.add(new Option(c.label + ' · ' + c.motion + '　帧 ' + (t + 1) + '　' + coord(q), j))
+      }
+      show()
+    }
+    if (mode.length) {
+      const [anchor, index] = location.hash.slice(1).split('-')
+      if (Object.hasOwn(groups, anchor) && groups[anchor].length) mode.value = anchor
+      choose()
+      if (Number.isInteger(+index) && index >= 1 && index <= example.length) {
+        example.selectedIndex = index - 1
+        show()
+      }
+      mode.onchange = choose
+      example.onchange = show
+      el('more').onclick = () => {
+        example.selectedIndex = (example.selectedIndex + 1) % example.length
+        show()
+      }
+      el('markers').onclick = () => {
+        toggle('markers')
+        show()
+      }
+      if (anchor) panel.scrollIntoView({ block: 'start' })
+    } else {
+      panel.querySelector('.tabs').remove()
+      el('triplet').remove()
+      el('notes').textContent = '本组原位没有候选改动。'
+    }
+  }
+</script>

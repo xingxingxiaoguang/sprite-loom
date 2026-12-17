@@ -6,6 +6,8 @@ import { topology, maskStats } from '../fixtures/outline-metrics.js'
 import { projectedSurface, bindStroke, followStroke } from '../fixtures/outline-track.js'
 import { auditTracks } from '../fixtures/track-audit.js'
 import { compareTracks, schedule } from '../fixtures/track-placement.js'
+import { surfaceRules } from '../fixtures/surface-rules.js'
+import { extensionTest, preservesShape } from '../fixtures/track-extension.js'
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, a + ' vs ' + b)
 function boxes(...rects) {
@@ -311,4 +313,147 @@ test('a stationary screen mask can hide an exact half-unit return along a moving
   near(checks.tracked.turns, 0)
   frames[1].surface = () => ribbon({ depth: 1, screen: [3, 3.02], transform: (x, y) => [x + 1, y, 0] })
   assert.equal(auditTracks(frames, [{ track }], 6, false).triples, 0)
+})
+
+function translatingRows(offsets) {
+  const n = 8
+  const track = bindStroke(ribbon(), [1.5, 0, 2.5, 0])
+  const frames = offsets.map((dx) => ({
+    base: new Uint8Array(n * n),
+    surface: () => ribbon({ transform: (x, y) => [x + dx, y + 1, 0] }),
+  }))
+  const choices = frames.map(({ base }) =>
+    [[], [9], [10]].map((added) => {
+      const mask = base.slice()
+      for (const q of added) mask[q] = 1
+      return { base, added, mask, joins: added.length, cost: added[0] === 9 ? 0.2 : 0.4 }
+    }),
+  )
+  return { n, frames, choices, tracks: [{ track }] }
+}
+test('reject an unchanged screen pixel when a visible moving line passes in and out of it', () => {
+  const { frames, tracks, n, choices } = translatingRows([0, 1, 0])
+  const rules = surfaceRules(frames, tracks, n, false)
+  const simple = schedule(choices, false)
+  assert.deepEqual(
+    simple.map((r) => r.added),
+    [[9], [9], [9]],
+  )
+  const selected = schedule(choices, false, rules)
+  assert.ok(selected.some((c) => c.added[0] !== 9))
+  const score = (path) =>
+    auditTracks(
+      frames.map((f, t) => ({ ...f, local: path[t].mask, tracked: simple[t].mask, bridge: f.base })),
+      tracks,
+      n,
+      false,
+    )
+  const result = score(selected)
+  near(result.tracked.newTurns, 0.5)
+  near(result.local.newTurns, 0)
+  assert.deepEqual(
+    rules[1].map((x) => x.cells),
+    [
+      [9, 10, 9],
+      [10, 11, 10],
+    ],
+  )
+  frames[1].surface = () => ribbon({ transform: (x, y) => [x + 1, y, 0], depth: 1, screen: [2.7, 2.71] })
+  assert.deepEqual(surfaceRules(frames, tracks, n, false), [[], [], []])
+})
+test('constrained search agrees with an independent enumeration at both loop seams and under camera offsets', () => {
+  const { frames, tracks, n, choices } = translatingRows([1, 0, 0.125, 0, 0])
+  choices[2] = choices[2].slice(0, 1)
+  const paths = choices.reduce((ps, row) => ps.flatMap((p) => row.map((c) => [...p, c])), [[]])
+  const score = (p) => p.reduce((s, r) => s + 100 * r.joins - r.cost, 0)
+  for (const loop of [true, false])
+    for (const dx of [0, 0.125, -0.125]) {
+      const shifted = frames.map((f, i) => ({
+        ...f,
+        surface: () => ribbon({ transform: (x, y) => [x + [1, 0, 0.125, 0, 0][i] + dx, y + 1, 0] }),
+      }))
+      const valid = (path) => {
+        const sequence = shifted.map((f, i) => ({
+          ...f,
+          local: path[i].mask,
+          bridge: f.base,
+          tracked: f.base,
+          edits: {},
+          areas: f.base,
+          shifts: [],
+        }))
+        return (
+          !maskStats(sequence, 'local', n, loop).newFlips &&
+          !auditTracks(sequence, tracks, n, loop).local.newTurns
+        )
+      }
+      const rules = surfaceRules(frames, tracks, n, loop, dx, 0)
+      const chosen = schedule(choices, loop, rules)
+      assert.ok(valid(chosen))
+      near(score(chosen), Math.max(...paths.filter(valid).map(score)))
+    }
+})
+
+test('shortest repair and impossibility agree with exhaustive edge edits, including an unfillable fork', () => {
+  const masks = [
+    [0, 0],
+    [0, 1],
+    [0, 0],
+    [1, 1],
+  ]
+  const frames = masks.map((base) => ({
+    base,
+    areas: base.map((x) => (x ? 0.7 : 0.3)),
+    cover: base.map((x) => (x ? 0.75 : 0.25)),
+  }))
+  const base = masks.flat()
+  const rules = [[], [{ cells: [1, 0, 1] }], [{ cells: [0, 1, 0] }], []]
+  for (const loop of [false, true]) {
+    const solve = extensionTest(frames, rules, loop)
+    const legal = (bits) => {
+      const on = (i) => base[i] ^ ((bits >> i) & 1)
+      return masks.every((_, t) => {
+        if (!loop && (t === 0 || t === 3)) return true
+        return [[0, 0, 0], [1, 1, 1], ...rules[t].map((r) => r.cells)].every(([a, b, c]) => {
+          const x = ((t + 3) % 4) * 2 + a,
+            y = t * 2 + b,
+            z = ((t + 1) % 4) * 2 + c
+          return (base[x] === base[z] && base[x] !== base[y]) || on(x) !== on(z) || on(x) === on(y)
+        })
+      })
+    }
+    const all = Array.from({ length: 256 }, (_, i) => i).filter(legal)
+    for (const deletions of [false, true])
+      for (const q of [0, 1, 2, 4, 5]) {
+        const allowed = (i) => deletions || !base[i]
+        const result = solve([q], allowed)
+        const matches = all
+          .filter((bits) => (bits >> q) & 1)
+          .filter((bits) => base.every((_, i) => !((bits >> i) & 1) || allowed(i)))
+        if (!matches.length) assert.equal(result.status, 'impossible')
+        else {
+          const changed = [...result.added, ...result.removed]
+          assert.ok(matches.includes(changed.reduce((b, i) => b | (1 << i), 0)))
+          assert.equal(changed.length, Math.min(...matches.map((x) => x.toString(2).split('1').length - 1)))
+        }
+      }
+    assert.equal(solve([2], (i) => i === 2).status, 'impossible')
+    assert.equal(solve([2], () => true, 1).status, 'unknown')
+  }
+})
+test('shape audit distinguishes a moved island and a sealed hole from an ordinary connection', () => {
+  function preserves(before, after) {
+    const check = (cells) => {
+      const labels = new Int32Array(25)
+      const mask = Uint8Array.from(labels, (_, q) => +cells.includes(q))
+      return { shape: topology(mask, 5, labels), labels }
+    }
+    const a = check(before),
+      b = check(after)
+    return preservesShape(a.shape, b.shape, a.labels, b.labels)
+  }
+  assert.equal(preserves([11, 13], [11, 12, 13]), true)
+  assert.equal(preserves([11, 13], [11, 14]), false)
+  assert.equal(preserves([11, 12, 13], [11, 13]), false)
+  assert.equal(preserves([7, 11, 13], [7, 11, 13, 17]), false)
 })

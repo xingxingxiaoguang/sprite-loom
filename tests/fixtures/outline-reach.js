@@ -6,8 +6,10 @@ import { readActionData } from './read-action-set.js'
 import { topology } from './outline-metrics.js'
 
 const entries = JSON.parse(readFileSync(library + 'index.json'))
+const excluded = new Set(process.argv.slice(2))
 const groups = {}
 for (const { kind, id } of entries) {
+  if (excluded.has(id)) continue
   const group = (groups[kind] ??= {
     models: 0,
     affected: 0,

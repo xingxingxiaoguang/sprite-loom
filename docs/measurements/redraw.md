@@ -76,6 +76,55 @@ node tests/fixtures/redraw-audit.js jobs/redraw-pocket.json "$d/pocket"
 
 [独立读回](../../tests/fixtures/redraw-audit.js)重新通过普通工程生成 A，并在关闭旧版对照的情况下烘焙新画法，对比清单、图集、逐帧 RGBA、时长与源时刻。四个任务合计 528 帧通过，包含不同画法下重复的动作。浏览器回读四版两种尺寸共 4,224 次。开发、留出、八色、指定色阶整批含对照耗时约 21.38、20.97、2.63、32.89 秒，峰值约 620、646、263、608 MiB。独立重画单段约 0.53 至 6.84 秒，按本机回调间隔计。新增色阶后，原三批的所有输出重跑逐字节一致。226 项无库测试、31 项带库测试与构建通过。默认路径另跑了 175 组规格形变、48 组起点和 148 个库内条目抽烘。未量化大面积重叠网格的最坏开销，也未验收透明材质、透视、全库重画、用户盲评或实时引擎。
 
+## 人形库试映
+
+按用户要求，用 `d545afa` 已冻结的两种画法烘焙[本批库](../init.md)中所有归为人形的 73 个模型。每个模型一段行走，另有 16 个模型各一段其他动作。每段单方向、64 × 64、24 帧，使用源时钟。两份任务均开启原版对照，按角色同时构图所选动作。两种画法的对照图集逐字节相同。146 张新图集共 4,272 帧独立读回通过，检查了画幅、色表、源时刻、时长和边界。浏览器另核对 89 段三版的原尺寸和放大画布共 12,816 次。试映页对单次动作循环展示，清单保留源循环属性。全程未调整配方。远行者的三种头身比都可看到肤色被映射为蓝紫色，王城骑士的甲片亮暗更鲜明。此轮只提供画面对照，未作逐角色验收。
+
+用以下脚本复烘两种画法。每个角色的两个目录各含对照页、统计和 `<id>/game/`。
+
+```sh
+mkdir -p assets/runs
+node --input-type=module <<'JS'
+import { readFileSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { library } from './scripts/library/paths.js'
+import { redrawJob } from './scripts/cli/redraw.js'
+const bonus = new Map([
+  ['womgl-adventurer-2_75', 'Run'],
+  ['adventurers-knight', 'Unarmed_Melee_Attack_Kick'],
+  ['misc-kimono-female', 'Victory'],
+  ['womgl-scifi', 'Kick_Left'],
+  ['adventurers-mage', 'Spellcast_Long'],
+  ['misc-pirate-male', 'Punch'],
+  ['womgl-adventurer-4', 'Wave'],
+  ['mengl-spacesuit', 'Run'],
+  ['misc-knight-golden-female', 'Victory'],
+  ['womgl-adventurer', 'Punch_Right'],
+  ['misc-ninja-male', 'Roll'],
+  ['mengl-king', 'Wave'],
+  ['ual-mannequin', 'Dance_Loop'],
+  ['adventurers-rogue-hooded', 'Dodge_Left'],
+  ['misc-witch', 'Jump'],
+  ['mengl-punk', 'Run'],
+])
+const dest = mkdtempSync('assets/runs/people-')
+const { ramps } = JSON.parse(readFileSync('jobs/redraw-art.json'))
+for (const { id, kind, clips, label, ratio } of JSON.parse(readFileSync(library + 'index.json'))) {
+  if (kind !== '人形') continue
+  const moves = [clips.find(c => ['Walk', 'Walking_A', 'Walk_Loop'].includes(c.name))]
+  if (bonus.has(id)) moves.push(clips.find(c => c.name === bonus.get(id)))
+  const actions = moves.map(c => ({ id: c.label, clip: c.name, loop: c.loop, frames: 24 }))
+  const direction = { id: '主视角', yaw: -0.61, pitch: 0.085 }
+  const project = { source: 'library:' + id, direction, size: 64, layout: 'trim', outline: true, actions }
+  const actors = [{ id, title: label + (ratio ? ' · ' + ratio + ' 头身' : ''), project }]
+  for (const [key, style] of [['auto', {}], ['art', { ramps }]]) {
+    const path = dest + '/' + key + '-' + id
+    writeFileSync(path + '.json', JSON.stringify({ compare: true, ...style, actors }))
+    console.log((await redrawJob(path + '.json', path)).review)
+  }
+}
+JS
+```
+
 ## 下一次裁决
 
 同底色不代表同材质，同一材质也可能用多个底色。下一次先验证能否将一张设定稿上的大块明暗和材质分区转回三维表面，再迁移到整套动作与未见方向。以本轮的整套色阶为最低成本对照。以跨姿态可读性、遮挡正确性、作者投入和批量复用判断，放弃逐格保真和逐角色打补丁。

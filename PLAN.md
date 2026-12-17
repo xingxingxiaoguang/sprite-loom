@@ -2,11 +2,9 @@
 
 ## 当前进度
 
-2026-12-17 · **P4 [细线表面追踪](docs/measurements/outline-tracks.md)完成验证，G 保留试播。唯一下一步是在 [剪影夹具](tests/unit/silhouette.test.js) 构造同屏稳定、同表面往返的移动细条，验证给定候选能否同时满足两项限制。**
+2026-12-17 · **P4 [双重约束](docs/measurements/dual-constraints.md)已验证。唯一下一步是在 [单线检查](tests/fixtures/track-extension.js) 验证多条补线能否在整段动作里共存。**
 
-独立分支 `codex/surface-guided-pixel-art` 从 `codex/sprite-loom` 的 `9a6e5f4` 分出。本轮基线 `9d37ad0`，实现 `47e1964`。默认 A，原库和生产路径未变。色板 J、轮廓 D/E、细线 G 只作比较，无待合入版本。18 段中 G 相对只用本帧候选的 F 多减少 40 个前景块，微移高于 A。固定留出八段未触发，压力样本不能替代独立留出。
-
-从[三帧沿线测量](tests/fixtures/track-audit.js)与[复验](docs/measurements/outline-tracks.md#复验)开始。先无库穷举校验，固定 F、G 的候选和原同屏约束，另禁止同一表面上原本没有的三帧往返。若跨帧仍能比当帧多接回断线，再独立检查微移与新资产。否则停止用前景块数优化，回到取整前定义整条轮廓的形状。已用于开发或压力检查的动作不能再作新留出。
+独立分支 `codex/surface-guided-pixel-art`，基线 `61d7d6d`，实现 `eecf2ce`。24 段中 I 额外减少 38 个块但微移仍增，保留默认 A。136 条单独可行的线待检查兼容。若叠加后仍有独立接通且不新增往返，再复验微移，否则停止组合。六段新资产已用于 I，不再作为独立留出。
 
 按用户要求暂停[眉眼联合配色](docs/measurements/surface-ink.md)，只在重新聚焦局部造型时恢复原位置上限验证。主题配色停在[分组只读验证](docs/measurements/color-groups.md)，恢复时核对同组显示色票序独立性。P2 保持收束，[P3 已验收](docs/measurements/directions.md)。
 
@@ -188,3 +186,4 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 | 2026-12-17 | `cddf96b` [材质批次和光照档](docs/measurements/batch-palette.md)扩大了并块范围，流星号却新增 12 次小幅放大。保留 A 和 J，L 只作开发反例。两次图集与统计相同，约 10.33 秒、608 MiB。未扩围。转验连续轮廓。 |
 | 2026-12-17 | `7d97a31` 完成[连续剪影与补线](docs/measurements/analytic-silhouette.md)。半格取整仍断笔，E 加 66 格接通 61 处，新增 36 次往返、消除 15 次。维持 A。五个资产 240 帧统计、图集与清单复跑一致，合计约 11.11 秒，峰值 350 MiB。204 项无库、31 项带库、默认构建、175 组规格形变、48 组起点、148 条目抽烘通过。未整库重建、盲评或引擎测速。转验取整前的细枝追踪。 |
 | 2026-12-17 | `47e1964` 完成[细线表面追踪](docs/measurements/outline-tracks.md)。18 段 432 帧，G 相对 F 多减少 40 个前景块，微移由原版 22,706 增至 22,946。固定留出未触发，驴尾改善，机甲天线同表面往返变多，默认 A。开发四段约 11.02 秒，峰值 367 MiB。211 项无库、31 项带库、构建、175 组规格形变、48 组起点及 148 条目抽烘通过。全库只读遮罩普查约 4.77 秒，未整库重建、盲评或引擎测速。转验同屏和同表面双重限制下的可行性。 |
+| 2026-12-17 | `eecf2ce` [双重约束](docs/measurements/dual-constraints.md)的 I 额外接通 38 处，微移高于 A，保留试播。24 段 576 帧复验，开发四段约 10.64 秒、362 MiB。215 项无库、31 项带库、构建、175 组规格形变、48 组起点及 148 条目抽烘通过。未重建、盲评或引擎测速。转验单线证据能否组合。 |

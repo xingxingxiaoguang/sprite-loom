@@ -29,6 +29,10 @@ src/delivery/      成品清单、图集、序列、对照图与报告
 
 运行时没有服务端进程要求。Node 读取任务和写文件，工作台单段对照通过 Worker 调用 bake。成品预览和库卡片直接读清单与图集。新增创作能力优先经命令行跑通。需要目测或持续交互时，再接入工作台。
 
+## 独立的整段重画实验
+
+[`loom redraw`](ai-workflow.md#从三维表面重画整段动作) 由 [redrawProject](../src/redraw.js) 编排。复用原工程预检、姿态采集和图集打包。共享模块 [redraw](../src/pipeline/redraw/paint.js) 直接使用几何缓存，按[可见多边形](../src/pipeline/redraw/visibility.js)计算覆盖及相邻帧共有表面。基础材质与几何受光可映射到[作者指定的色阶](../src/pipeline/redraw/ramps.js)。整段使用[多标签图割](../src/pipeline/redraw/cut.js)同时安排颜色与留白。关闭对照时不会运行原渲染器。该实验从文件任务独立交付，不改变默认项目和工作台。见[设计取舍和测量](measurements/redraw.md)。
+
 ## 结构解析与重绘
 
 P4 的架构选择是让画法与可见性分别演进。下图包含研究中的重绘路径。当前游戏交付仍采用上方路径。

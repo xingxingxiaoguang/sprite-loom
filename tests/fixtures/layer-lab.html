@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="icon" href="data:," />
+  <title>分层重画试调 · SpriteLoom</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f8f7f2;
+      color: #202e33;
+      font:
+        14px/1.5 system-ui,
+        sans-serif;
+      --line: #c6d1d2;
+      --panel: #fffefa;
+      --green: #126457;
+    }
+    main {
+      max-width: 1288px;
+      margin: auto;
+      padding: 22px 30px;
+    }
+    header,
+    .row,
+    .tools,
+    footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    header {
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 14px;
+    }
+    strong {
+      font-size: 18px;
+      letter-spacing: -0.4px;
+    }
+    strong i {
+      display: inline-block;
+      width: 15px;
+      height: 15px;
+      background: var(--green);
+      clip-path: polygon(0 0, 100% 0, 100% 33%, 33% 33%, 33% 66%, 100% 66%, 100% 100%, 0 100%);
+      margin-right: 8px;
+    }
+    strong span {
+      font-size: 15px;
+      font-weight: 500;
+      margin-left: 10px;
+      color: #647272;
+    }
+    button,
+    select {
+      border: 1px solid #b9c6c5;
+      cursor: pointer;
+      color: inherit;
+      font: inherit;
+      background: var(--panel);
+      border-radius: 6px;
+      padding: 6px 12px;
+    }
+    button:hover,
+    select:hover {
+      border-color: #086352;
+    }
+    .primary {
+      color: white;
+      background: var(--green);
+      border-color: var(--green);
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: wait;
+    }
+    h1 {
+      font-size: 23px;
+      margin: 0;
+    }
+    #meta {
+      margin: 14px 0 10px;
+    }
+    small,
+    #status {
+      font-size: 13px;
+      color: #5f6d70;
+    }
+    #status {
+      color: var(--green);
+    }
+    #board {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border: 1px solid #bdc8cc;
+      border-radius: 9px;
+      overflow: hidden;
+      gap: 1px;
+      background: #bdc8cc;
+    }
+    article {
+      text-align: center;
+      background: #e2e8ee;
+      min-width: 0;
+    }
+    article:nth-child(3) {
+      background: #adbfcb;
+    }
+    body.dark article {
+      background: #373a49;
+    }
+    h2 {
+      font-size: 14px;
+      font-weight: 600;
+      background: var(--panel);
+      padding: 9px 0;
+      margin: 0;
+    }
+    article:last-child h2 {
+      background: var(--green);
+      color: white;
+    }
+    canvas {
+      display: block;
+      margin: auto;
+      image-rendering: pixelated;
+      max-width: 100%;
+      height: auto;
+    }
+    .big {
+      margin: 8px auto;
+    }
+    .native {
+      border-top: 1px solid #bbc6cc;
+      padding: 6px 0;
+    }
+    input {
+      accent-color: var(--green);
+      cursor: pointer;
+    }
+    #playback {
+      margin: 13px 0;
+    }
+    #playback input {
+      flex: 1;
+      min-width: 70px;
+    }
+    #clock,
+    output {
+      font:
+        13px ui-monospace,
+        monospace;
+    }
+    #cards {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    section {
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: var(--panel);
+      padding: 13px 16px;
+    }
+    h3 {
+      font-size: 16px;
+      margin: 0 0 9px;
+    }
+    h3 span {
+      font-size: 13px;
+      font-weight: 400;
+      color: #657478;
+      margin-left: 12px;
+    }
+    section label {
+      display: grid;
+      grid-template-columns: 74px 1fr 41px;
+      align-items: center;
+      padding: 4px 0;
+    }
+    section input {
+      width: 100%;
+      margin: 0;
+    }
+    output {
+      text-align: right;
+      color: var(--green);
+    }
+    footer {
+      margin-top: 14px;
+    }
+    @media (max-width: 820px) {
+      main {
+        padding: 12px;
+      }
+      #board {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      #cards {
+        grid-template-columns: 1fr;
+      }
+      button,
+      select {
+        padding: 5px 7px;
+      }
+      #time {
+        order: 2;
+        flex-basis: 100% !important;
+      }
+      .native {
+        display: none;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <strong><i></i>SpriteLoom<span>分层重画试调</span></strong>
+      <div class="tools">
+        <button id="bg">切换背景</button><button id="reset">恢复默认</button
+        ><button id="save" class="primary" disabled>保存烘焙任务</button>
+      </div>
+    </header>
+    <div id="meta" class="row">
+      <div class="tools">
+        <h1 id="actor"></h1>
+        <select id="clip" aria-label="动作"></select
+        ><small id="size"></small>
+      </div>
+      <div class="tools">
+        <small id="balance" title="当前帧，扣除外描边与内线后各档的像素数"></small>
+        <span id="status" role="status">正在载入表面数据…</span>
+      </div>
+    </div>
+    <div id="board"></div>
+    <div id="playback" class="tools">
+      <button id="play" class="primary">暂停</button><button id="prev" aria-label="上一帧">←</button
+      ><button id="next" aria-label="下一帧">→</button>
+      <input id="time" type="range" aria-label="帧" min="0" value="0" /><span id="clock"></span
+      ><select id="speed" aria-label="速度">
+        <option value="1">原速</option>
+        <option value="0.5">半速</option>
+        <option value="0.25">¼ 速</option>
+      </select>
+    </div>
+    <div id="cards"></div>
+    <footer>
+      <small
+        >空间权重越大，邻格越倾向连成块。时间权重越大，同一表面越倾向保持相邻帧的取值。调整后自动重算整段。</small
+      ><label><input type="checkbox" id="ink" checked /> 加深相近颜色之间的遮挡边</label>
+    </footer>
+  </main>
+  <script>
+    const { worker, task, clips, size, outline } = __DATA__
+    const $ = (id) => document.getElementById(id)
+    const thread = new Worker(URL.createObjectURL(new Blob([worker], { type: 'text/javascript' })))
+    const keys = ['geometry', 'flat', 'light', 'joint']
+    const boxes = keys.map((k, i) => {
+      const a = document.createElement('article'),
+        h = document.createElement('h2'),
+        big = document.createElement('canvas'),
+        native = document.createElement('canvas'),
+        div = document.createElement('div')
+      h.textContent = ['几何与遮挡边', '平涂底色', '三档光照', '合成'][i]
+      big.width = big.height = native.width = native.height = size
+      big.className = 'big'
+      div.className = 'native'
+      div.append(native)
+      a.append(h, big, div)
+      $('board').append(a)
+      return [big, native]
+    })
+    function resize() {
+      const z = Math.max(
+        1,
+        Math.min(5, Math.floor(($('board').clientWidth / (innerWidth <= 820 ? 2 : 4) - 10) / size)),
+      )
+      for (const [c] of boxes) c.style.width = z * size + 'px'
+      $('size').textContent = size + ' × ' + size + '　' + z + ' 倍与原尺寸'
+    }
+    resize()
+    window.onresize = resize
+    $('actor').textContent = task.actors[0].title ?? task.actors[0].id
+    clips.forEach((c, i) => $('clip').add(new Option(c.id, i)))
+    let clip = 0,
+      id = 0,
+      playing = true,
+      then = performance.now(),
+      elapsed = 0,
+      frame = 0,
+      maps,
+      counts,
+      shown = -1,
+      timeout
+    const fields = {}
+    const defaults = task.layers
+    for (const [k, name, hint] of [
+      ['geometry', '几何', '决定形状和交叠'],
+      ['flat', '平涂', '决定区域底色'],
+      ['light', '光照', '决定每个面的明暗'],
+    ]) {
+      const card = document.createElement('section'),
+        h = document.createElement('h3'),
+        help = document.createElement('span')
+      h.textContent = name
+      help.textContent = hint
+      h.append(help)
+      card.append(h)
+      function slider(key, label, min, max, step, value) {
+        const l = document.createElement('label'),
+          e = document.createElement('input'),
+          o = document.createElement('output')
+        e.type = 'range'
+        e.min = min
+        e.max = max
+        e.step = step
+        e.value = value
+        e.id = k + '-' + key
+        e.setAttribute('aria-label', name + label)
+        l.textContent = label
+        l.append(e, o)
+        card.append(l)
+        const update = () => (o.textContent = Number(e.value).toFixed(step === 1 ? 0 : 2))
+        e.oninput = () => {
+          if (key === 'low' && Number(e.value) >= Number(fields['light-high'].e.value))
+            e.value = Number(fields['light-high'].e.value) - 0.01
+          if (key === 'high' && Number(e.value) <= Number(fields['light-low'].e.value))
+            e.value = Number(fields['light-low'].e.value) + 0.01
+          update()
+          request()
+        }
+        fields[e.id] = { e, update, value }
+        update()
+      }
+      for (const [s, text] of [
+        ['spatial', '空间权重'],
+        ['temporal', '时间权重'],
+      ])
+        slider(s, text, 0, 2, 0.05, defaults[k]?.[s] ?? 1)
+      if (k === 'geometry') slider('minSpan', '最小跨度', 2, 64, 1, defaults.geometry?.minSpan ?? 3)
+      if (k === 'light') {
+        slider('low', '暗灰分界', -1, 0.99, 0.01, defaults.light?.thresholds?.[0] ?? 0.15)
+        slider('high', '灰亮分界', -0.99, 1, 0.01, defaults.light?.thresholds?.[1] ?? 0.59)
+      }
+      if (k === 'flat') {
+        const p = document.createElement('small')
+        p.textContent = '只读取未受光的底色。遮挡边隔开两侧的相邻格。'
+        card.append(p)
+      }
+      $('cards').append(card)
+    }
+    function settings() {
+      const val = (k) => Number(fields[k].e.value)
+      const result = { ink: $('ink').checked }
+      for (const k of ['geometry', 'flat', 'light'])
+        result[k] = { spatial: val(k + '-spatial'), temporal: val(k + '-temporal') }
+      result.geometry.minSpan = val('geometry-minSpan')
+      result.light.thresholds = [val('light-low'), val('light-high')]
+      return result
+    }
+    function request(init) {
+      id++
+      clearTimeout(timeout)
+      $('save').disabled = true
+      $('status').textContent = '正在重算整段…'
+      const submit = () =>
+        thread.postMessage({
+          id,
+          clip,
+          size,
+          outline,
+          layers: settings(),
+          ramps: task.ramps,
+          init: init ? clips : undefined,
+        })
+      if (init) submit()
+      else timeout = setTimeout(submit, 150)
+    }
+    function draw(index) {
+      if (!maps || index === shown) return
+      frame = shown = index
+      keys.forEach((k, i) => {
+        const data = new ImageData(new Uint8ClampedArray(maps[k][index].buffer), size, size)
+        for (const c of boxes[i]) c.getContext('2d').putImageData(data, 0, 0)
+      })
+      const [dark, mid, bright] = counts[index].counts
+      $('balance').textContent = '本帧　亮 ' + bright + '　灰 ' + mid + '　暗 ' + dark + ' 格'
+      $('time').value = index
+      $('clock').textContent = String(index + 1).padStart(2, '0') + ' / ' + clips[clip].ends.length
+    }
+    thread.onmessage = ({ data: d }) => {
+      if (d.id !== id) return
+      if (d.error) {
+        $('status').textContent = d.error
+        return
+      }
+      maps = d.maps
+      counts = d.frames
+      shown = -1
+      draw(frame)
+      $('save').disabled = false
+      const total = counts.filter((f) => f.strongest > 0).length
+      $('status').textContent = '同组底色三档齐全　' + total + ' / ' + counts.length + ' 帧'
+    }
+    thread.onerror = () => {
+      $('status').textContent = '计算失败，请在支持本地 Worker 的浏览器中打开。'
+    }
+    function play(v) {
+      playing = v
+      then = performance.now()
+      $('play').textContent = v ? '暂停' : '播放'
+    }
+    function seek(i) {
+      const ends = clips[clip].ends
+      const j = (i + ends.length) % ends.length
+      play(false)
+      elapsed = ends[j - 1] ?? 0
+      frame = j
+      draw(j)
+    }
+    function tick(now) {
+      if (playing && maps) {
+        const { ends, loop } = clips[clip]
+        elapsed += Math.max(0, now - then) * 1000 * Number($('speed').value)
+        if (loop) elapsed %= ends.at(-1)
+        else if (elapsed >= ends.at(-1)) play(false)
+        const index = ends.findIndex((end) => end > elapsed)
+        draw(index < 0 ? ends.length - 1 : index)
+      }
+      then = now
+      requestAnimationFrame(tick)
+    }
+    function choose(init = false) {
+      clip = $('clip').selectedIndex
+      frame = elapsed = 0
+      maps = null
+      $('time').max = clips[clip].ends.length - 1
+      request(init)
+    }
+    $('play').onclick = () => {
+      if (!playing && elapsed >= clips[clip].ends.at(-1)) seek(0)
+      play(!playing)
+    }
+    $('prev').onclick = () => seek(frame - 1)
+    $('next').onclick = () => seek(frame + 1)
+    $('time').oninput = () => seek(Number($('time').value))
+    $('clip').onchange = () => choose()
+    $('ink').onchange = () => request()
+    $('bg').onclick = () => document.body.classList.toggle('dark')
+    $('reset').onclick = () => {
+      for (const { e, value, update } of Object.values(fields)) {
+        e.value = value
+        update()
+      }
+      $('ink').checked = defaults.ink ?? true
+      request()
+    }
+    $('save').onclick = () => {
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(
+        new Blob([JSON.stringify({ ...task, layers: settings() }, null, 2)], { type: 'application/json' }),
+      )
+      a.download = 'redraw-layers.json'
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500)
+    }
+    $('ink').checked = defaults.ink ?? true
+    choose(true)
+    requestAnimationFrame(tick)
+  </script>
+</html>

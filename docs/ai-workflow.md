@@ -19,13 +19,29 @@
 ```sh
 npm run -s loom -- redraw jobs/redraw.json assets/runs/redraw
 npm run -s loom -- redraw jobs/redraw-art.json assets/runs/redraw-art
+npm run -s loom -- redraw jobs/redraw-layers.json assets/runs/redraw-layers
 ```
 
-[默认画法](../jobs/redraw.json)和[共用色阶](../jobs/redraw-art.json)都接受一组 `actors`。每个角色包含唯一英文数字标识 `id`、可选的显示名 `title` 和下节的 `project` 对象。相对模型路径以任务文件为准，任务文件名用 `-` 时从标准输入读取，路径相对当前目录。支持多动作、四方向、锁定取景、源时刻、显示时长、枢轴、裁切和外描边。旧格点的 `details`、`reviews` 与 `revise` 不适用于这条独立路径。要改画法，编辑文本任务后重新烘焙。
+[默认画法](../jobs/redraw.json)、[共用色阶](../jobs/redraw-art.json)和[分层重画](../jobs/redraw-layers.json)都接受一组 `actors`。每个角色包含唯一英文数字标识 `id`、可选的显示名 `title` 和下节的 `project` 对象。相对模型路径以任务文件为准，任务文件名用 `-` 时从标准输入读取，路径相对当前目录。支持多动作、四方向、锁定取景、源时刻、显示时长、枢轴、裁切和外描边。旧格点的 `details`、`reviews` 与 `revise` 不适用于这条独立路径。要改画法，编辑文本任务后重新烘焙。
+
+以下三条说明适用于省略 `layers` 的任务。
 
 - 不填色彩字段时使用内置 38 色。可以给 [`palette`](../jobs/redraw-pocket.json) 数组，填 2 至 64 个不同的 `#RRGGBB`。开启外描边时第一色也用作轮廓。
 - 需要指挥不同材质的明暗时，改用 `ramps`。每行用一个 `base` 匹配最接近的未受光底色。`shades` 依次给背光、阴影、中间调、向光面和边缘高光五个色值。所有行去重后共享 2 至 64 色。第一行的第一色兼作外描边。行决定参考色，整段求解可以在共用色表中取舍。
 - `compare` 默认关闭。设为 `true` 可在同一个 `review.html` 里原速比较旧版、逐格、帧内、整段四种结果。先查看原尺寸，再放大审查明暗和动作。输出按角色分目录，每个 `<id>/game/` 内的 `actions.json`、`atlas.png` 为整段版。统计口径、复验与限制见[整段重画](measurements/redraw.md)。
+
+### 试调几何、平涂和光照
+
+任务顶层增加 `"layers": {}` 即可启用。以[王城骑士](../jobs/redraw-layers.json)为例，先看 `review.html` 的四格同步回放。几何图的深色标出长遮挡边的后侧，平涂图显示底色组的中间色，光照图显示三档。成品在 `<id>/game/`。同级 `layers/` 下的 `geometry`、`flat`、`light` 和 `tones` 分别导出三层与未加深内线的合成图，各有独立裁切清单。用清单还原到同一画布后比较。开启 `compare` 可以切换到原管线、上版重画、三档、三档加内轮廓四种画法。
+
+- `geometry`、`flat`、`light` 分别接受 `spatial`、`temporal`。范围 0 到 2，默认 1。调高空间权重更倾向连成块，调高时间权重更倾向沿同一表面保持一致。调低可以放开小块变化。相同数字在各层对应各自的基准强度。
+- `geometry.minSpan` 取 2 到 64 的整数，默认 3。控制连续遮挡边后侧格中心的最小横向或纵向跨度。`light.thresholds` 是暗灰、灰亮两个递增分界，范围 −1 到 1，默认 `[0.15, 0.59]`。提高第一个值可扩大暗面。`ink: false` 关闭额外的遮挡边加深，保留几何分区和原工程的外描边设置。
+- 默认 21 组底色，每组固定三个档位，外加描线色。可传 `ramps` 代替，每行仍给五色，按原顺序从中选出三档递增色，亮度相邻差至少 18。最多 64 行且所有行合计去重后至多 64 色。不能同时传 `palette`。
+- 单个库内角色、单方向，可用下列命令生成独立试调页。用浏览器打开，调节后重算整段，点「保存烘焙任务」下载 JSON，再用 `loom redraw` 交付。页面内含该视角的投影数据，文件较大。观察逐帧亮灰暗面积，并看动作中遮挡线是否断续。限制与反例见[验证记录](measurements/form.md)。
+
+```sh
+node tests/fixtures/layer-lab.js jobs/redraw-layers.json assets/runs/knight-lab.html
+```
 
 ## 从一个 GLB 交付动作集
 

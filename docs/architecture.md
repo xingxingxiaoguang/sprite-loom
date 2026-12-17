@@ -33,6 +33,8 @@ src/delivery/      成品清单、图集、序列、对照图与报告
 
 [`loom redraw`](ai-workflow.md#从三维表面重画整段动作) 由 [redrawProject](../src/redraw.js) 编排。复用原工程预检、姿态采集和图集打包。共享模块 [redraw](../src/pipeline/redraw/paint.js) 直接使用几何缓存，按[可见多边形](../src/pipeline/redraw/visibility.js)计算覆盖及相邻帧共有表面。基础材质与几何受光可映射到[作者指定的色阶](../src/pipeline/redraw/ramps.js)。整段使用[多标签图割](../src/pipeline/redraw/cut.js)同时安排颜色与留白。关闭对照时不会运行原渲染器。该实验从文件任务独立交付，不改变默认项目和工作台。见[设计取舍和测量](measurements/redraw.md)。
 
+开启 `layers` 时，在同一份连续覆盖和跨帧对应上执行[分层求解](../src/pipeline/redraw/form.js)。[深度跳变](../src/pipeline/redraw/boundaries.js)扣除连续斜率并定义几何分界。先求剪影，再让底色族和光照独立沿各自的空间、时间关系求解。合成按底色族查三档色，允许在遮挡边后侧额外压暗。导出中间层及成品。试调页将同一求解器打包为浏览器 Worker，只随页面保存所选投影的求解输入。详见[分层重画](measurements/form.md)。
+
 ## 结构解析与重绘
 
 P4 的架构选择是让画法与可见性分别演进。下图包含研究中的重绘路径。当前游戏交付仍采用上方路径。

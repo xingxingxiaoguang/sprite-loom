@@ -2,9 +2,9 @@
 
 ## 当前进度
 
-2026-12-17 · **P4 [三档光照与内部轮廓](docs/measurements/form.md)进行中。唯一下一步是在重画测试里验证连续斜面和同色前后层的区分。**
+2026-12-17 · **P4 [分层控制和人形复验](docs/measurements/form.md)已验收为可选实验。唯一下一步是在 `tests/unit/form.test.js` 建立同色前臂横过躯干、停留、离开的连续遮挡夹具，记录后侧内线的显隐与三帧往返。**
 
-独立分支 `codex/surface-guided-pixel-art`，基线 `e0132a3`。用户反馈人形试映稳定但细节损失，优先保留内部大轮廓和亮、灰、暗。固定外形与表面对应，按实验约定检查几何交叠、同一材质内的明暗及跨帧代价。暂停设定稿回投。新路径不成立则保留现有画法并查原因。
+独立分支 `codex/surface-guided-pixel-art`，上版基线 `e0132a3`，分层管线 `efd93a6`，试调页 `44a2890`。按用户要求先保证内部大轮廓与三档明暗。几何、底色与明暗分开控制已验证，额外加深内线增加三帧往返。默认保持原样。下一裁决比较按连续遮挡时段决定内线与本轮逐格加深。若能降低往返、维持长边对比和三档且不提前加线或延迟消失，才扩展至人形复验。否则保留独立开关，停止这条内线试验。设定稿回投继续暂停。
 
 按用户要求暂停[眉眼联合配色](docs/measurements/surface-ink.md)，只在重新聚焦局部造型时恢复原位置上限验证。主题配色停在[分组只读验证](docs/measurements/color-groups.md)，恢复时核对同组显示色票序独立性。P2 保持收束，[P3 已验收](docs/measurements/directions.md)。
 
@@ -15,9 +15,9 @@
 | 最终交付 | 一份可编辑的角色工程生成可直接切换动作和方向的游戏动画。取景、落点、时间、配色可复用，改一次能重新交回整套。 |
 | 今天能交付什么 | [角色工程](docs/ai-workflow.md#从一个-glb-交付动作集)支持单向或四向、多动作、枢轴、时间编排、锁定取景、细节标注、定向复核和撤销重做。库和普通 GLB 共用交付入口。工作台可直接读 `game/` 的 PNG 与 JSON 或单角色 ZIP。`author/` 留本机。 |
 | 可信起点 | 原分支 `codex/sprite-loom`。`3049347` 收束 P2，`9b3478a` 统一四向交付，`48dc128` 交付可选细节权重，`a38ba0d` 分开控制画幅与密度，`fa15f58` 分离可见来源与布局，`66ccbd3` 验证[眉眼间隙](docs/measurements/feature-gap.md)，`a988024` 保留[主次笔画实验](docs/measurements/shared-priority.md)，`9b9efbc` 完成[独立复验](docs/measurements/shared-transfer.md)，`71835c0` 提供[跨帧明暗取证](docs/measurements/structure.md)，`be68179` 提供[分隔带查询](docs/measurements/bands.md)，`59130a3` 验证[跨格落笔](docs/measurements/model-strokes.md)，`c86832c` 验证[双眼联动](docs/measurements/eye-pairs.md)，`be7b764` 提供[同移对照](docs/measurements/visibility.md)，`a481dd1` 验证[局部同移](docs/measurements/contact.md)，`021910a` 分离[可见性与重绘权限](docs/measurements/eye-contact.md)，`b84f4e6` 验证[轮廓眼点](docs/measurements/eye-outline.md)，`c523de1` 验证[标注范围](docs/measurements/eye-scope.md)。无待合入候选。核对 Git 与[库标识](docs/init.md#本批离线复现标识)。 |
-| 关键发现 | [同八段](docs/measurements/redraw.md#同条件比较)帧内联合与整段联合的共见表面换色占比为 18.81% 和 12.70%。指定色阶版为 17.26%，更容易辨认部分肢体，仍有材质合并与亮暗跳变。 |
+| 关键发现 | [73 人 89 段](docs/measurements/form.md#同批结果)全部 2,136 帧同组底色有三档。上版、三档、加内线的长遮挡边对比率为 46.80%、51.62%、74.33%，三帧往返率为 4.51%、4.53%、4.74%。炼金女巫 8 帧暗面仅 1–3 格。 |
 | 恢复条件 | [流星号接缝左邻格仍闪动，挑战者号与信使号翻滚候选略增](docs/measurements/area.md#日常回归)。若能在新增位置区分欠采样与真实变化，并保住转光、金色、遮挡和成本，才重开 P2。原留出两段未触发面积采样，补测八段均触发。未做整库盲评或引擎测速。 |
-| 下一裁决 | 一张设定稿能否让同底色的不同材质在整套动作中继续可辨，且避免逐帧标注？ |
+| 下一裁决 | 沿几何遮挡的可见时段控制内线，能否保住当前对比收益并减少短促往返？ |
 
 ### 接手检查
 
@@ -36,6 +36,7 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 - **分隔带**用 `npm run -s loom -- trace jobs/bands.json`，核对[五段读回](docs/measurements/bands.md#实际动作)。
 - **模型重绘**用 `node --test tests/unit/model-strokes.test.js`。带库运行 `node tests/fixtures/stroke-study.js`，核对[三人六段](docs/measurements/stroke-runs.md#复验)的完整区间、反跳和双眼错行。
 - **运动补偿遮挡**用 `npm run -s loom -- trace jobs/visibility.json`。核对第 6 帧的 9、0、10 个样本及[同位置复验](docs/measurements/visibility.md#复验)。
+- **分层重画**用 `node --test tests/unit/form.test.js`，带库按[复验](docs/measurements/form.md#复验)重建骑士、交互试调和 73 人七版对照。
 - **整段重画**用 `node --test tests/unit/redraw.test.js`。带库按[四批任务与独立读回](docs/measurements/redraw.md#复验)重建三种画法的同步回放，记录自动版与指定色阶的差异。
 - **细线表面追踪**用 `node --test tests/unit/silhouette.test.js`。带库按[复验](docs/measurements/outline-tracks.md#复验)核对 A/E/F/G、四次整段微移、留出未触发及六类压力动作。按[双重约束复验](docs/measurements/dual-constraints.md#复验)核对 H/I/J、额外六段与逐条诊断。
 - **连续剪影**用 `node --test tests/unit/silhouette.test.js`。带库按[复验](docs/measurements/analytic-silhouette.md#复验)核对 717 格密采、流星号细线和挑战者号反跳。
@@ -88,7 +89,7 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 | P1 表面追踪 | 已完成。[几何点与胜出色样本回投](docs/measurements/trace.md)，只读 | 若出现跨遮挡借色、错误邻接或失去来源的样本，先查对应关系。几何代表面、颜色贡献面与语义部件应分开。 |
 | P2 局部稳定性 | 已收束。[取证](docs/measurements/votes.md)通过，[同面平均](docs/measurements/footprint.md)撤回，[单档离散面积选色](docs/measurements/area.md)保留 | 新增闪回有可分离的成因且不损失真实转光时再判。 |
 | P3 角色工程 | **已验收。** [1.1 双动作包](docs/measurements/action-set.md)、[1.2 时间与取景](docs/measurements/timing.md)、[1.3 改稿](docs/measurements/revision.md)、[1.4 四向与整库](docs/measurements/directions.md) | 新能力仍按真实交付包独立读回，保护同相位换向和改稿边界。 |
-| P4 角色级创作 | [原生尺度](docs/measurements/native-size.md)与[局部布局重放](docs/measurements/pose-layout.md)已验收。[整段重画与材质色阶](docs/measurements/redraw.md)可通过实验 CLI 独立交付。用户已将优先级调整为跨角色管线能力。[一次划区](docs/measurements/color-groups.md)通过只读验证，暂停换色。[细节权重](docs/measurements/details.md)保留为可选工具。 | [固定选版](docs/measurements/part-transfer.md)与[共格补点](docs/measurements/shared-transfer.md)未通过推广。[逐格恢复明暗](docs/measurements/structure.md)存在邻边冲突，[几何内线](docs/measurements/visual-structure.md)不能独立解析所有色块关系，保留[分隔带查询](docs/measurements/bands.md)，[逐帧重画](docs/measurements/model-strokes.md)会反复切换，[整段画单侧](docs/measurements/stroke-runs.md)会影响双眼关系，[双眼联动](docs/measurements/eye-pairs.md)暴露补偿遮挡。[局部同移](docs/measurements/contact.md)撤回逐格重投票，[校正可见性](docs/measurements/eye-contact.md)后[原位保留轮廓格](docs/measurements/eye-outline.md)仅改善一段，[保留原眉](docs/measurements/eye-scope.md)暴露全段取整冲突，[相邻运动](docs/measurements/eye-motion.md)的[排序](docs/measurements/eye-ranking.md)只改善一个动作，[定位无解区间](docs/measurements/eye-steps.md)后验证[中点路径](docs/measurements/eye-center.md)，[距离上下整](docs/measurements/eye-elastic.md)能恢复单帧却会放大倾斜，[固定眼色](docs/measurements/surface-ink.md)会减弱深眉相邻边，依用户要求暂停局部重绘，[全帧遮光](docs/measurements/surface-shadows.md)增加用色，[原色板求解](docs/measurements/tone-selection.md)在贴图上覆盖不足，[多底色格](docs/measurements/pigment-support.md)仍无法覆盖法师的往返。[表面分区](docs/measurements/surface-regions.md)保留试播，[同格投票](docs/measurements/covotes.md)覆盖不足，[表面色块误差](docs/measurements/region-boundaries.md)保留 J 试播，[批次选色](docs/measurements/batch-palette.md)放大微移，[连续剪影](docs/measurements/analytic-silhouette.md)可验面积，按离散端点补线仍有往返，[跨帧追踪](docs/measurements/outline-tracks.md)改善部分细线但放大微移，[双重约束和组合补线](docs/measurements/dual-constraints.md)仍放大微移，依用户要求停止补线。[整段重画](docs/measurements/redraw.md)已复验，转查设定稿材质分区。恢复换色时核对明暗、色组隔离与冲突处理。 |
+| P4 角色级创作 | [原生尺度](docs/measurements/native-size.md)与[局部布局重放](docs/measurements/pose-layout.md)已验收。[整段重画与材质色阶](docs/measurements/redraw.md)可通过实验 CLI 独立交付。用户已将优先级调整为跨角色管线能力。[一次划区](docs/measurements/color-groups.md)通过只读验证，暂停换色。[细节权重](docs/measurements/details.md)保留为可选工具。 | [固定选版](docs/measurements/part-transfer.md)与[共格补点](docs/measurements/shared-transfer.md)未通过推广。[逐格恢复明暗](docs/measurements/structure.md)存在邻边冲突，[几何内线](docs/measurements/visual-structure.md)不能独立解析所有色块关系，保留[分隔带查询](docs/measurements/bands.md)，[逐帧重画](docs/measurements/model-strokes.md)会反复切换，[整段画单侧](docs/measurements/stroke-runs.md)会影响双眼关系，[双眼联动](docs/measurements/eye-pairs.md)暴露补偿遮挡。[局部同移](docs/measurements/contact.md)撤回逐格重投票，[校正可见性](docs/measurements/eye-contact.md)后[原位保留轮廓格](docs/measurements/eye-outline.md)仅改善一段，[保留原眉](docs/measurements/eye-scope.md)暴露全段取整冲突，[相邻运动](docs/measurements/eye-motion.md)的[排序](docs/measurements/eye-ranking.md)只改善一个动作，[定位无解区间](docs/measurements/eye-steps.md)后验证[中点路径](docs/measurements/eye-center.md)，[距离上下整](docs/measurements/eye-elastic.md)能恢复单帧却会放大倾斜，[固定眼色](docs/measurements/surface-ink.md)会减弱深眉相邻边，依用户要求暂停局部重绘，[全帧遮光](docs/measurements/surface-shadows.md)增加用色，[原色板求解](docs/measurements/tone-selection.md)在贴图上覆盖不足，[多底色格](docs/measurements/pigment-support.md)仍无法覆盖法师的往返。[表面分区](docs/measurements/surface-regions.md)保留试播，[同格投票](docs/measurements/covotes.md)覆盖不足，[表面色块误差](docs/measurements/region-boundaries.md)保留 J 试播，[批次选色](docs/measurements/batch-palette.md)放大微移，[连续剪影](docs/measurements/analytic-silhouette.md)可验面积，按离散端点补线仍有往返，[跨帧追踪](docs/measurements/outline-tracks.md)改善部分细线但放大微移，[双重约束和组合补线](docs/measurements/dual-constraints.md)仍放大微移，依用户要求停止补线。[整段重画](docs/measurements/redraw.md)已复验，[分层重画](docs/measurements/form.md)已交付为可选实验，内线加深仍有三帧往返。恢复换色时核对明暗、色组隔离与冲突处理。 |
 
 原 2.1 的独立对照与局部可见性已进入 P0、P1。原 2.2 的换色隔离有基础夹具，跨动作表面引用、语义色组与完整改色验收仍保留在[手册](docs/production-roadmap.md#表面与配色边界)。单次追踪的面号不能直接作为长期角色标识。
 
@@ -192,3 +193,4 @@ node --test tests/unit/details.test.js tests/unit/palette.test.js tests/unit/sur
 | 2026-12-17 | 依用户要求停止局部修补。`9a5de75` 从连续可见区域生成[整段重画](docs/measurements/redraw.md)，开发与留出各四段另加赤狐四向，共 288 帧。取消原版对照后图集一致，原版独立复烘一致。转验作者可复用的明暗配方。 |
 | 2026-12-17 | `ec1ae18` [五档材质色阶](docs/measurements/redraw.md#一份画法用于多个模型)在 9 个角色、10 段动作上共用。整批约 32.89 秒、608 MiB。`cb79c5f` 提供同八段三种画法同步页。共 528 帧含多画法重复动作独立读回。226 项无库、31 项带库、构建、175 组规格形变、48 组起点、148 条目抽烘通过。未全库重画、盲评或引擎测速。保留自动选色与指定色阶供创作，未切换默认。下一裁决为单张设定稿的跨动作与方向复用。 |
 | 2026-12-17 | 依用户要求以 `d545afa` 烘焙[人形库试映](docs/measurements/redraw.md#人形库试映)。73 个模型、89 段动作、两套画法共 4,272 帧，约 4 分 23 秒。三版画布核对通过，指定色阶会改变部分肤色。未改管线或研究顺序，未作美术定稿。 |
+| 2026-12-17 | 按用户的分层分权方案实现 `efd93a6` [几何、平涂与三档光照](docs/measurements/form.md)，`44a2890` 提供试调页。修正反向索引漏切遮挡边后整批重烘，73 个模型、89 段、2,136 帧独立读回通过。88 段遮挡边对比优于上版，内线使三帧往返增加。保留可选开关与三档版，暂缓设定稿回投。235 项无库、31 项带库、构建通过，本轮另跑 175 组规格形变、48 组起点和 148 条目抽烘。未做盲评和引擎测速。 |

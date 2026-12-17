@@ -1,0 +1,18 @@
+{
+  "compare": true,
+  "palette": ["#1a1c32", "#253f50", "#33676d", "#56a595", "#89c9a2", "#d8efb0", "#d87548", "#ffcc72"],
+  "actors": [
+    {
+      "id": "fox",
+      "title": "赤狐 · 八色",
+      "project": {
+        "source": "library:animals-fox",
+        "direction": { "ids": ["右前", "左前", "左后", "右后"], "yaw": -1.07, "pitch": 0.14 },
+        "size": 32,
+        "outline": true,
+        "layout": "trim",
+        "actions": [{ "id": "奔跑", "clip": "Gallop", "loop": true }]
+      }
+    }
+  ]
+}

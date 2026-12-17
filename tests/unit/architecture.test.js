@@ -14,6 +14,7 @@ test('runtime modules have one-way dependencies and no import cycles', () => {
     pipeline: [],
     'bake.js': ['inputs', 'samples', 'pipeline'],
     delivery: ['pipeline'],
+    'redraw.js': ['bake.js', 'delivery', 'inputs', 'pipeline'],
     'produce.js': ['bake.js', 'delivery'],
     workbench: ['bake.js', 'delivery', 'pipeline', 'samples'],
   }

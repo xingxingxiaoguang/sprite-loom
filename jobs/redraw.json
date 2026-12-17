@@ -1,0 +1,44 @@
+{
+  "compare": true,
+  "actors": [
+    {
+      "id": "mage",
+      "title": "星帽法师",
+      "project": {
+        "source": "library:adventurers-mage",
+        "direction": { "id": "主视角", "yaw": -0.61, "pitch": 0.085 },
+        "size": 64,
+        "outline": true,
+        "layout": "trim",
+        "actions": [
+          { "id": "跑步", "clip": "Running_A", "loop": true },
+          { "id": "出拳", "clip": "Unarmed_Melee_Attack_Punch_A", "loop": false }
+        ]
+      }
+    },
+    {
+      "id": "fox",
+      "title": "赤狐",
+      "project": {
+        "source": "library:animals-fox",
+        "direction": { "id": "主视角", "yaw": -1.17, "pitch": 0.12 },
+        "size": 48,
+        "outline": true,
+        "layout": "trim",
+        "actions": [{ "id": "奔跑", "clip": "Gallop", "loop": true }]
+      }
+    },
+    {
+      "id": "george",
+      "title": "重装乔治",
+      "project": {
+        "source": "library:mechgl-george",
+        "direction": { "id": "主视角", "yaw": -0.52, "pitch": 0.11 },
+        "size": 64,
+        "outline": true,
+        "layout": "trim",
+        "actions": [{ "id": "跳舞", "clip": "Dance", "loop": true }]
+      }
+    }
+  ]
+}

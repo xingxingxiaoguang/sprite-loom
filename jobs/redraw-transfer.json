@@ -1,0 +1,53 @@
+{
+  "compare": true,
+  "actors": [
+    {
+      "id": "rogue",
+      "title": "兜帽游侠",
+      "project": {
+        "source": "library:adventurers-rogue-hooded",
+        "direction": { "id": "主视角", "yaw": -0.61, "pitch": 0.085 },
+        "size": 64,
+        "outline": true,
+        "layout": "trim",
+        "actions": [{ "id": "行走", "clip": "Walking_A", "loop": true }]
+      }
+    },
+    {
+      "id": "dragon",
+      "title": "翼龙",
+      "project": {
+        "source": "library:flyinggl-dragon-evolved",
+        "direction": { "id": "主视角", "yaw": -0.92, "pitch": 0.18 },
+        "size": 64,
+        "outline": true,
+        "layout": "trim",
+        "actions": [{ "id": "飞行", "clip": "Fast_Flying", "loop": true }]
+      }
+    },
+    {
+      "id": "orc",
+      "title": "山岭兽人",
+      "project": {
+        "source": "library:biggl-orc",
+        "direction": { "id": "主视角", "yaw": -0.52, "pitch": 0.11 },
+        "size": 48,
+        "outline": true,
+        "layout": "trim",
+        "actions": [{ "id": "出拳", "clip": "Punch", "loop": false }]
+      }
+    },
+    {
+      "id": "ship",
+      "title": "圆盘号",
+      "project": {
+        "source": "library:shipsgl-pancake",
+        "direction": { "id": "主视角", "yaw": -0.74, "pitch": 0.56 },
+        "size": 48,
+        "outline": true,
+        "layout": "trim",
+        "actions": [{ "id": "翻滚", "clip": "Roll", "loop": true }]
+      }
+    }
+  ]
+}
